@@ -426,7 +426,7 @@ public class CloudConfigurationHandler implements RequestHandler {
 
         ((ConfigurationServiceImpl) this.configurationService)
                 .validateConfigurations(configs.stream()
-                        .filter(config -> pid == null || pid.equals(config.getPid()))
+                        .filter(config -> config != null && (pid == null || pid.equals(config.getPid())))
                         .collect(Collectors.toList()));
     }
 

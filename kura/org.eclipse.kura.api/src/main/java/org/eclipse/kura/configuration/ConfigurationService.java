@@ -369,7 +369,7 @@ public interface ConfigurationService {
      *
      * @return the ID of the snapshot it rolled back to
      * @throws KuraException
-     *             if no snapshots are available or
+     *             if no snapshots are available or if the target snapshot fails validation
      */
     public long rollback() throws KuraException;
 
@@ -380,8 +380,8 @@ public interface ConfigurationService {
      *            ID of the snapshot we need to rollback to
      * @throws KuraException
      *             with code {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_NOT_FOUND} if the snapshot
-     *             does not exist, or {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
-     *             snapshot cannot be read or parsed
+     *             does not exist, {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
+     *             snapshot cannot be read or parsed, or if the target snapshot fails validation
      */
     public void rollback(long id) throws KuraException;
 }

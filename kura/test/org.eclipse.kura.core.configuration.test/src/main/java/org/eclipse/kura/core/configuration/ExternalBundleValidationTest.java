@@ -27,6 +27,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.Collections;
+import java.util.Dictionary;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -39,6 +40,8 @@ import org.eclipse.kura.core.configuration.testcomponent.ExternalComponent;
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
+import org.osgi.service.cm.Configuration;
+import org.osgi.service.cm.ConfigurationAdmin;
 
 public class ExternalBundleValidationTest {
 
@@ -216,6 +219,31 @@ public class ExternalBundleValidationTest {
         thenNoExceptionOccurred();
     }
 
+    @Test
+    public void storedValueOfACompatibleTypeDoesNotBlockAnUnrelatedUpdate() throws Exception {
+        givenExternalBundleComponents();
+        givenIntegerValue(5);
+        givenStoredValue(VALIDATED_PID, INT_ATTR, 7L);
+
+        whenValueIsUpdated(VALIDATED_PID, OPTION_ATTR, "second");
+
+        thenNoExceptionOccurred();
+        thenComponentReceives(VALIDATED_PID, OPTION_ATTR, "second");
+        thenComponentReceives(VALIDATED_PID, INT_ATTR, 7);
+        thenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 7);
+    }
+
+    @Test
+    public void storedValueThatCannotBeConvertedLosslesslyBlocksAnUnrelatedUpdate() throws Exception {
+        givenExternalBundleComponents();
+        givenIntegerValue(5);
+        givenStoredValue(VALIDATED_PID, INT_ATTR, Long.MAX_VALUE);
+
+        whenValueIsUpdated(VALIDATED_PID, OPTION_ATTR, "second");
+
+        thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+    }
+
     private void givenExternalBundleComponents() throws Exception {
         ExternalMetatypeBundle.install(this.bundleContext);
         this.configurationService = WaitUtil.waitForService(ConfigurationService.class);
@@ -246,6 +274,17 @@ public class ExternalBundleValidationTest {
         } catch (final Exception e) {
             this.occurredException = e;
         }
+    }
+
+    private void givenStoredValue(final String servicePid, final String attribute, final Object value)
+            throws Exception {
+        final ConfigurationAdmin configurationAdmin = WaitUtil.waitForService(ConfigurationAdmin.class);
+        final Configuration configuration = configurationAdmin.getConfiguration(servicePid, "?");
+        final Dictionary<String, Object> properties = configuration.getProperties();
+        properties.put(attribute, value);
+        configuration.update(properties);
+
+        thenComponentReceives(servicePid, attribute, value);
     }
 
     private void whenConfigurationIsValidated(final String pid, final String attribute, final Object value) {

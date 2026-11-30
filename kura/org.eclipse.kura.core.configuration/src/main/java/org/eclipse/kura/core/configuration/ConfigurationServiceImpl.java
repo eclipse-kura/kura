@@ -1022,6 +1022,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 props.putAll(CollectionsUtil.dictionaryToMap(config.getProperties(), ocd));
             }
 
+            MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, props);
+
             if (!props.containsKey(ConfigurationService.KURA_SERVICE_PID)) {
                 props.put(ConfigurationService.KURA_SERVICE_PID, pid);
             }
@@ -1329,6 +1331,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 Configuration cfg = this.configurationAdmin.getConfiguration(servicePid, "?");
                 Map<String, Object> props = CollectionsUtil.dictionaryToMap(cfg.getProperties(), ocd,
                         getPasswordPropertiesForPid(pid));
+                MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, props);
 
                 cc = new ComponentConfigurationImpl(pid, ocd, props);
             }
@@ -1701,6 +1704,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 Configuration config = this.configurationAdmin.getConfiguration(this.servicePidByPid.get(pid), "?");
                 Map<String, Object> runningProps = CollectionsUtil.dictionaryToMap(config.getProperties(), ocd,
                         getPasswordPropertiesForPid(pid));
+                MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, runningProps);
 
                 mergedProperties.putAll(runningProps);
             } catch (IOException e) {

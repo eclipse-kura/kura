@@ -134,15 +134,15 @@ public class PrivilegedCommandTimeoutBoundTest {
     @Test
     public void commandSignalIsSentToTheWholeGroup() {
         givenExecutorWithGrace(GRACE_MILLIS);
-        givenShellCommand("(trap 'echo hangup > " + this.markerFile
-                + "; exit 0' HUP; while true; do sleep 1; done) & echo $! > " + this.pidFile + "; wait");
+        givenShellCommand("(trap 'echo signalled > " + this.markerFile
+                + "; exit 0' USR1; while true; do sleep 1; done) & echo $! > " + this.pidFile + "; wait");
         givenTimeout(TIMEOUT_SECONDS);
-        givenSignal(LinuxSignal.SIGHUP);
+        givenSignal(LinuxSignal.SIGUSR1);
 
         whenExecutedSync();
 
         thenTimedOutIs(true);
-        thenMarkerFileContains("hangup");
+        thenMarkerFileContains("signalled");
         thenRecordedProcessIsNotRunning();
     }
 

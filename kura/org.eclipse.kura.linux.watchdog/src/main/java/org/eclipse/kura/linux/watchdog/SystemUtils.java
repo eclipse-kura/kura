@@ -14,7 +14,6 @@
 package org.eclipse.kura.linux.watchdog;
 
 import java.io.IOException;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.slf4j.Logger;
@@ -24,8 +23,7 @@ public final class SystemUtils {
 
     private static final Logger logger = LoggerFactory.getLogger(SystemUtils.class);
 
-    private SystemUtils() {
-    }
+    private SystemUtils() {}
 
     public static void rebootSystem() throws KuraException {
         try {

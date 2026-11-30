@@ -23,7 +23,6 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Collections;
-
 import org.apache.commons.exec.CommandLine;
 import org.apache.commons.exec.DefaultExecutor;
 import org.apache.commons.exec.ExecuteWatchdog;
@@ -140,7 +139,8 @@ public class UnprivilegedShellCommandTest {
 
         ArgumentCaptor<CommandLine> captor = ArgumentCaptor.forClass(CommandLine.class);
         try {
-            if (this.command.getEnvironment() != null && !this.command.getEnvironment().isEmpty()) {
+            if (this.command.getEnvironment() != null
+                    && !this.command.getEnvironment().isEmpty()) {
                 verify(this.executor).execute(captor.capture(), anyMap());
             } else {
                 verify(this.executor).execute(captor.capture());
@@ -153,6 +153,7 @@ public class UnprivilegedShellCommandTest {
 
     private void thenSuRuns(String expectedSuCommand) {
         assertEquals("su", this.executedCommandLine.getExecutable());
-        assertArrayEquals(new String[] { COMMAND_USER, "-c", expectedSuCommand }, this.executedCommandLine.getArguments());
+        assertArrayEquals(
+                new String[] {COMMAND_USER, "-c", expectedSuCommand}, this.executedCommandLine.getArguments());
     }
 }

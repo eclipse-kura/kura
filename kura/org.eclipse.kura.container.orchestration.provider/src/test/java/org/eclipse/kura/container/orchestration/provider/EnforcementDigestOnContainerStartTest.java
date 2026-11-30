@@ -21,9 +21,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.command.CreateContainerCmd;
+import com.github.dockerjava.api.command.CreateContainerResponse;
+import com.github.dockerjava.api.model.Container;
+import com.github.dockerjava.api.model.ContainerPort;
 import java.util.Collections;
 import java.util.Optional;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.container.orchestration.ContainerConfiguration;
 import org.eclipse.kura.container.orchestration.ImageConfiguration;
@@ -33,18 +37,13 @@ import org.junit.Test;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
 
-import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.api.command.CreateContainerCmd;
-import com.github.dockerjava.api.command.CreateContainerResponse;
-import com.github.dockerjava.api.model.Container;
-import com.github.dockerjava.api.model.ContainerPort;
-
 public class EnforcementDigestOnContainerStartTest {
 
     private static final String CONTAINER_NAME = "frank";
     private static final String EXISTING_CONTAINER_ID = "1d3dewf34r5";
     private static final String CREATED_CONTAINER_ID = "9f8e7d6c5b4";
-    private static final String ENFORCEMENT_DIGEST = "sha256:c26ae7472d624ba1fafd296e73cecc4f93f853088e6a9c13c0d52f6ca5865107";
+    private static final String ENFORCEMENT_DIGEST =
+            "sha256:c26ae7472d624ba1fafd296e73cecc4f93f853088e6a9c13c0d52f6ca5865107";
 
     private final DockerClient dockerClient = mock(DockerClient.class, Mockito.RETURNS_DEEP_STUBS);
     private final AllowlistEnforcement enforcement = mock(AllowlistEnforcement.class);
@@ -96,7 +95,7 @@ public class EnforcementDigestOnContainerStartTest {
     private void givenExistingContainer(String containerId, String containerName, String dockerState) {
         Container container = mock(Container.class);
         when(container.getId()).thenReturn(containerId);
-        when(container.getNames()).thenReturn(new String[] { "/" + containerName });
+        when(container.getNames()).thenReturn(new String[] {"/" + containerName});
         when(container.getImage()).thenReturn("nginx:latest");
         when(container.getPorts()).thenReturn(new ContainerPort[0]);
         when(container.getState()).thenReturn(dockerState);
@@ -118,12 +117,18 @@ public class EnforcementDigestOnContainerStartTest {
     private void whenContainerIsStarted(String containerName, String enforcementDigest)
             throws KuraException, InterruptedException {
         ImageConfiguration imageConfiguration = new ImageConfiguration.ImageConfigurationBuilder()
-                .setImageName("nginx").setImageTag("latest").setImageDownloadTimeoutSeconds(0)
-                .setRegistryCredentials(Optional.empty()).build();
+                .setImageName("nginx")
+                .setImageTag("latest")
+                .setImageDownloadTimeoutSeconds(0)
+                .setRegistryCredentials(Optional.empty())
+                .build();
 
-        this.service.startContainer(ContainerConfiguration.builder().setContainerName(containerName)
-                .setImageConfiguration(imageConfiguration).setLoggingType("NONE")
-                .setEnforcementDigest(Optional.of(enforcementDigest)).build());
+        this.service.startContainer(ContainerConfiguration.builder()
+                .setContainerName(containerName)
+                .setImageConfiguration(imageConfiguration)
+                .setLoggingType("NONE")
+                .setEnforcementDigest(Optional.of(enforcementDigest))
+                .build());
     }
 
     private void thenDigestIsRegisteredBeforeContainerStarts(String containerId, String enforcementDigest) {

@@ -16,7 +16,6 @@ package org.eclipse.kura.watchdog;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
-
 import org.osgi.annotation.versioning.ProviderType;
 
 /**
@@ -104,8 +103,13 @@ public final class WatchdogStatus {
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.state, this.deviceOpen, this.devicePath, this.lastRefreshTime,
-                this.refreshIntervalMs, this.failureReason);
+        return Objects.hash(
+                this.state,
+                this.deviceOpen,
+                this.devicePath,
+                this.lastRefreshTime,
+                this.refreshIntervalMs,
+                this.failureReason);
     }
 
     @Override
@@ -117,7 +121,8 @@ public final class WatchdogStatus {
             return false;
         }
         WatchdogStatus other = (WatchdogStatus) obj;
-        return this.state == other.state && this.deviceOpen == other.deviceOpen
+        return this.state == other.state
+                && this.deviceOpen == other.deviceOpen
                 && Objects.equals(this.devicePath, other.devicePath)
                 && Objects.equals(this.lastRefreshTime, other.lastRefreshTime)
                 && this.refreshIntervalMs == other.refreshIntervalMs
@@ -144,8 +149,7 @@ public final class WatchdogStatus {
         private long refreshIntervalMs = 0;
         private Optional<String> failureReason = Optional.empty();
 
-        private Builder() {
-        }
+        private Builder() {}
 
         public Builder withState(WatchdogState state) {
             this.state = Objects.requireNonNull(state, "state cannot be null");

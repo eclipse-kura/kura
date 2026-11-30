@@ -16,7 +16,6 @@ package org.eclipse.kura.bluetooth.le;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import org.eclipse.kura.KuraBluetoothConnectionException;
 import org.eclipse.kura.KuraBluetoothPairException;
 import org.eclipse.kura.KuraBluetoothRemoveException;

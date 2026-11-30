@@ -48,7 +48,8 @@ public class KuraBirthPayloadModemEidTest {
     }
 
     private void givenBirthPayloadBuilder() {
-        this.builder = new KuraBirthPayloadBuilder().withDisplayName("displayName").withJdkVendorVersion("jdkVendorVersion");
+        this.builder =
+                new KuraBirthPayloadBuilder().withDisplayName("displayName").withJdkVendorVersion("jdkVendorVersion");
     }
 
     private void givenModemEid(String eid) {

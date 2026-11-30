@@ -37,7 +37,6 @@ import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.Map;
 import java.util.Objects;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraStoreException;
 import org.eclipse.kura.cloudconnection.request.RequestHandler;
@@ -61,8 +60,10 @@ import org.osgi.service.event.EventAdmin;
 public class BirthMessagesTest {
 
     private static final String BIRTH_TOPIC_PREFIX = "$EDC" + KapuaCloudConnectionManagerOptions.getTopicSeparator()
-            + KapuaCloudConnectionManagerOptions.getTopicAccountToken() + KapuaCloudConnectionManagerOptions.getTopicSeparator()
-            + KapuaCloudConnectionManagerOptions.getTopicClientIdToken() + KapuaCloudConnectionManagerOptions.getTopicSeparator();
+            + KapuaCloudConnectionManagerOptions.getTopicAccountToken()
+            + KapuaCloudConnectionManagerOptions.getTopicSeparator()
+            + KapuaCloudConnectionManagerOptions.getTopicClientIdToken()
+            + KapuaCloudConnectionManagerOptions.getTopicSeparator();
 
     private static final long SEND_DELAY = 25000L;
     private static final long SLACK_DELAY = 10000L;
@@ -113,7 +114,8 @@ public class BirthMessagesTest {
         whenUpdated();
 
         thenNoExceptionOccurred();
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
     }
 
     @Test
@@ -124,7 +126,8 @@ public class BirthMessagesTest {
         whenDeactivate();
 
         thenNoExceptionOccurred();
-        thenDisconnectIsPublishedImmediately(BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicDisconnectSuffix());
+        thenDisconnectIsPublishedImmediately(
+                BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicDisconnectSuffix());
     }
 
     @Test
@@ -136,7 +139,8 @@ public class BirthMessagesTest {
         whenHandleEvent();
 
         thenNoExceptionOccurred();
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
     }
 
     @Test
@@ -148,7 +152,8 @@ public class BirthMessagesTest {
         whenHandleEvent();
 
         thenNoExceptionOccurred();
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
     }
 
     @Test
@@ -169,7 +174,8 @@ public class BirthMessagesTest {
         whenOnDisconnecting();
 
         thenNoExceptionOccurred();
-        thenDisconnectIsPublishedImmediately(BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicDisconnectSuffix());
+        thenDisconnectIsPublishedImmediately(
+                BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicDisconnectSuffix());
     }
 
     @Test
@@ -180,7 +186,8 @@ public class BirthMessagesTest {
         whenRegisterRequestHandler();
 
         thenNoExceptionOccurred();
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicAppsSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicAppsSuffix());
     }
 
     @Test
@@ -191,7 +198,8 @@ public class BirthMessagesTest {
         whenUnregisterRequestHandler();
 
         thenNoExceptionOccurred();
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicAppsSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicAppsSuffix());
     }
 
     @Test
@@ -202,7 +210,8 @@ public class BirthMessagesTest {
 
         whenHandleEvent();
 
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
     }
 
     @Test
@@ -213,7 +222,8 @@ public class BirthMessagesTest {
 
         whenHandleEvent();
 
-        thenBirthIsPublishedAfter(SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
+        thenBirthIsPublishedAfter(
+                SEND_DELAY, BIRTH_TOPIC_PREFIX + KapuaCloudConnectionManagerOptions.getTopicBirthSuffix());
     }
 
     @Test
@@ -267,11 +277,13 @@ public class BirthMessagesTest {
     }
 
     private void givenDeploymentAdminPackageInstallEvent() {
-        this.event = new Event(KapuaCloudConnectionManager.EVENT_TOPIC_DEPLOYMENT_ADMIN_INSTALL, new HashMap<String, Object>());
+        this.event = new Event(
+                KapuaCloudConnectionManager.EVENT_TOPIC_DEPLOYMENT_ADMIN_INSTALL, new HashMap<String, Object>());
     }
 
     private void givenDeploymentAdminPackageUninstallEvent() {
-        this.event = new Event(KapuaCloudConnectionManager.EVENT_TOPIC_DEPLOYMENT_ADMIN_UNINSTALL, new HashMap<String, Object>());
+        this.event = new Event(
+                KapuaCloudConnectionManager.EVENT_TOPIC_DEPLOYMENT_ADMIN_UNINSTALL, new HashMap<String, Object>());
     }
 
     /*
@@ -353,7 +365,8 @@ public class BirthMessagesTest {
             StringWriter sw = new StringWriter();
             this.occurredException.printStackTrace(new PrintWriter(sw));
 
-            errorMessage = String.format("No exception expected, \"%s\" found. Caused by: %s",
+            errorMessage = String.format(
+                    "No exception expected, \"%s\" found. Caused by: %s",
                     this.occurredException.getClass().getName(), sw.toString());
         }
 
@@ -366,18 +379,18 @@ public class BirthMessagesTest {
 
     private void thenBirthIsPublishedAfter(long delayMillis, String expectedTopic) throws KuraException {
         verify(this.dataService, after(delayMillis).never()).publish(eq(expectedTopic), any(), eq(0), eq(false), eq(0));
-        verify(this.dataService, after(delayMillis + SLACK_DELAY).times(1)).publish(eq(expectedTopic), any(), eq(1),
-                eq(false), eq(0));
+        verify(this.dataService, after(delayMillis + SLACK_DELAY).times(1))
+                .publish(eq(expectedTopic), any(), eq(1), eq(false), eq(0));
     }
 
     private void thenBirthIsPublishedImmediately(String expectedTopic) throws KuraException {
-        verify(this.dataService, timeout(SLACK_DELAY).times(1)).publish(eq(expectedTopic), any(), eq(1), eq(false),
-                eq(0));
+        verify(this.dataService, timeout(SLACK_DELAY).times(1))
+                .publish(eq(expectedTopic), any(), eq(1), eq(false), eq(0));
     }
 
     private void thenDisconnectIsPublishedImmediately(String expectedTopic) throws KuraException {
-        verify(this.dataService, timeout(SLACK_DELAY).times(1)).publish(eq(expectedTopic), any(), eq(0), eq(false),
-                eq(0));
+        verify(this.dataService, timeout(SLACK_DELAY).times(1))
+                .publish(eq(expectedTopic), any(), eq(0), eq(false), eq(0));
     }
 
     /*
@@ -463,8 +476,9 @@ public class BirthMessagesTest {
 
         ServiceRegistration registration = mock(ServiceRegistration.class);
         BundleContext bundleContext = mock(BundleContext.class);
-        when(bundleContext.registerService(ArgumentMatchers.anyString(), ArgumentMatchers.any(),
-                ArgumentMatchers.any(Dictionary.class))).thenReturn(registration);
+        when(bundleContext.registerService(
+                        ArgumentMatchers.anyString(), ArgumentMatchers.any(), ArgumentMatchers.any(Dictionary.class)))
+                .thenReturn(registration);
 
         ComponentContext componentContext = mock(ComponentContext.class);
         when(componentContext.getProperties()).thenReturn(componentContextProperties);
@@ -472,5 +486,4 @@ public class BirthMessagesTest {
 
         return componentContext;
     }
-
 }

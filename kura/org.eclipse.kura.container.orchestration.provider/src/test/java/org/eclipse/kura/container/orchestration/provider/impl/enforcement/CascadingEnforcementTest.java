@@ -24,7 +24,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.eclipse.kura.container.orchestration.ContainerInstanceDescriptor;
 import org.eclipse.kura.container.orchestration.ContainerState;
 import org.junit.Test;
@@ -35,8 +34,10 @@ public class CascadingEnforcementTest {
     private static final String MIDDLE_CONTAINER_ID = "1d3dewf34r5";
     private static final String LAST_CONTAINER_ID = "9f8e7d6c5b4";
 
-    private static final String MIDDLE_CONTAINER_IMAGE_DIGEST = "sha256:f9d633ff6640178c2d0525017174a688e2c1aef28f0a0130b26bd5554491f0da";
-    private static final String LAST_CONTAINER_IMAGE_DIGEST = "sha256:c26ae7472d624ba1fafd296e73cecc4f93f853088e6a9c13c0d52f6ca5865107";
+    private static final String MIDDLE_CONTAINER_IMAGE_DIGEST =
+            "sha256:f9d633ff6640178c2d0525017174a688e2c1aef28f0a0130b26bd5554491f0da";
+    private static final String LAST_CONTAINER_IMAGE_DIGEST =
+            "sha256:c26ae7472d624ba1fafd296e73cecc4f93f853088e6a9c13c0d52f6ca5865107";
 
     private static final String EMPTY_ALLOWLIST_CONTENT = "";
 
@@ -101,8 +102,11 @@ public class CascadingEnforcementTest {
         @Override
         public List<ContainerInstanceDescriptor> listContainerDescriptors() {
             return this.imageDigestByContainerId.keySet().stream()
-                    .map(id -> ContainerInstanceDescriptor.builder().setContainerID(id).setContainerName(id)
-                            .setContainerState(ContainerState.ACTIVE).build())
+                    .map(id -> ContainerInstanceDescriptor.builder()
+                            .setContainerID(id)
+                            .setContainerName(id)
+                            .setContainerState(ContainerState.ACTIVE)
+                            .build())
                     .collect(Collectors.toList());
         }
 

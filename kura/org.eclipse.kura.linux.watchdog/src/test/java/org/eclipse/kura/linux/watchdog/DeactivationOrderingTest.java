@@ -26,7 +26,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.WatchdogStatus;
@@ -140,8 +139,8 @@ public class DeactivationOrderingTest {
     private void whenExecutorHasBeenShutDown() throws Exception {
         final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_TIMEOUT_MS);
         while (System.nanoTime() < deadline) {
-            final ScheduledExecutorService executor = (ScheduledExecutorService) TestUtil.getFieldValue(this.svc,
-                    "pollExecutor");
+            final ScheduledExecutorService executor =
+                    (ScheduledExecutorService) TestUtil.getFieldValue(this.svc, "pollExecutor");
             if (executor.isShutdown()) {
                 return;
             }
@@ -252,10 +251,10 @@ public class DeactivationOrderingTest {
 
         @Override
         public void deactivate() {
-            DeactivationOrderingTest.this.tickFinishedBeforeDeactivation
-                    .set(DeactivationOrderingTest.this.tickFinished.get());
-            DeactivationOrderingTest.this.configureCallsAtDeactivation
-                    .compareAndSet(-1, DeactivationOrderingTest.this.configureCalls.get());
+            DeactivationOrderingTest.this.tickFinishedBeforeDeactivation.set(
+                    DeactivationOrderingTest.this.tickFinished.get());
+            DeactivationOrderingTest.this.configureCallsAtDeactivation.compareAndSet(
+                    -1, DeactivationOrderingTest.this.configureCalls.get());
             DeactivationOrderingTest.this.backendDeactivated.countDown();
         }
 

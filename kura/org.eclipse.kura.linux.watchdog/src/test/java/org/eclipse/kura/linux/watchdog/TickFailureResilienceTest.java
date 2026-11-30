@@ -21,7 +21,6 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.WatchdogStatus;
 import org.junit.After;

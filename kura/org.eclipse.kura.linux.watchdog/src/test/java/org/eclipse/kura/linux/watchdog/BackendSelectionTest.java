@@ -27,7 +27,6 @@ import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
@@ -42,8 +41,8 @@ public class BackendSelectionTest {
     private static final String MISSING_DEVICE = "target/backendSelectionMissingDevice";
     private static final String REBOOT_CAUSE_FILE = "target/backendSelectionRebootCause";
 
-    private final File markerFile = new File(
-            new WatchdogServiceOptions(new HashMap<>()).getWatchdogEnabledTemporaryFilePath());
+    private final File markerFile =
+            new File(new WatchdogServiceOptions(new HashMap<>()).getWatchdogEnabledTemporaryFilePath());
 
     private final RecordingWatchdogDevice device = new RecordingWatchdogDevice();
     private SelectionWatchdogServiceImpl svc;
@@ -207,8 +206,8 @@ public class BackendSelectionTest {
     }
 
     private void thenActiveModeIs(WatchdogMode expectedMode) throws NoSuchFieldException {
-        final Optional<?> activeBackend = (Optional<?>) ((AtomicReference<?>) TestUtil.getFieldValue(this.svc,
-                "activeBackend")).get();
+        final Optional<?> activeBackend =
+                (Optional<?>) ((AtomicReference<?>) TestUtil.getFieldValue(this.svc, "activeBackend")).get();
         assertEquals(Optional.of(expectedMode), activeBackend.map(backend -> ((WatchdogBackend) backend).getMode()));
     }
 
@@ -248,10 +247,9 @@ public class BackendSelectionTest {
     }
 
     private void awaitPendingUpdate() throws Exception {
-        final ScheduledExecutorService pollExecutor = (ScheduledExecutorService) TestUtil.getFieldValue(this.svc,
-                "pollExecutor");
-        pollExecutor.submit(() -> {
-        }).get(10, TimeUnit.SECONDS);
+        final ScheduledExecutorService pollExecutor =
+                (ScheduledExecutorService) TestUtil.getFieldValue(this.svc, "pollExecutor");
+        pollExecutor.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     private class SelectionWatchdogServiceImpl extends HookedWatchdogServiceImpl {

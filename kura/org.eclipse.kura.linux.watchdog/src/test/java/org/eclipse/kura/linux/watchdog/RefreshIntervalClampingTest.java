@@ -25,7 +25,6 @@ import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.watchdog.WatchdogState;
@@ -199,10 +198,9 @@ public class RefreshIntervalClampingTest {
     }
 
     private void awaitPendingUpdate() throws Exception {
-        ScheduledExecutorService pollExecutor = (ScheduledExecutorService) TestUtil.getFieldValue(this.svc,
-                "pollExecutor");
-        pollExecutor.submit(() -> {
-        }).get(10, TimeUnit.SECONDS);
+        ScheduledExecutorService pollExecutor =
+                (ScheduledExecutorService) TestUtil.getFieldValue(this.svc, "pollExecutor");
+        pollExecutor.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     private static class RefreshIntervalTestDevice implements WatchdogDevice {

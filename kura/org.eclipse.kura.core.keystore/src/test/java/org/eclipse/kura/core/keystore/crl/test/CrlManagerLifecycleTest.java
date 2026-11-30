@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-
 import org.eclipse.kura.core.keystore.crl.CRLManager;
 import org.junit.Test;
 
@@ -84,7 +83,9 @@ public class CrlManagerLifecycleTest extends CrlKeystoreServiceTestBase {
     }
 
     private void givenCrl() throws Exception {
-        this.crl = newCrl("cn=Test CA, dc=bar.com", Date.from(Instant.now().minusSeconds(60)),
+        this.crl = newCrl(
+                "cn=Test CA, dc=bar.com",
+                Date.from(Instant.now().minusSeconds(60)),
                 Date.from(Instant.now().plusSeconds(3600)));
     }
 
@@ -119,11 +120,14 @@ public class CrlManagerLifecycleTest extends CrlKeystoreServiceTestBase {
     }
 
     private static Set<Thread> startedThreadsNamed(final String name, final Set<Thread> before) {
-        return runningThreadsNamed(name).stream().filter(t -> !before.contains(t)).collect(Collectors.toSet());
+        return runningThreadsNamed(name).stream()
+                .filter(t -> !before.contains(t))
+                .collect(Collectors.toSet());
     }
 
     private static Set<Thread> runningThreadsNamed(final String name) {
-        return Thread.getAllStackTraces().keySet().stream().filter(t -> t.isAlive() && name.equals(t.getName()))
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(t -> t.isAlive() && name.equals(t.getName()))
                 .collect(Collectors.toSet());
     }
 }

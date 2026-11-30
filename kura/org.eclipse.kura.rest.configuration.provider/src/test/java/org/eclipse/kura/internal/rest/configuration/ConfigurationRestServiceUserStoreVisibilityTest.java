@@ -21,6 +21,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.SecurityContext;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,10 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.core.SecurityContext;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -186,13 +184,13 @@ public class ConfigurationRestServiceUserStoreVisibilityTest {
     }
 
     private void givenComponents(final String... pids) throws KuraException {
-        final List<ComponentConfiguration> configs = Arrays.stream(pids).map(this::configuration)
-                .collect(Collectors.toList());
+        final List<ComponentConfiguration> configs =
+                Arrays.stream(pids).map(this::configuration).collect(Collectors.toList());
         when(this.configurationService.getComponentConfigurations()).thenReturn(configs);
-        when(this.configurationService.getConfigurableComponentPids())
-                .thenReturn(new HashSet<>(Arrays.asList(pids)));
+        when(this.configurationService.getConfigurableComponentPids()).thenReturn(new HashSet<>(Arrays.asList(pids)));
         for (final String pid : pids) {
-            when(this.configurationService.getDefaultComponentConfiguration(pid)).thenReturn(configuration(pid));
+            when(this.configurationService.getDefaultComponentConfiguration(pid))
+                    .thenReturn(configuration(pid));
         }
     }
 
@@ -203,25 +201,32 @@ public class ConfigurationRestServiceUserStoreVisibilityTest {
     private void whenConfigurationsAreListed() {
         createService();
         this.resultPids = this.service.listComponentConfigurations(this.requestContext).getConfigs().stream()
-                .map(ComponentConfigurationDTO::getPid).collect(Collectors.toSet());
+                .map(ComponentConfigurationDTO::getPid)
+                .collect(Collectors.toSet());
     }
 
     private void whenPidsAreListed() {
         createService();
-        this.resultPids = this.service.listConfigurableComponentsPids(this.requestContext).getPids();
+        this.resultPids =
+                this.service.listConfigurableComponentsPids(this.requestContext).getPids();
     }
 
     private void whenPidsWithFactoryAreListed() {
         createService();
-        this.resultPids = this.service.listConfigurableComponentsPidAndFactoryPid(this.requestContext).getComponents()
-                .stream().map(PidAndFactoryPid::getPid).collect(Collectors.toSet());
+        this.resultPids =
+                this.service.listConfigurableComponentsPidAndFactoryPid(this.requestContext).getComponents().stream()
+                        .map(PidAndFactoryPid::getPid)
+                        .collect(Collectors.toSet());
     }
 
     private void whenDefaultConfigurationsAreRequested(final String... pids) {
         createService();
         this.resultPids = this.service
                 .listDefaultComponentConfiguration(new PidSet(new HashSet<>(Arrays.asList(pids))), this.requestContext)
-                .getConfigs().stream().map(ComponentConfigurationDTO::getPid).collect(Collectors.toSet());
+                .getConfigs()
+                .stream()
+                .map(ComponentConfigurationDTO::getPid)
+                .collect(Collectors.toSet());
     }
 
     /*
@@ -247,12 +252,16 @@ public class ConfigurationRestServiceUserStoreVisibilityTest {
     private void createService() {
         try {
             doAnswer(i -> {
-                if (!this.admins.contains(i.getArgument(0, String.class))
-                        || !"kura.admin".equals(i.getArgument(1, Permission.class).getName())) {
-                    throw new KuraException(KuraErrorCode.SECURITY_EXCEPTION);
-                }
-                return null;
-            }).when(this.identityService).checkPermission(anyString(), any());
+                        if (!this.admins.contains(i.getArgument(0, String.class))
+                                || !"kura.admin"
+                                        .equals(i.getArgument(1, Permission.class)
+                                                .getName())) {
+                            throw new KuraException(KuraErrorCode.SECURITY_EXCEPTION);
+                        }
+                        return null;
+                    })
+                    .when(this.identityService)
+                    .checkPermission(anyString(), any());
         } catch (final KuraException e) {
             throw new IllegalStateException(e);
         }

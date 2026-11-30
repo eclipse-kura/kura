@@ -15,7 +15,6 @@ package org.eclipse.kura.core.data;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-
 import org.eclipse.kura.data.listener.DataServiceListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

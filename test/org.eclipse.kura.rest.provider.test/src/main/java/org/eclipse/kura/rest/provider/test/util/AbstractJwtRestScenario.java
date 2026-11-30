@@ -18,6 +18,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.fail;
 
+import com.eclipsesource.json.Json;
+import com.eclipsesource.json.JsonObject;
 import java.net.CookieManager;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -30,7 +32,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.testutil.requesthandler.AbstractRequestHandlerTest;
 import org.eclipse.kura.core.testutil.requesthandler.RestTransport;
@@ -43,9 +44,6 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.ServiceRegistration;
-
-import com.eclipsesource.json.Json;
-import com.eclipsesource.json.JsonObject;
 
 /**
  * Shared steps of the JWT REST scenarios. JWT authentication is enabled with the default configuration before each
@@ -82,12 +80,18 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
     private static final String SERVICES_URL = "http://localhost:8080/services/";
     private static final String REST_SERVICE_PID = "org.eclipse.kura.internal.rest.provider.RestService";
     private static final Map<String, Object> DEFAULT_JWT_CONFIGURATION = Map.of( //
-            JWT_ENABLED, false, //
-            ACCESS_TOKEN_DURATION, 60, //
-            REFRESH_TOKEN_DURATION, 900, //
-            REFRESH_TOKEN_FAMILY_RETENTION, 300, //
-            ISSUING_SERVICE_TARGET, "(objectClass=org.eclipse.kura.security.token.TokenIssuingService)", //
-            VERIFICATION_SERVICE_TARGET, DEFAULT_VERIFICATION_SERVICE_TARGET);
+            JWT_ENABLED,
+            false, //
+            ACCESS_TOKEN_DURATION,
+            60, //
+            REFRESH_TOKEN_DURATION,
+            900, //
+            REFRESH_TOKEN_FAMILY_RETENTION,
+            300, //
+            ISSUING_SERVICE_TARGET,
+            "(objectClass=org.eclipse.kura.security.token.TokenIssuingService)", //
+            VERIFICATION_SERVICE_TARGET,
+            DEFAULT_VERIFICATION_SERVICE_TARGET);
 
     private static final TokenServicesFixture tokenServices = new TokenServicesFixture();
 
@@ -138,11 +142,12 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
         configuration.put(JWT_ENABLED, true);
         configuration.putAll(properties);
 
-        final ConfigurationService configurationService = ServiceUtil
-                .trackService(ConfigurationService.class, Optional.empty()).get(30, TimeUnit.SECONDS);
+        final ConfigurationService configurationService = ServiceUtil.trackService(
+                        ConfigurationService.class, Optional.empty())
+                .get(30, TimeUnit.SECONDS);
 
-        ServiceUtil.updateComponentConfiguration(configurationService, REST_SERVICE_PID, configuration).get(30,
-                TimeUnit.SECONDS);
+        ServiceUtil.updateComponentConfiguration(configurationService, REST_SERVICE_PID, configuration)
+                .get(30, TimeUnit.SECONDS);
     }
 
     protected void givenTheIssuerSigningKeyAlias(final String alias) throws Exception {
@@ -155,22 +160,39 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
 
     protected void givenTheIdentityIs(final IdentityChange change) throws Exception {
         switch (change) {
-        case DELETED -> this.identities.delete(IDENTITY);
-        case REQUIRED_TO_CHANGE_PASSWORD -> this.identities.requirePasswordChange(IDENTITY);
+            case DELETED -> this.identities.delete(IDENTITY);
+            case REQUIRED_TO_CHANGE_PASSWORD -> this.identities.requirePasswordChange(IDENTITY);
         }
     }
 
     protected void givenTheIdentityChangedItsPasswordTo(final String newPassword) {
         authorizeWith(NO_AUTHORIZATION);
-        sessionRequest("POST", "login/password",
-                Json.object().add("username", IDENTITY).add("password", PASSWORD).toString(), 200);
+        sessionRequest(
+                "POST",
+                "login/password",
+                Json.object()
+                        .add("username", IDENTITY)
+                        .add("password", PASSWORD)
+                        .toString(),
+                200);
 
         final Response xsrfTokenResponse = sessionRequest("GET", "xsrfToken", null, 200);
-        restTransport().setHeader("X-XSRF-Token",
-                Json.parse(xsrfTokenResponse.getBody().orElseThrow()).asObject().get("xsrfToken").asString());
+        restTransport()
+                .setHeader(
+                        "X-XSRF-Token",
+                        Json.parse(xsrfTokenResponse.getBody().orElseThrow())
+                                .asObject()
+                                .get("xsrfToken")
+                                .asString());
 
-        sessionRequest("POST", "changePassword",
-                Json.object().add("currentPassword", PASSWORD).add("newPassword", newPassword).toString(), 204);
+        sessionRequest(
+                "POST",
+                "changePassword",
+                Json.object()
+                        .add("currentPassword", PASSWORD)
+                        .add("newPassword", newPassword)
+                        .toString(),
+                204);
 
         restTransport().removeHeader("X-XSRF-Token");
         restTransport().setCookieManager(new CookieManager());
@@ -207,8 +229,12 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
 
     protected void whenTheProtectedResourceIsAccessedWith(final Optional<String> authorization) {
         authorizeWith(authorization);
-        this.response = Optional.of(restTransport().runRequest(SERVICES_URL,
-                ProtectedResource.PATH + ProtectedResource.ASSETS_PATH, new MethodSpec("GET"), null));
+        this.response = Optional.of(restTransport()
+                .runRequest(
+                        SERVICES_URL,
+                        ProtectedResource.PATH + ProtectedResource.ASSETS_PATH,
+                        new MethodSpec("GET"),
+                        null));
     }
 
     protected void whenTheRefreshEndpointReceives(final String body) {
@@ -226,8 +252,14 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
         thenResponseCodeIs(200);
 
         final JsonObject tokenPair = expectJsonResponse();
-        assertEquals(Set.of("tokenType", "accessToken", "accessTokenExpiresInSeconds", "refreshToken",
-                "refreshTokenExpiresInSeconds"), new HashSet<>(tokenPair.names()));
+        assertEquals(
+                Set.of(
+                        "tokenType",
+                        "accessToken",
+                        "accessTokenExpiresInSeconds",
+                        "refreshToken",
+                        "refreshTokenExpiresInSeconds"),
+                new HashSet<>(tokenPair.names()));
         assertEquals("Bearer", tokenPair.get("tokenType").asString());
 
         this.tokenPair = tokenPair;
@@ -239,8 +271,12 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
 
     // checks both the lifetime reported to the client and the one of the issued tokens
     protected void thenTheTokensLast(final Duration accessTokenDuration, final Duration refreshTokenDuration) {
-        assertEquals(accessTokenDuration.toSeconds(), this.tokenPair.get("accessTokenExpiresInSeconds").asLong());
-        assertEquals(refreshTokenDuration.toSeconds(), this.tokenPair.get("refreshTokenExpiresInSeconds").asLong());
+        assertEquals(
+                accessTokenDuration.toSeconds(),
+                this.tokenPair.get("accessTokenExpiresInSeconds").asLong());
+        assertEquals(
+                refreshTokenDuration.toSeconds(),
+                this.tokenPair.get("refreshTokenExpiresInSeconds").asLong());
         assertEquals(accessTokenDuration, lifetime(this.accessToken));
         assertEquals(refreshTokenDuration, lifetime(this.refreshToken));
     }
@@ -292,14 +328,15 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
 
     private void authorizeWith(final Optional<String> authorization) {
         restTransport().setBasicCredentials(Optional.empty());
-        authorization.ifPresentOrElse(value -> restTransport().setHeader("Authorization", value),
+        authorization.ifPresentOrElse(
+                value -> restTransport().setHeader("Authorization", value),
                 () -> restTransport().removeHeader("Authorization"));
     }
 
-    private Response sessionRequest(final String method, final String path, final String body,
-            final int expectedStatus) {
-        final Response response = restTransport().runRequest(SERVICES_URL, "session/v1/" + path,
-                new MethodSpec(method), body);
+    private Response sessionRequest(
+            final String method, final String path, final String body, final int expectedStatus) {
+        final Response response =
+                restTransport().runRequest(SERVICES_URL, "session/v1/" + path, new MethodSpec(method), body);
         assertEquals(path, expectedStatus, response.getStatus());
         return response;
     }
@@ -317,12 +354,17 @@ public abstract class AbstractJwtRestScenario extends AbstractRequestHandlerTest
         final Hashtable<String, Object> properties = new Hashtable<>();
         properties.put("osgi.jakartars.resource", true);
 
-        this.protectedResource = FrameworkUtil.getBundle(AbstractJwtRestScenario.class).getBundleContext()
+        this.protectedResource = FrameworkUtil.getBundle(AbstractJwtRestScenario.class)
+                .getBundleContext()
                 .registerService(ProtectedResource.class, new ProtectedResource(), properties);
 
         for (int i = 0; i < 100; i++) {
-            final Response ping = restTransport().runRequest(SERVICES_URL,
-                    ProtectedResource.PATH + ProtectedResource.PING_PATH, new MethodSpec("GET"), null);
+            final Response ping = restTransport()
+                    .runRequest(
+                            SERVICES_URL,
+                            ProtectedResource.PATH + ProtectedResource.PING_PATH,
+                            new MethodSpec("GET"),
+                            null);
 
             if (ping.getStatus() == 200) {
                 return;

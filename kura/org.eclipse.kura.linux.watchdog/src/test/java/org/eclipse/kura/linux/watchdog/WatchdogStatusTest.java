@@ -20,7 +20,6 @@ import static org.junit.Assert.assertTrue;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.function.Consumer;
-
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.eclipse.kura.watchdog.WatchdogStatus;
 import org.junit.Test;
@@ -49,8 +48,13 @@ public class WatchdogStatusTest {
 
         whenStatusIsBuilt();
 
-        thenStatusIs(WatchdogState.SUPERVISING, true, Optional.of("/dev/watchdog"), Optional.of(REFRESH_TIME),
-                10000, Optional.of("reason"));
+        thenStatusIs(
+                WatchdogState.SUPERVISING,
+                true,
+                Optional.of("/dev/watchdog"),
+                Optional.of(REFRESH_TIME),
+                10000,
+                Optional.of("reason"));
     }
 
     @Test
@@ -158,8 +162,8 @@ public class WatchdogStatusTest {
 
         whenStatusIsBuilt();
 
-        thenToStringContains("SUPERVISING", "deviceOpen=true", "/dev/watchdog", REFRESH_TIME.toString(), "10000",
-                "reason");
+        thenToStringContains(
+                "SUPERVISING", "deviceOpen=true", "/dev/watchdog", REFRESH_TIME.toString(), "10000", "reason");
     }
 
     /*
@@ -206,9 +210,13 @@ public class WatchdogStatusTest {
      * Then
      */
 
-    private void thenStatusIs(WatchdogState expectedState, boolean expectedDeviceOpen,
-            Optional<String> expectedDevicePath, Optional<Instant> expectedLastRefreshTime,
-            long expectedRefreshIntervalMs, Optional<String> expectedFailureReason) {
+    private void thenStatusIs(
+            WatchdogState expectedState,
+            boolean expectedDeviceOpen,
+            Optional<String> expectedDevicePath,
+            Optional<Instant> expectedLastRefreshTime,
+            long expectedRefreshIntervalMs,
+            Optional<String> expectedFailureReason) {
         assertEquals(expectedState, this.status.getState());
         assertEquals(expectedDeviceOpen, this.status.isDeviceOpen());
         assertEquals(expectedDevicePath, this.status.getDevicePath());

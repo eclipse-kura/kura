@@ -16,7 +16,6 @@ package org.eclipse.kura.bluetooth.le;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
-
 import org.eclipse.kura.KuraBluetoothIOException;
 import org.eclipse.kura.KuraBluetoothNotificationException;
 import org.eclipse.kura.KuraBluetoothResourceNotFoundException;
@@ -127,5 +126,4 @@ public interface BluetoothLeGattCharacteristic {
      * @return A list of BluetoothLeGattCharacteristicProperties for this characteristic.
      */
     public List<BluetoothLeGattCharacteristicProperties> getProperties();
-
 }

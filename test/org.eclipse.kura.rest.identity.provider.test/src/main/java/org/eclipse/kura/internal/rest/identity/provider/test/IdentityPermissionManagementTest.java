@@ -24,7 +24,6 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.core.testutil.requesthandler.AbstractRequestHandlerTest;
 import org.eclipse.kura.core.testutil.requesthandler.RestTransport;
 import org.eclipse.kura.core.testutil.requesthandler.Transport.MethodSpec;
@@ -167,8 +166,8 @@ public class IdentityPermissionManagementTest extends AbstractRequestHandlerTest
     public void nonAdminCannotDeleteAdminPermission() {
         givenRestIdentityManager();
 
-        whenRequestIsPerformed(new MethodSpec("DELETE", "DEL"), "/permissions",
-                "{\"name\":\"" + ADMIN_PERMISSION + "\"}");
+        whenRequestIsPerformed(
+                new MethodSpec("DELETE", "DEL"), "/permissions", "{\"name\":\"" + ADMIN_PERMISSION + "\"}");
 
         thenResponseCodeIs(403);
         thenPermissionExists(ADMIN_PERMISSION);
@@ -234,12 +233,17 @@ public class IdentityPermissionManagementTest extends AbstractRequestHandlerTest
             permissionsJson.append("{\"name\":\"").append(permission).append("\"}");
         }
 
-        whenRequestIsPerformed(new MethodSpec("PUT"), "/identities", "{\"identity\":{\"name\":\"" + identity
-                + "\"},\"permissionConfiguration\":{\"permissions\":[" + permissionsJson + "]}}");
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/identities",
+                "{\"identity\":{\"name\":\"" + identity + "\"},\"permissionConfiguration\":{\"permissions\":["
+                        + permissionsJson + "]}}");
     }
 
     private void whenPasswordIsChanged(final String identity, final String password) {
-        whenRequestIsPerformed(new MethodSpec("PUT"), "/identities",
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/identities",
                 "{\"identity\":{\"name\":\"" + identity + "\"},\"passwordConfiguration\":{"
                         + "\"passwordAuthEnabled\":true,\"passwordChangeNeeded\":false,\"password\":\"" + password
                         + "\"}}");
@@ -254,11 +258,14 @@ public class IdentityPermissionManagementTest extends AbstractRequestHandlerTest
      */
 
     private void thenIdentityHasPermission(final String identity, final String permission) {
-        assertTrue(identity + " should have " + permission, permissionsOf(identity).contains(permission));
+        assertTrue(
+                identity + " should have " + permission, permissionsOf(identity).contains(permission));
     }
 
     private void thenIdentityDoesNotHavePermission(final String identity, final String permission) {
-        assertFalse(identity + " must not have " + permission, permissionsOf(identity).contains(permission));
+        assertFalse(
+                identity + " must not have " + permission,
+                permissionsOf(identity).contains(permission));
     }
 
     private void thenPasswordIsUnchanged(final String identity) {
@@ -276,12 +283,12 @@ public class IdentityPermissionManagementTest extends AbstractRequestHandlerTest
     }
 
     private void thenPermissionExists(final String permission) {
-        assertTrue(permission + " should exist",
-                userAdmin().getRole("kura.permission." + permission) instanceof Group);
+        assertTrue(permission + " should exist", userAdmin().getRole("kura.permission." + permission) instanceof Group);
     }
 
     private void thenPermissionDoesNotExist(final String permission) {
-        assertFalse(permission + " should not exist",
+        assertFalse(
+                permission + " should not exist",
                 userAdmin().getRole("kura.permission." + permission) instanceof Group);
     }
 

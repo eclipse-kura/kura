@@ -20,7 +20,8 @@ import org.junit.Test;
 public class EnforcementSecurityTest extends AbstractEnforcementTest {
 
     private static final String ALLOWLIST = OTHER_IMAGE_DIGEST + "\n" + IMAGE_DIGEST;
-    private static final String WRONG_DIGEST = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+    private static final String WRONG_DIGEST =
+            "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
     @Test
     public void shouldAllowStartingWithCorrectAllowlistContent() throws KuraException {

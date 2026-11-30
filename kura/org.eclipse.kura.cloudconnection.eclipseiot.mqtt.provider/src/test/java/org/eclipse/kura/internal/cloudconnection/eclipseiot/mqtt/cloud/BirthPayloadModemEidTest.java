@@ -25,7 +25,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-
 import org.eclipse.kura.message.KuraBirthPayload;
 import org.eclipse.kura.net.NetInterface;
 import org.eclipse.kura.net.NetInterfaceAddress;
@@ -107,7 +106,7 @@ public class BirthPayloadModemEidTest {
         final SystemService systemService = mock(SystemService.class);
         final NetworkService networkService = mock(NetworkService.class);
         when(networkService.getActiveNetworkInterfaces())
-                .thenReturn(Collections.<NetInterface<? extends NetInterfaceAddress>> emptyList());
+                .thenReturn(Collections.<NetInterface<? extends NetInterfaceAddress>>emptyList());
 
         final Map<String, Object> properties = new HashMap<>();
         properties.put("device.display-name", "custom");
@@ -117,7 +116,8 @@ public class BirthPayloadModemEidTest {
         this.cloudConnectionManagerImpl.setSystemService(systemService);
         this.cloudConnectionManagerImpl.setSystemAdminService(mock(SystemAdminService.class));
         this.cloudConnectionManagerImpl.setNetworkService(networkService);
-        doReturn(new CloudConnectionManagerOptions(properties, systemService)).when(this.cloudConnectionManagerImpl)
+        doReturn(new CloudConnectionManagerOptions(properties, systemService))
+                .when(this.cloudConnectionManagerImpl)
                 .getCloudConnectionManagerOptions();
 
         this.networkStatusService = mock(NetworkStatusService.class);
@@ -125,15 +125,19 @@ public class BirthPayloadModemEidTest {
     }
 
     private void givenModemWithSims(Sim... sims) throws Exception {
-        final ModemInterfaceStatus modemStatus = ModemInterfaceStatus.builder().withInterfaceId("1-8")
-                .withInterfaceName("wwan0").withConnectionStatus(ModemConnectionStatus.CONNECTED)
-                .withSerialNumber("imei").withAvailableSims(Arrays.asList(sims)).build();
+        final ModemInterfaceStatus modemStatus = ModemInterfaceStatus.builder()
+                .withInterfaceId("1-8")
+                .withInterfaceName("wwan0")
+                .withConnectionStatus(ModemConnectionStatus.CONNECTED)
+                .withSerialNumber("imei")
+                .withAvailableSims(Arrays.asList(sims))
+                .build();
         when(this.networkStatusService.getInterfaceIds()).thenReturn(Arrays.asList("1-8"));
         when(this.networkStatusService.getNetworkStatus("1-8")).thenReturn(Optional.of(modemStatus));
     }
 
     private void givenNoModem() throws Exception {
-        when(this.networkStatusService.getInterfaceIds()).thenReturn(Collections.<String> emptyList());
+        when(this.networkStatusService.getInterfaceIds()).thenReturn(Collections.<String>emptyList());
     }
 
     private void whenModemProfileIsReadAndBirthPayloadIsBuilt() {
@@ -152,7 +156,12 @@ public class BirthPayloadModemEidTest {
     }
 
     private static Sim buildSim(boolean active, boolean primary, String eid) {
-        return Sim.builder().withActive(active).withPrimary(primary).withIccid("iccid").withImsi("imsi")
-                .withEid(eid).build();
+        return Sim.builder()
+                .withActive(active)
+                .withPrimary(primary)
+                .withIccid("iccid")
+                .withImsi("imsi")
+                .withEid(eid)
+                .build();
     }
 }

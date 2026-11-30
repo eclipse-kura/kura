@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.CloudConnectionManager;
@@ -32,10 +31,10 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.service.component.ComponentConstants;
 import org.osgi.service.component.ComponentContext;
-
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
+
 /**
  * The Kura default {@link CloudConnectionFactory} implements a three layer stack architecture.
  * Each layer is an OSGi Declarative Services Factory Component and provides a service as follows:
@@ -162,15 +161,16 @@ import org.osgi.service.component.annotations.Reference;
  * <br>
  */
 @Component(
-    name = "org.eclipse.kura.core.cloud.factory.DefaultCloudServiceFactory",
-    xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
-    service = { org.eclipse.kura.cloudconnection.factory.CloudConnectionFactory.class },
-    property = {
-        "service.pid=org.eclipse.kura.core.cloud.factory.DefaultCloudServiceFactory",
-        "osgi.command.scope=kura.cloud",
-        "osgi.command.function=createConfiguration",
-        "kura.ui.csf.pid.default=org.eclipse.kura.cloud.CloudService-2",
-        "kura.ui.csf.pid.regex=^org.eclipse.kura.cloud.CloudService\\-[a-zA-Z0-9]+$"})
+        name = "org.eclipse.kura.core.cloud.factory.DefaultCloudServiceFactory",
+        xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
+        service = {org.eclipse.kura.cloudconnection.factory.CloudConnectionFactory.class},
+        property = {
+            "service.pid=org.eclipse.kura.core.cloud.factory.DefaultCloudServiceFactory",
+            "osgi.command.scope=kura.cloud",
+            "osgi.command.function=createConfiguration",
+            "kura.ui.csf.pid.default=org.eclipse.kura.cloud.CloudService-2",
+            "kura.ui.csf.pid.regex=^org.eclipse.kura.cloud.CloudService\\-[a-zA-Z0-9]+$"
+        })
 public class DefaultCloudServiceFactory implements CloudConnectionFactory {
 
     private static final String FACTORY_PID = "org.eclipse.kura.core.cloud.factory.DefaultCloudServiceFactory";
@@ -180,24 +180,27 @@ public class DefaultCloudServiceFactory implements CloudConnectionFactory {
     // The following constants must match the factory component definitions
     private static final String CLOUD_SERVICE_FACTORY_PID = "org.eclipse.kura.cloud.CloudService";
     private static final String DATA_SERVICE_FACTORY_PID = "org.eclipse.kura.data.DataService";
-    private static final String DATA_TRANSPORT_SERVICE_FACTORY_PID = "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport";
+    private static final String DATA_TRANSPORT_SERVICE_FACTORY_PID =
+            "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport";
 
     private static final String CLOUD_SERVICE_PID = "org.eclipse.kura.cloud.CloudService";
     private static final String DATA_SERVICE_PID = "org.eclipse.kura.data.DataService";
-    private static final String DATA_TRANSPORT_SERVICE_PID = "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport";
+    private static final String DATA_TRANSPORT_SERVICE_PID =
+            "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport";
 
     private static final String DATA_SERVICE_REFERENCE_NAME = "DataService";
     private static final String DATA_TRANSPORT_SERVICE_REFERENCE_NAME = "DataTransportService";
 
     private static final String REFERENCE_TARGET_VALUE_FORMAT = "(" + ConfigurationService.KURA_SERVICE_PID + "=%s)";
 
-    private static final Pattern MANAGED_CLOUD_SERVICE_PID_PATTERN = Pattern
-            .compile("^org\\.eclipse\\.kura\\.cloud\\.CloudService(-[a-zA-Z0-9]+)?$");
+    private static final Pattern MANAGED_CLOUD_SERVICE_PID_PATTERN =
+            Pattern.compile("^org\\.eclipse\\.kura\\.cloud\\.CloudService(-[a-zA-Z0-9]+)?$");
 
     private ConfigurationService configurationService;
     private BundleContext bundleContext;
 
-    @Reference(name = "ConfigurationService",
+    @Reference(
+            name = "ConfigurationService",
             service = org.eclipse.kura.configuration.ConfigurationService.class,
             unbind = "unsetConfigurationService")
     protected void setConfigurationService(ConfigurationService configurationService) {
@@ -243,20 +246,20 @@ public class DefaultCloudServiceFactory implements CloudConnectionFactory {
             cloudServiceProperties.put(KURA_CLOUD_SERVICE_FACTORY_PID, FACTORY_PID);
             cloudServiceProperties.put(KURA_CLOUD_CONNECTION_FACTORY_PID, FACTORY_PID);
 
-            this.configurationService.createFactoryConfiguration(CLOUD_SERVICE_FACTORY_PID, pid, cloudServiceProperties,
-                    false);
+            this.configurationService.createFactoryConfiguration(
+                    CLOUD_SERVICE_FACTORY_PID, pid, cloudServiceProperties, false);
 
             // create the DataService layer and set the selective dependency on the DataTransportService PID
             Map<String, Object> dataServiceProperties = new HashMap<String, Object>();
             name = DATA_TRANSPORT_SERVICE_REFERENCE_NAME + ComponentConstants.REFERENCE_TARGET_SUFFIX;
             dataServiceProperties.put(name, String.format(REFERENCE_TARGET_VALUE_FORMAT, dataTransportServicePid));
 
-            this.configurationService.createFactoryConfiguration(DATA_SERVICE_FACTORY_PID, dataServicePid,
-                    dataServiceProperties, false);
+            this.configurationService.createFactoryConfiguration(
+                    DATA_SERVICE_FACTORY_PID, dataServicePid, dataServiceProperties, false);
 
             // create the DataTransportService layer and take a snapshot
-            this.configurationService.createFactoryConfiguration(DATA_TRANSPORT_SERVICE_FACTORY_PID,
-                    dataTransportServicePid, null, true);
+            this.configurationService.createFactoryConfiguration(
+                    DATA_TRANSPORT_SERVICE_FACTORY_PID, dataTransportServicePid, null, true);
         } else {
             throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "Invalid PID '{}'", pid);
         }
@@ -314,17 +317,22 @@ public class DefaultCloudServiceFactory implements CloudConnectionFactory {
     public Set<String> getManagedCloudConnectionPids() throws KuraException {
 
         try {
-            return this.bundleContext.getServiceReferences(CloudConnectionManager.class, null).stream().filter(ref -> {
-                final Object kuraServicePid = ref.getProperty(ConfigurationService.KURA_SERVICE_PID);
+            return this.bundleContext.getServiceReferences(CloudConnectionManager.class, null).stream()
+                    .filter(ref -> {
+                        final Object kuraServicePid = ref.getProperty(ConfigurationService.KURA_SERVICE_PID);
 
-                if (!(kuraServicePid instanceof String)) {
-                    return false;
-                }
+                        if (!(kuraServicePid instanceof String)) {
+                            return false;
+                        }
 
-                return MANAGED_CLOUD_SERVICE_PID_PATTERN.matcher((String) kuraServicePid).matches()
-                        && (FACTORY_PID.equals(ref.getProperty(KURA_CLOUD_SERVICE_FACTORY_PID))
-                                || FACTORY_PID.equals(ref.getProperty(KURA_CLOUD_CONNECTION_FACTORY_PID)));
-            }).map(ref -> (String) ref.getProperty(ConfigurationService.KURA_SERVICE_PID)).collect(Collectors.toSet());
+                        return MANAGED_CLOUD_SERVICE_PID_PATTERN
+                                        .matcher((String) kuraServicePid)
+                                        .matches()
+                                && (FACTORY_PID.equals(ref.getProperty(KURA_CLOUD_SERVICE_FACTORY_PID))
+                                        || FACTORY_PID.equals(ref.getProperty(KURA_CLOUD_CONNECTION_FACTORY_PID)));
+                    })
+                    .map(ref -> (String) ref.getProperty(ConfigurationService.KURA_SERVICE_PID))
+                    .collect(Collectors.toSet());
         } catch (InvalidSyntaxException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, e);
         }

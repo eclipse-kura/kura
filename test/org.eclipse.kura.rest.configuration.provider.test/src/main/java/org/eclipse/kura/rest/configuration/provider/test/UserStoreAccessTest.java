@@ -19,6 +19,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import com.eclipsesource.json.Json;
+import com.eclipsesource.json.JsonObject;
+import com.eclipsesource.json.JsonValue;
 import java.util.Collections;
 import java.util.Dictionary;
 import java.util.Hashtable;
@@ -26,7 +29,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.testutil.requesthandler.AbstractRequestHandlerTest;
@@ -46,10 +48,6 @@ import org.osgi.service.useradmin.Role;
 import org.osgi.service.useradmin.User;
 import org.osgi.service.useradmin.UserAdmin;
 
-import com.eclipsesource.json.Json;
-import com.eclipsesource.json.JsonObject;
-import com.eclipsesource.json.JsonValue;
-
 /**
  * Feature: the UserAdmin store configuration is managed through the Configuration REST API by identities holding the
  * kura.admin permission.
@@ -61,9 +59,11 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     // SHA-256 of "admin", without the trailing base64 padding that Gson escapes as a unicode sequence
     private static final String ADMIN_PASSWORD_HASH = "jGl25bVBBBW96Qi9Te4V37Fnqchz/Eu4qB9vKrRIqRg";
 
-    private static final String REST_SERVICE_PID = "org.eclipse.kura.internal.rest.configuration.ConfigurationRestService";
+    private static final String REST_SERVICE_PID =
+            "org.eclipse.kura.internal.rest.configuration.ConfigurationRestService";
     private static final String CONFIGURATION_SERVICE_TARGET = "ConfigurationService.target";
-    private static final String REAL_CONFIGURATION_SERVICE_FILTER = "(service.pid=org.eclipse.kura.configuration.ConfigurationService)";
+    private static final String REAL_CONFIGURATION_SERVICE_FILTER =
+            "(service.pid=org.eclipse.kura.configuration.ConfigurationService)";
     private static final long REST_SERVICE_REBIND_TIMEOUT_MS = 30000;
 
     private static final String CONFIG_ONLY_USER = "userStoreConfigOnly";
@@ -105,7 +105,8 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
         while (System.currentTimeMillis() < deadline) {
             final Response response = this.transport.runRequest("/configurableComponents", new MethodSpec("GET"));
 
-            if (response.getStatus() == 200 && response.getBody().map(b -> b.contains(USER_STORE_PID)).orElse(false)) {
+            if (response.getStatus() == 200
+                    && response.getBody().map(b -> b.contains(USER_STORE_PID)).orElse(false)) {
                 return;
             }
 
@@ -146,7 +147,9 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     public void nonAdminByPidDoesNotReturnUserStore() {
         givenIdentityWithPermissions(CONFIG_ONLY_USER, CONFIG_ONLY_PASSWORD, "rest.configuration");
 
-        whenRequestIsPerformed(new MethodSpec("POST"), "/configurableComponents/configurations/byPid",
+        whenRequestIsPerformed(
+                new MethodSpec("POST"),
+                "/configurableComponents/configurations/byPid",
                 "{\"pids\":[\"" + USER_STORE_PID + "\",\"" + OTHER_PID + "\"]}");
 
         thenRequestSucceeds();
@@ -184,7 +187,9 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
         givenIdentityWithPermissions(CONFIG_ONLY_USER, CONFIG_ONLY_PASSWORD, "rest.configuration");
         givenCurrentUserStoreConfiguration();
 
-        whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update",
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
                 "{\"configs\":[{\"pid\":\"" + USER_STORE_PID
                         + "\",\"properties\":{\"users.config\":{\"type\":\"STRING\",\"value\":\"[]\"}}}],"
                         + "\"takeSnapshot\":false}");
@@ -221,8 +226,8 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
         givenIdentityWithPermissions(CONFIG_ONLY_USER, CONFIG_ONLY_PASSWORD, "rest.configuration");
         givenCurrentUserStoreConfiguration();
 
-        whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/byId/_rollback",
-                "{\"id\":" + snapshotId + "}");
+        whenRequestIsPerformed(
+                new MethodSpec("POST", "EXEC"), "/snapshots/byId/_rollback", "{\"id\":" + snapshotId + "}");
 
         thenResponseCodeIs(403);
         thenUserStoreConfigurationIsUnchanged();
@@ -242,8 +247,8 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
 
     private void givenIdentityWithPermissions(final String name, final String password, final String... permissions) {
         try {
-            final UserAdmin userAdmin = WireTestUtil.trackService(UserAdmin.class, Optional.empty()).get(30,
-                    TimeUnit.SECONDS);
+            final UserAdmin userAdmin =
+                    WireTestUtil.trackService(UserAdmin.class, Optional.empty()).get(30, TimeUnit.SECONDS);
             final CryptoService cryptoService = WireTestUtil.trackService(CryptoService.class, Optional.empty())
                     .get(30, TimeUnit.SECONDS);
 
@@ -251,7 +256,8 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
             user.getCredentials().put("kura.password", cryptoService.sha256Hash(password));
 
             for (final String permission : permissions) {
-                getOrCreateRole(userAdmin, "kura.permission." + permission, Group.class).addMember(user);
+                getOrCreateRole(userAdmin, "kura.permission." + permission, Group.class)
+                        .addMember(user);
             }
         } catch (final Exception e) {
             fail("failed to create identity " + name + ": " + e.getMessage());
@@ -285,8 +291,11 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     }
 
     private void whenUserStoreIsUpdatedWithCurrentValue() {
-        final String value = Json.value((String) this.userStoreConfigBeforeRequest).toString();
-        whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update",
+        final String value =
+                Json.value((String) this.userStoreConfigBeforeRequest).toString();
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
                 "{\"configs\":[{\"pid\":\"" + USER_STORE_PID
                         + "\",\"properties\":{\"users.config\":{\"type\":\"STRING\",\"value\":" + value
                         + "}}}],\"takeSnapshot\":false}");
@@ -305,7 +314,9 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     }
 
     private void thenResponseContainsAdminPasswordHash() {
-        assertTrue("expected admin credentials in response: " + responseBody(), responseBody().contains(ADMIN_PASSWORD_HASH));
+        assertTrue(
+                "expected admin credentials in response: " + responseBody(),
+                responseBody().contains(ADMIN_PASSWORD_HASH));
     }
 
     private void thenResponseDoesNotContainAdminPasswordHash() {
@@ -347,22 +358,23 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     }
 
     private static ConfigurationService getConfigurationService() throws Exception {
-        return WireTestUtil
-                .trackService(ConfigurationService.class,
+        return WireTestUtil.trackService(
+                        ConfigurationService.class,
                         Optional.of("(service.pid=org.eclipse.kura.configuration.ConfigurationService)"))
                 .get(30, TimeUnit.SECONDS);
     }
 
     private static Configuration getRestServiceConfiguration() throws Exception {
-        final ConfigurationAdmin configurationAdmin = WireTestUtil
-                .trackService(ConfigurationAdmin.class, Optional.empty()).get(30, TimeUnit.SECONDS);
+        final ConfigurationAdmin configurationAdmin = WireTestUtil.trackService(
+                        ConfigurationAdmin.class, Optional.empty())
+                .get(30, TimeUnit.SECONDS);
 
         return configurationAdmin.getConfiguration(REST_SERVICE_PID, "?");
     }
 
     @SuppressWarnings("unchecked")
-    private static <S extends Role> S getOrCreateRole(final UserAdmin userAdmin, final String name,
-            final Class<S> classz) {
+    private static <S extends Role> S getOrCreateRole(
+            final UserAdmin userAdmin, final String name, final Class<S> classz) {
         final Role role = userAdmin.getRole(name);
 
         if (classz.isInstance(role)) {

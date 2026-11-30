@@ -23,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-
 import org.junit.Rule;
 import org.junit.rules.TemporaryFolder;
 
@@ -67,7 +66,8 @@ public abstract class AbstractAtomicFileWriterTest {
     }
 
     protected void thenExceptionIsThrown(final Class<? extends Exception> expectedType) {
-        assertTrue("expected " + expectedType.getSimpleName() + " but was " + this.exception,
+        assertTrue(
+                "expected " + expectedType.getSimpleName() + " but was " + this.exception,
                 expectedType.isInstance(this.exception));
     }
 

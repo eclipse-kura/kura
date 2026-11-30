@@ -46,9 +46,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-
 import javax.security.auth.x500.X500Principal;
-
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.CRLDistPoint;
@@ -70,8 +68,8 @@ public class CRLManager implements Closeable {
     private static final Logger logger = LoggerFactory.getLogger(CRLManager.class);
 
     private final CRLStore store;
-    private final ScheduledExecutorService updateExecutor = Executors
-            .newSingleThreadScheduledExecutor(r -> new Thread(r, "CRLManager-update"));
+    private final ScheduledExecutorService updateExecutor =
+            Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "CRLManager-update"));
     private final ExecutorService downloadExecutor = newDownloadExecutor();
 
     private final List<DistributionPointState> referencedDistributionPoints = new ArrayList<>();
@@ -85,8 +83,13 @@ public class CRLManager implements Closeable {
     private Optional<Listener> listener = Optional.empty();
     private boolean closed;
 
-    public CRLManager(final File storeFile, final long periodicRecheckIntervalMs, final long forceUpdateIntervalMs,
-            final CRLVerifier verifier, final boolean rejectExpired, final Delays delays) {
+    public CRLManager(
+            final File storeFile,
+            final long periodicRecheckIntervalMs,
+            final long forceUpdateIntervalMs,
+            final CRLVerifier verifier,
+            final boolean rejectExpired,
+            final Delays delays) {
         this.store = new CRLStore(storeFile, delays.storeDelayMs);
         this.periodicReckeckIntervalMs = periodicRecheckIntervalMs;
         this.forceUpdateIntervalMs = forceUpdateIntervalMs;
@@ -108,8 +111,7 @@ public class CRLManager implements Closeable {
         return removeDistributionPoint(uris, Collections.emptySet());
     }
 
-    private synchronized boolean addDistributionPoint(final Set<URI> uris,
-            final Set<X500Principal> expectedIssuers) {
+    private synchronized boolean addDistributionPoint(final Set<URI> uris, final Set<X500Principal> expectedIssuers) {
         if (this.closed) {
             return false;
         }
@@ -130,8 +132,8 @@ public class CRLManager implements Closeable {
         }
     }
 
-    private synchronized boolean removeDistributionPoint(final Set<URI> uris,
-            final Set<X500Principal> expectedIssuers) {
+    private synchronized boolean removeDistributionPoint(
+            final Set<URI> uris, final Set<X500Principal> expectedIssuers) {
         if (this.closed) {
             return false;
         }
@@ -150,7 +152,9 @@ public class CRLManager implements Closeable {
     }
 
     private Optional<DistributionPointState> findDistributionPoint(final Set<URI> uris) {
-        return this.referencedDistributionPoints.stream().filter(p -> p.distributionPoints.equals(uris)).findAny();
+        return this.referencedDistributionPoints.stream()
+                .filter(p -> p.distributionPoints.equals(uris))
+                .findAny();
     }
 
     public boolean addTrustedCertificate(final X509Certificate entry) {
@@ -192,14 +196,15 @@ public class CRLManager implements Closeable {
     }
 
     public CertStore getCertStore() throws InvalidAlgorithmParameterException, NoSuchAlgorithmException {
-        return CertStore.getInstance("Collection",
+        return CertStore.getInstance(
+                "Collection",
                 new CollectionCertStoreParameters(new MappingCollection<>(new ServedCRLs(), StoredCRL::getCrl)));
     }
 
     public void addCRL(final X509CRL crl) throws CRLException {
         if (this.rejectExpired && isExpired(crl)) {
-            throw new CRLException("the CRL issued by " + crl.getIssuerX500Principal() + " expired on "
-                    + crl.getNextUpdate());
+            throw new CRLException(
+                    "the CRL issued by " + crl.getIssuerX500Principal() + " expired on " + crl.getNextUpdate());
         }
 
         synchronized (this) {
@@ -248,11 +253,13 @@ public class CRLManager implements Closeable {
             return;
         }
 
-        final long nextUpdateDelayMs = this.store.getCRLs().stream().mapToLong(StoredCRL::getTimeToNextUpdateMs).min()
+        final long nextUpdateDelayMs = this.store.getCRLs().stream()
+                .mapToLong(StoredCRL::getTimeToNextUpdateMs)
+                .min()
                 .orElse(Long.MAX_VALUE);
 
-        final long rawDelayMs = Math.min(nextUpdateDelayMs,
-                Math.min(this.forceUpdateIntervalMs, this.periodicReckeckIntervalMs));
+        final long rawDelayMs =
+                Math.min(nextUpdateDelayMs, Math.min(this.forceUpdateIntervalMs, this.periodicReckeckIntervalMs));
         final long scheduleDelayMs = Math.max(rawDelayMs, this.delays.minRescheduleDelayMs);
 
         logger.info("scheduling next CRL check in {} ms (nextUpdate-aligned)", scheduleDelayMs);
@@ -310,7 +317,8 @@ public class CRLManager implements Closeable {
 
             if (storedCrl.isPresent() && storedCrl.get().isExpired()) {
                 if (this.rejectExpired) {
-                    logger.warn("CRL expired for distribution points: {}, it is no longer served",
+                    logger.warn(
+                            "CRL expired for distribution points: {}, it is no longer served",
                             state.distributionPoints);
                 } else {
                     logger.warn("CRL expired for distribution points: {}", state.distributionPoints);
@@ -321,8 +329,8 @@ public class CRLManager implements Closeable {
             }
 
             if (needsDownload(state, storedCrl, now)) {
-                pending.add(new PendingDownload(state, storedCrl,
-                        CRLUtil.fetchCRL(state.distributionPoints, this.downloadExecutor)));
+                pending.add(new PendingDownload(
+                        state, storedCrl, CRLUtil.fetchCRL(state.distributionPoints, this.downloadExecutor)));
             }
         }
 
@@ -371,16 +379,16 @@ public class CRLManager implements Closeable {
         return changed;
     }
 
-    private boolean needsDownload(final DistributionPointState state, final Optional<StoredCRL> storedCrl,
-            final long now) {
+    private boolean needsDownload(
+            final DistributionPointState state, final Optional<StoredCRL> storedCrl, final long now) {
         if (!storedCrl.isPresent() || storedCrl.get().isExpired()) {
             return true;
         }
         if (!state.lastDownloadInstantNanos.isPresent()) {
             return true;
         }
-        if (TimeUnit.MILLISECONDS.convert(now - state.lastDownloadInstantNanos.getAsLong(),
-                TimeUnit.NANOSECONDS) > this.forceUpdateIntervalMs) {
+        if (TimeUnit.MILLISECONDS.convert(now - state.lastDownloadInstantNanos.getAsLong(), TimeUnit.NANOSECONDS)
+                > this.forceUpdateIntervalMs) {
             return true;
         }
         return storedCrl.get().isNearingExpiry(this.forceUpdateIntervalMs);
@@ -404,11 +412,15 @@ public class CRLManager implements Closeable {
 
     private static ExecutorService newDownloadExecutor() {
         final AtomicInteger threadCount = new AtomicInteger();
-        final ThreadFactory threadFactory = r -> new Thread(r,
-                "CRLManager-download-" + threadCount.incrementAndGet());
+        final ThreadFactory threadFactory = r -> new Thread(r, "CRLManager-download-" + threadCount.incrementAndGet());
 
-        final ThreadPoolExecutor executor = new ThreadPoolExecutor(MAX_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS,
-                60, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), threadFactory);
+        final ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                MAX_CONCURRENT_DOWNLOADS,
+                MAX_CONCURRENT_DOWNLOADS,
+                60,
+                TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(),
+                threadFactory);
         executor.allowCoreThreadTimeOut(true);
 
         return executor;
@@ -420,7 +432,9 @@ public class CRLManager implements Closeable {
         final Optional<StoredCRL> storedCrl;
         final CompletableFuture<X509CRL> future;
 
-        PendingDownload(final DistributionPointState state, final Optional<StoredCRL> storedCrl,
+        PendingDownload(
+                final DistributionPointState state,
+                final Optional<StoredCRL> storedCrl,
                 final CompletableFuture<X509CRL> future) {
             this.state = state;
             this.storedCrl = storedCrl;
@@ -432,6 +446,7 @@ public class CRLManager implements Closeable {
 
         final PendingDownload pending;
         final X509CRL crl;
+
         @SuppressWarnings("unused")
         final Exception error;
 
@@ -442,8 +457,11 @@ public class CRLManager implements Closeable {
         }
     }
 
-    private boolean validateAndStoreCRL(final long now, final DistributionPointState state,
-            final Optional<StoredCRL> storedCrl, final X509CRL newCrl) {
+    private boolean validateAndStoreCRL(
+            final long now,
+            final DistributionPointState state,
+            final Optional<StoredCRL> storedCrl,
+            final X509CRL newCrl) {
 
         try {
             if (!isIssuedByExpectedIssuer(state, newCrl)) {
@@ -465,8 +483,10 @@ public class CRLManager implements Closeable {
             }
 
             if (this.rejectExpired && isExpired(newCrl)) {
-                logger.warn("CRL verification failed: the CRL downloaded from {} expired on {}",
-                        state.distributionPoints, newCrl.getNextUpdate());
+                logger.warn(
+                        "CRL verification failed: the CRL downloaded from {} expired on {}",
+                        state.distributionPoints,
+                        newCrl.getNextUpdate());
                 return false;
             }
 
@@ -491,13 +511,16 @@ public class CRLManager implements Closeable {
             return true;
         }
 
-        logger.warn("CRL verification failed: the CRL downloaded from {} is issued by {}, expected {}",
-                state.distributionPoints, crl.getIssuerX500Principal(), expectedIssuers);
+        logger.warn(
+                "CRL verification failed: the CRL downloaded from {} is issued by {}, expected {}",
+                state.distributionPoints,
+                crl.getIssuerX500Principal(),
+                expectedIssuers);
         return false;
     }
 
-    private static boolean canReplace(final DistributionPointState state, final StoredCRL stored,
-            final X509CRL newCrl) {
+    private static boolean canReplace(
+            final DistributionPointState state, final StoredCRL stored, final X509CRL newCrl) {
         if (!stored.getIssuer().equals(newCrl.getIssuerX500Principal())) {
             if (state.getExpectedIssuers().isEmpty()) {
                 logger.warn("CRL issuer differs, not updating CRL");
@@ -507,7 +530,8 @@ public class CRLManager implements Closeable {
         }
 
         if (isOlder(newCrl, stored)) {
-            logger.warn("CRL verification failed: the CRL downloaded from {} is older than the stored one",
+            logger.warn(
+                    "CRL verification failed: the CRL downloaded from {} is older than the stored one",
                     state.distributionPoints);
             return false;
         }
@@ -528,7 +552,8 @@ public class CRLManager implements Closeable {
         final Optional<BigInteger> candidateNumber = getCrlNumber(candidate);
         final Optional<BigInteger> currentNumber = getCrlNumber(current);
 
-        if (candidateNumber.isPresent() && currentNumber.isPresent()
+        if (candidateNumber.isPresent()
+                && currentNumber.isPresent()
                 && candidateNumber.get().compareTo(currentNumber.get()) < 0) {
             return true;
         }
@@ -544,7 +569,8 @@ public class CRLManager implements Closeable {
         }
 
         try {
-            return Optional.of(ASN1Integer.getInstance(JcaX509ExtensionUtils.parseExtensionValue(value)).getValue());
+            return Optional.of(ASN1Integer.getInstance(JcaX509ExtensionUtils.parseExtensionValue(value))
+                    .getValue());
         } catch (final IOException | IllegalArgumentException e) {
             logger.warn("failed to parse the CRL number of the CRL issued by {}", crl.getIssuerX500Principal(), e);
             return Optional.empty();
@@ -561,8 +587,9 @@ public class CRLManager implements Closeable {
         final Set<X500Principal> result = new HashSet<>();
 
         try {
-            final DistributionPoint[] distributionPoints = CRLDistPoint
-                    .getInstance(JcaX509ExtensionUtils.parseExtensionValue(value)).getDistributionPoints();
+            final DistributionPoint[] distributionPoints = CRLDistPoint.getInstance(
+                            JcaX509ExtensionUtils.parseExtensionValue(value))
+                    .getDistributionPoints();
 
             for (final DistributionPoint distributionPoint : distributionPoints) {
                 result.addAll(getCrlIssuers(distributionPoint, certificate));
@@ -575,8 +602,8 @@ public class CRLManager implements Closeable {
         return result;
     }
 
-    private static Set<X500Principal> getCrlIssuers(final DistributionPoint distributionPoint,
-            final X509Certificate certificate) throws IOException {
+    private static Set<X500Principal> getCrlIssuers(
+            final DistributionPoint distributionPoint, final X509Certificate certificate) throws IOException {
         final GeneralNames crlIssuer = distributionPoint.getCRLIssuer();
 
         if (crlIssuer == null) {
@@ -587,7 +614,8 @@ public class CRLManager implements Closeable {
 
         for (final GeneralName name : crlIssuer.getNames()) {
             if (name.getTagNo() == GeneralName.directoryName) {
-                result.add(new X500Principal(X500Name.getInstance(name.getName()).getEncoded()));
+                result.add(
+                        new X500Principal(X500Name.getInstance(name.getName()).getEncoded()));
             }
         }
 
@@ -646,7 +674,10 @@ public class CRLManager implements Closeable {
             this(initialUpdateDelayMs, minRescheduleDelayMs, storeDelayMs, DEFAULT_DOWNLOAD_TIMEOUT_MS);
         }
 
-        public Delays(final long initialUpdateDelayMs, final long minRescheduleDelayMs, final long storeDelayMs,
+        public Delays(
+                final long initialUpdateDelayMs,
+                final long minRescheduleDelayMs,
+                final long storeDelayMs,
                 final long downloadTimeoutMs) {
             this.initialUpdateDelayMs = initialUpdateDelayMs;
             this.minRescheduleDelayMs = minRescheduleDelayMs;

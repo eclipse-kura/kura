@@ -14,8 +14,8 @@
 package org.eclipse.kura.linux.watchdog;
 
 import java.util.Map;
-import java.util.function.Supplier;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public class WatchdogServiceOptions {
 
@@ -40,7 +40,6 @@ public class WatchdogServiceOptions {
             return this.backendFactory.get();
         }
 
-
         public static WatchdogMode fromString(String value) {
             if (value != null) {
                 for (WatchdogMode mode : WatchdogMode.values()) {
@@ -53,18 +52,18 @@ public class WatchdogServiceOptions {
         }
     }
 
-    private static final ConfigurationProperty<Boolean> PROPERTY_ENABLED = new ConfigurationProperty<>("enabled",
-            false);
-    private static final ConfigurationProperty<Integer> PROPERTY_PING_INTERVAL = new ConfigurationProperty<>(
-            "pingInterval", 10000);
-    private static final ConfigurationProperty<String> PROPERTY_WD_DEVICE = new ConfigurationProperty<>(
-            "watchdogDevice", "/dev/watchdog");
-    private static final ConfigurationProperty<String> PROPERTY_REBOOT_CAUSE_FILE_PATH = new ConfigurationProperty<>(
-            "rebootCauseFilePath", "/opt/eclipse/kura/data/kura-reboot-cause");
-    private static final ConfigurationProperty<String> PROPERTY_WATCHDOG_MODE = new ConfigurationProperty<>(
-            "watchdogMode", "systemd");
-    private static final ConfigurationProperty<Boolean> PROPERTY_FAIL_ON_UNAVAILABLE_DEVICE = new ConfigurationProperty<>(
-            "failOnUnavailableDevice", false);
+    private static final ConfigurationProperty<Boolean> PROPERTY_ENABLED =
+            new ConfigurationProperty<>("enabled", false);
+    private static final ConfigurationProperty<Integer> PROPERTY_PING_INTERVAL =
+            new ConfigurationProperty<>("pingInterval", 10000);
+    private static final ConfigurationProperty<String> PROPERTY_WD_DEVICE =
+            new ConfigurationProperty<>("watchdogDevice", "/dev/watchdog");
+    private static final ConfigurationProperty<String> PROPERTY_REBOOT_CAUSE_FILE_PATH =
+            new ConfigurationProperty<>("rebootCauseFilePath", "/opt/eclipse/kura/data/kura-reboot-cause");
+    private static final ConfigurationProperty<String> PROPERTY_WATCHDOG_MODE =
+            new ConfigurationProperty<>("watchdogMode", "systemd");
+    private static final ConfigurationProperty<Boolean> PROPERTY_FAIL_ON_UNAVAILABLE_DEVICE =
+            new ConfigurationProperty<>("failOnUnavailableDevice", false);
 
     private static final String WD_ENABLED_TEMPORARY_FILE_PATH = "/tmp/watchdog";
 
@@ -112,8 +111,13 @@ public class WatchdogServiceOptions {
 
     @Override
     public int hashCode() {
-        return Objects.hash(isEnabled(), getPingInterval(), getWatchdogDevice(), getRebootCauseFilePath(),
-                isFailOnUnavailableDevice(), getWatchdogMode());
+        return Objects.hash(
+                isEnabled(),
+                getPingInterval(),
+                getWatchdogDevice(),
+                getRebootCauseFilePath(),
+                isFailOnUnavailableDevice(),
+                getWatchdogMode());
     }
 
     @Override
@@ -125,7 +129,8 @@ public class WatchdogServiceOptions {
             return false;
         }
         WatchdogServiceOptions other = (WatchdogServiceOptions) obj;
-        return isEnabled() == other.isEnabled() && Objects.equals(getPingInterval(), other.getPingInterval())
+        return isEnabled() == other.isEnabled()
+                && Objects.equals(getPingInterval(), other.getPingInterval())
                 && Objects.equals(getWatchdogDevice(), other.getWatchdogDevice())
                 && Objects.equals(getRebootCauseFilePath(), other.getRebootCauseFilePath())
                 && isFailOnUnavailableDevice() == other.isFailOnUnavailableDevice()

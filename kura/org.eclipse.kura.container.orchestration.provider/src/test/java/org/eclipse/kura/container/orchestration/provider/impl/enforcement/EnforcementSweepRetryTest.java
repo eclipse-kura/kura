@@ -18,7 +18,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.util.Collections;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
@@ -134,22 +133,30 @@ public class EnforcementSweepRetryTest extends AbstractEnforcementTest {
     }
 
     private void givenContainerListingFailsOnce() {
-        doThrow(new IllegalStateException("docker unreachable")).doAnswer(invocation -> runningContainers())
-                .when(this.target).listContainerDescriptors();
+        doThrow(new IllegalStateException("docker unreachable"))
+                .doAnswer(invocation -> runningContainers())
+                .when(this.target)
+                .listContainerDescriptors();
     }
 
     private void givenImageDigestLookupFailsOnceFor(String containerId) {
-        doThrow(new IllegalStateException("docker unreachable")).doReturn(Collections.singleton(IMAGE_DIGEST))
-                .when(this.target).getImageDigestsByContainerId(containerId);
+        doThrow(new IllegalStateException("docker unreachable"))
+                .doReturn(Collections.singleton(IMAGE_DIGEST))
+                .when(this.target)
+                .getImageDigestsByContainerId(containerId);
     }
 
     private void givenContainerRemovalFailsOnce() throws KuraException {
-        doThrow(new KuraException(KuraErrorCode.OS_COMMAND_ERROR)).doNothing().when(this.target)
+        doThrow(new KuraException(KuraErrorCode.OS_COMMAND_ERROR))
+                .doNothing()
+                .when(this.target)
                 .forceDeleteContainer(CONTAINER_ID);
     }
 
     private void givenContainerRemovalAlwaysFails() throws KuraException {
-        doThrow(new KuraException(KuraErrorCode.OS_COMMAND_ERROR)).when(this.target).forceDeleteContainer(CONTAINER_ID);
+        doThrow(new KuraException(KuraErrorCode.OS_COMMAND_ERROR))
+                .when(this.target)
+                .forceDeleteContainer(CONTAINER_ID);
     }
 
     private void thenContainerRemovalWasAttempted(int expectedTimes) throws KuraException {

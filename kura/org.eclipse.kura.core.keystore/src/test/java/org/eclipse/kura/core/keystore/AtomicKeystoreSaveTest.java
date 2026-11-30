@@ -31,7 +31,6 @@ import java.security.KeyStore;
 import java.security.KeyStore.TrustedCertificateEntry;
 import java.util.HashMap;
 import java.util.Map;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
@@ -115,7 +114,8 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
     }
 
     private void givenNewPasswordCannotBePersisted() throws KuraException {
-        doThrow(new KuraException(KuraErrorCode.INTERNAL_ERROR)).when(this.cryptoService)
+        doThrow(new KuraException(KuraErrorCode.INTERNAL_ERROR))
+                .when(this.cryptoService)
                 .setKeyStorePassword(anyString(), aryEq(NEW_PASSWORD.toCharArray()));
     }
 
@@ -144,8 +144,10 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
     }
 
     private void thenKeystoreHasPermissions(final String expected) throws IOException {
-        assertEquals(expected,
-                PosixFilePermissions.toString(Files.getPosixFilePermissions(keystoreFile(KEYSTORE_NAME).toPath())));
+        assertEquals(
+                expected,
+                PosixFilePermissions.toString(Files.getPosixFilePermissions(
+                        keystoreFile(KEYSTORE_NAME).toPath())));
     }
 
     private static boolean opensWith(final File file, final String password) {

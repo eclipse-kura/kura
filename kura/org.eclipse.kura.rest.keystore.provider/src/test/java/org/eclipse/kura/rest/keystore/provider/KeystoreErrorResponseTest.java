@@ -22,11 +22,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import jakarta.ws.rs.WebApplicationException;
 import java.security.KeyStore.Entry;
 import java.util.Optional;
-
 import javax.security.auth.x500.X500Principal;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestService;
@@ -36,8 +35,6 @@ import org.eclipse.kura.internal.rest.keystore.request.TrustedCertificateWriteRe
 import org.eclipse.kura.security.keystore.KeystoreService;
 import org.junit.Test;
 import org.osgi.service.component.ComponentContext;
-
-import jakarta.ws.rs.WebApplicationException;
 
 public class KeystoreErrorResponseTest {
 
@@ -122,8 +119,9 @@ public class KeystoreErrorResponseTest {
     }
 
     private void givenCsrFailsWith(final KuraErrorCode code) throws KuraException {
-        doThrow(new KuraException(code)).when(this.keystoreService).getCSR(anyString(), any(X500Principal.class),
-                anyString());
+        doThrow(new KuraException(code))
+                .when(this.keystoreService)
+                .getCSR(anyString(), any(X500Principal.class), anyString());
     }
 
     private void givenDeleteFailsWith(final KuraErrorCode code) throws KuraException {
@@ -175,9 +173,12 @@ public class KeystoreErrorResponseTest {
 
     private void thenResponseStatusIs(final int expectedStatus) {
         assertTrue(this.exception.isPresent());
-        assertTrue("unexpected exception: " + this.exception.get(),
+        assertTrue(
+                "unexpected exception: " + this.exception.get(),
                 this.exception.get() instanceof WebApplicationException);
-        assertEquals(expectedStatus, ((WebApplicationException) this.exception.get()).getResponse().getStatus());
+        assertEquals(
+                expectedStatus,
+                ((WebApplicationException) this.exception.get()).getResponse().getStatus());
     }
 
     private void thenCsrIsNotGenerated() throws KuraException {

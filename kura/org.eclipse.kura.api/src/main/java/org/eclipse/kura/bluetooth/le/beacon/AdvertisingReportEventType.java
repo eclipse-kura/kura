@@ -24,7 +24,6 @@ import org.osgi.annotation.versioning.ProviderType;
  */
 @ProviderType
 public enum AdvertisingReportEventType {
-
     ADV_IND((byte) 0x00),
     ADV_DIRECT_IND((byte) 0x01),
     ADV_SCAN_IND((byte) 0x02),

@@ -23,7 +23,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.eclipse.kura.core.testutil.http.TestServer;
 import org.eclipse.kura.core.testutil.pki.TestCA;
 
@@ -57,8 +56,8 @@ public class CrlDistributionServer implements Closeable {
         int seen = 0;
 
         while (seen < count) {
-            final String download = this.downloads.poll(Math.max(0, deadline - System.currentTimeMillis()),
-                    TimeUnit.MILLISECONDS);
+            final String download =
+                    this.downloads.poll(Math.max(0, deadline - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
 
             if (download == null) {
                 throw new TimeoutException("only " + seen + " downloads of " + path + " within " + timeoutMs + " ms");

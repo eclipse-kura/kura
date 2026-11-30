@@ -28,7 +28,6 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,8 +35,8 @@ class AtomicFileWriter {
 
     private static final Logger logger = LoggerFactory.getLogger(AtomicFileWriter.class);
 
-    public static final Set<PosixFilePermission> DEFAULT_PERMISSIONS = Collections
-            .unmodifiableSet(PosixFilePermissions.fromString("rw-------"));
+    public static final Set<PosixFilePermission> DEFAULT_PERMISSIONS =
+            Collections.unmodifiableSet(PosixFilePermissions.fromString("rw-------"));
 
     private static final String TEMP_FILE_SUFFIX = ".tmp";
 
@@ -164,8 +163,11 @@ class AtomicFileWriter {
             // unreadable keystore. Lucene's IOUtils.fsync ignores IOException when syncing
             // directories:
             // https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/util/IOUtils.java
-            logger.warn("Failed to sync directory {} after replacing {}", destination.getParent(),
-                    destination.getFileName(), e);
+            logger.warn(
+                    "Failed to sync directory {} after replacing {}",
+                    destination.getParent(),
+                    destination.getFileName(),
+                    e);
         }
     }
 

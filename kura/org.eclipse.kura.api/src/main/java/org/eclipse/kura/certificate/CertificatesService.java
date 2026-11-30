@@ -14,7 +14,6 @@
 package org.eclipse.kura.certificate;
 
 import java.util.List;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.message.KuraApplicationTopic;
 import org.eclipse.kura.message.KuraPayload;
@@ -46,59 +45,58 @@ public interface CertificatesService {
 
     /**
      * Return the list of the installed {@KuraCertificate}
-     * 
+     *
      * @return a list of {@KuraCertificate}
      * @throws KuraException
-     * 
+     *
      * @since 2.2
      */
     public List<KuraCertificateEntry> getCertificates() throws KuraException;
 
     /**
      * Return the {@KuraCertificate} identified by its id
-     * 
+     *
      * @param id
      *            the id of the certificate
      * @return the {@KuraCertificate}
      * @throws KuraException
-     * 
+     *
      * @since 2.2
      */
     public KuraCertificateEntry getCertificateEntry(String id) throws KuraException;
 
     /**
      * Update the {@KuraCertificate} in a keystore
-     * 
+     *
      * @param id
      *            the id of the certificate
      * @param certificate
      *            the new certificate
      * @throws KuraException
-     * 
+     *
      * @since 2.2
      */
     public void updateCertificate(KuraCertificateEntry certificate) throws KuraException;
 
     /**
      * Add a {@KuraCertificate} in a keystore
-     * 
+     *
      * @param certificate
      *            the new certificate
      * @throws KuraException
-     * 
+     *
      * @since 2.2
      */
     public void addCertificate(KuraCertificateEntry certificate) throws KuraException;
 
     /**
      * Delete the certificate identified by its id
-     * 
+     *
      * @param id
      *            the id of the certificate
      * @throws KuraException
-     * 
+     *
      * @since 2.2
      */
     public void deleteCertificate(String id) throws KuraException;
-
 }

@@ -31,7 +31,6 @@ import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-
 import org.apache.commons.io.FileUtils;
 import org.junit.After;
 import org.junit.Test;
@@ -176,8 +175,8 @@ public class CleanUpAfterFailedUnZipTest {
         };
 
         try {
-            UnZip.unZip(new TimeLimitedInputStream(slowArchive, TIME_LIMIT_MILLIS, TimeUnit.MILLISECONDS),
-                    outputFolder);
+            UnZip.unZip(
+                    new TimeLimitedInputStream(slowArchive, TIME_LIMIT_MILLIS, TimeUnit.MILLISECONDS), outputFolder);
         } catch (Exception e) {
             this.exception = Optional.of(e);
         }

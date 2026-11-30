@@ -54,11 +54,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.KeyManagerFactory;
 import javax.security.auth.x500.X500Principal;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.X509CertificateHolder;
@@ -202,7 +200,6 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
         } catch (GeneralSecurityException | IOException e) {
             throw new KuraException(KuraErrorCode.BAD_REQUEST, e, "Failed to set the entry " + alias);
         }
-
     }
 
     @Override
@@ -257,8 +254,8 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
 
             return Arrays.asList(kmf.getKeyManagers());
         } catch (GeneralSecurityException e) {
-            throw new KuraException(KuraErrorCode.BAD_REQUEST, e,
-                    "Failed to get the key managers for algorithm " + algorithm);
+            throw new KuraException(
+                    KuraErrorCode.BAD_REQUEST, e, "Failed to get the key managers for algorithm " + algorithm);
         }
     }
 
@@ -277,7 +274,9 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
 
             return Arrays.asList(kmf.getKeyManagers());
         } catch (GeneralSecurityException e) {
-            throw new KuraException(KuraErrorCode.BAD_REQUEST, e,
+            throw new KuraException(
+                    KuraErrorCode.BAD_REQUEST,
+                    e,
                     "Failed to get the key managers for algorithm " + algorithm + " and provider " + provider);
         }
     }
@@ -289,10 +288,21 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
     }
 
     @Override
-    public void createKeyPair(String alias, String algorithm, int keySize, String signatureAlgorithm, String attributes,
-            SecureRandom secureRandom) throws KuraException {
-        if (isNull(algorithm) || algorithm.trim().isEmpty() || isNull(secureRandom) || isNull(alias)
-                || isNull(attributes) || attributes.trim().isEmpty() || isNull(signatureAlgorithm)
+    public void createKeyPair(
+            String alias,
+            String algorithm,
+            int keySize,
+            String signatureAlgorithm,
+            String attributes,
+            SecureRandom secureRandom)
+            throws KuraException {
+        if (isNull(algorithm)
+                || algorithm.trim().isEmpty()
+                || isNull(secureRandom)
+                || isNull(alias)
+                || isNull(attributes)
+                || attributes.trim().isEmpty()
+                || isNull(signatureAlgorithm)
                 || signatureAlgorithm.trim().isEmpty()) {
             throw new IllegalArgumentException("Parameters cannot be null or empty!");
         }
@@ -302,8 +312,10 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
             KeyPairGenerator keyGen = KeyPairGenerator.getInstance(algorithm, "BC");
             keyGen.initialize(keySize, secureRandom);
             keyPair = keyGen.generateKeyPair();
-            setEntry(alias, new PrivateKeyEntry(keyPair.getPrivate(),
-                    buildCertificateChain(keyPair, signatureAlgorithm, subject)));
+            setEntry(
+                    alias,
+                    new PrivateKeyEntry(
+                            keyPair.getPrivate(), buildCertificateChain(keyPair, signatureAlgorithm, subject)));
         } catch (GeneralSecurityException | OperatorCreationException e) {
             logger.error("Error occured. Exception: {}.", e.getClass());
             throw new KuraException(KuraErrorCode.BAD_REQUEST);
@@ -311,12 +323,24 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
     }
 
     @Override
-    public void createKeyPair(String alias, String algorithm, AlgorithmParameterSpec algorithmParameter,
-            String signatureAlgorithm, String attributes, SecureRandom secureRandom) throws KuraException {
+    public void createKeyPair(
+            String alias,
+            String algorithm,
+            AlgorithmParameterSpec algorithmParameter,
+            String signatureAlgorithm,
+            String attributes,
+            SecureRandom secureRandom)
+            throws KuraException {
 
-        if (isNull(algorithm) || algorithm.trim().isEmpty() || isNull(secureRandom) || isNull(alias)
-                || isNull(attributes) || attributes.trim().isEmpty() || isNull(signatureAlgorithm)
-                || signatureAlgorithm.trim().isEmpty() || isNull(algorithmParameter)) {
+        if (isNull(algorithm)
+                || algorithm.trim().isEmpty()
+                || isNull(secureRandom)
+                || isNull(alias)
+                || isNull(attributes)
+                || attributes.trim().isEmpty()
+                || isNull(signatureAlgorithm)
+                || signatureAlgorithm.trim().isEmpty()
+                || isNull(algorithmParameter)) {
             throw new IllegalArgumentException("Parameters cannot be null or empty!");
         }
         final X500Name subject = parseDistinguishedName(attributes);
@@ -325,31 +349,41 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
             KeyPairGenerator keyGen = KeyPairGenerator.getInstance(algorithm, "BC");
             keyGen.initialize(algorithmParameter, secureRandom);
             keyPair = keyGen.generateKeyPair();
-            setEntry(alias, new PrivateKeyEntry(keyPair.getPrivate(),
-                    buildCertificateChain(keyPair, signatureAlgorithm, subject)));
+            setEntry(
+                    alias,
+                    new PrivateKeyEntry(
+                            keyPair.getPrivate(), buildCertificateChain(keyPair, signatureAlgorithm, subject)));
         } catch (GeneralSecurityException | OperatorCreationException e) {
             throw new KuraException(KuraErrorCode.BAD_REQUEST);
         }
-
     }
 
     @Override
-    public void createKeyPair(String alias, String algorithm, AlgorithmParameterSpec algorithmParameter,
-            String signatureAlgorithm, String attributes) throws KuraException {
+    public void createKeyPair(
+            String alias,
+            String algorithm,
+            AlgorithmParameterSpec algorithmParameter,
+            String signatureAlgorithm,
+            String attributes)
+            throws KuraException {
         createKeyPair(alias, algorithm, algorithmParameter, signatureAlgorithm, attributes, new SecureRandom());
-
     }
 
     @Override
     public String getCSR(KeyPair keypair, X500Principal principal, String signerAlg) throws KuraException {
 
-        if (isNull(principal) || isNull(keypair) || isNull(signerAlg) || signerAlg.trim().isEmpty()) {
+        if (isNull(principal)
+                || isNull(keypair)
+                || isNull(signerAlg)
+                || signerAlg.trim().isEmpty()) {
             throw new IllegalArgumentException(NULL_INPUT_PARAMS_MESSAGE);
         }
 
-        try (StringWriter str = new StringWriter(); JcaPEMWriter pemWriter = new JcaPEMWriter(str);) {
+        try (StringWriter str = new StringWriter();
+                JcaPEMWriter pemWriter = new JcaPEMWriter(str); ) {
             ContentSigner signer = new JcaContentSignerBuilder(signerAlg).build(keypair.getPrivate());
-            PKCS10CertificationRequest csr = getCSRAsPKCS10Builder(keypair, principal).build(signer);
+            PKCS10CertificationRequest csr =
+                    getCSRAsPKCS10Builder(keypair, principal).build(signer);
 
             PemObject pemCSR = new PemObject(PEM_CERTIFICATE_REQUEST_TYPE, csr.getEncoded());
 
@@ -365,7 +399,10 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
 
     @Override
     public String getCSR(String alias, X500Principal principal, String signerAlg) throws KuraException {
-        if (isNull(principal) || isNull(alias) || alias.trim().isEmpty() || isNull(signerAlg)
+        if (isNull(principal)
+                || isNull(alias)
+                || alias.trim().isEmpty()
+                || isNull(signerAlg)
                 || signerAlg.trim().isEmpty()) {
             throw new IllegalArgumentException(NULL_INPUT_PARAMS_MESSAGE);
         }
@@ -388,7 +425,6 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
             throw new IllegalArgumentException(NULL_INPUT_PARAMS_MESSAGE);
         }
         return new JcaPKCS10CertificationRequestBuilder(principal, keyPair.getPublic());
-
     }
 
     @Override
@@ -411,7 +447,6 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
         } else {
             return new ArrayList<>(currentCRLManager.get().getCrls());
         }
-
     }
 
     @Override
@@ -465,14 +500,16 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
         calendar.add(Calendar.YEAR, 1);
         Date endDate = calendar.getTime();
 
-        SubjectPublicKeyInfo subjectPublicKeyInfo = SubjectPublicKeyInfo.getInstance(keyPair.getPublic().getEncoded());
-        X509v3CertificateBuilder certificateBuilder = new X509v3CertificateBuilder(dnName, certSerialNumber, startDate,
-                endDate, dnName, subjectPublicKeyInfo);
-        ContentSigner contentSigner = new JcaContentSignerBuilder(signatureAlgorithm).setProvider(bcProvider)
+        SubjectPublicKeyInfo subjectPublicKeyInfo =
+                SubjectPublicKeyInfo.getInstance(keyPair.getPublic().getEncoded());
+        X509v3CertificateBuilder certificateBuilder = new X509v3CertificateBuilder(
+                dnName, certSerialNumber, startDate, endDate, dnName, subjectPublicKeyInfo);
+        ContentSigner contentSigner = new JcaContentSignerBuilder(signatureAlgorithm)
+                .setProvider(bcProvider)
                 .build(keyPair.getPrivate());
         X509CertificateHolder certificateHolder = certificateBuilder.build(contentSigner);
 
-        return new X509Certificate[] { new JcaX509CertificateConverter().getCertificate(certificateHolder) };
+        return new X509Certificate[] {new JcaX509CertificateConverter().getCertificate(certificateHolder)};
     }
 
     private static X500Name parseDistinguishedName(final String attributes) throws KuraException {
@@ -496,7 +533,6 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
         } else {
             return Optional.of((X509Certificate) certificate);
         }
-
     }
 
     protected boolean tryAddToCrlManagement(final Entry entry) {
@@ -536,8 +572,10 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
 
             final CRLManager currentCRLManager = new CRLManager(
                     this.crlManagerOptions.getStoreFile().orElseGet(() -> new File(getCrlStorePath())),
-                    newCRLManagerOptions.getCrlCheckIntervalMs(), newCRLManagerOptions.getCrlUpdateIntervalMs(),
-                    getCRLVerifier(newCRLManagerOptions), newCRLManagerOptions.isRejectExpiredCRLs(),
+                    newCRLManagerOptions.getCrlCheckIntervalMs(),
+                    newCRLManagerOptions.getCrlUpdateIntervalMs(),
+                    getCRLVerifier(newCRLManagerOptions),
+                    newCRLManagerOptions.isRejectExpiredCRLs(),
                     getCRLManagerDelays());
 
             currentCRLManager.setListener(Optional.of(this::postChangedEvent));
@@ -575,7 +613,8 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
 
     protected CRLVerifier getCRLVerifier(final CRLManagerOptions options) {
         if (!options.isCRLVerificationEnabled()) {
-            logger.warn("CRL signature verification is disabled for {}: downloaded CRLs are not authenticated",
+            logger.warn(
+                    "CRL signature verification is disabled for {}: downloaded CRLs are not authenticated",
                     this.ownPid);
             return crl -> true;
         }
@@ -623,5 +662,4 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
             return false;
         }
     }
-
 }

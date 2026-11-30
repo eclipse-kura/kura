@@ -24,7 +24,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
-
 import org.eclipse.kura.executor.Command;
 import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.executor.CommandStatus;
@@ -37,12 +36,13 @@ import org.eclipse.kura.executor.ExitStatus;
  */
 final class UnZipProcess {
 
-    // ZipExtractor.main enforces EXTRACTION_TIMEOUT itself, so that it can remove what it extracted so far. The executor
+    // ZipExtractor.main enforces EXTRACTION_TIMEOUT itself, so that it can remove what it extracted so far. The
+    // executor
     // kills the process only if it hangs, for instance on a stalled read, and then a partial extraction is left behind.
     private static final int PROCESS_TIMEOUT = ZipExtractor.EXTRACTION_TIMEOUT + 30;
     private static final String EXTRACTION_CLASSES_PREFIX = "kura-unzip-classes-";
 
-    private static final Class<?>[] EXTRACTION_CLASSES = { ZipExtractor.class, TimeLimitedInputStream.class };
+    private static final Class<?>[] EXTRACTION_CLASSES = {ZipExtractor.class, TimeLimitedInputStream.class};
 
     private static volatile String extractionClassPath;
 
@@ -52,11 +52,20 @@ final class UnZipProcess {
 
     static void unZip(InputStream archive, String outputFolder, CommandExecutorService executorService)
             throws IOException {
-        // The arguments are quoted for a shell, which is requested from every executor since the unprivileged one always
+        // The arguments are quoted for a shell, which is requested from every executor since the unprivileged one
+        // always
         // joins them with spaces and runs them through "su -c". The JVM options keep the footprint of the extraction
         // process low.
-        String[] commandLine = { quote(javaExecutable()), "-Xmx32m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1",
-                "-cp", quote(extractionClassPath()), ZipExtractor.class.getName(), quote(outputFolder) };
+        String[] commandLine = {
+            quote(javaExecutable()),
+            "-Xmx32m",
+            "-XX:+UseSerialGC",
+            "-XX:TieredStopAtLevel=1",
+            "-cp",
+            quote(extractionClassPath()),
+            ZipExtractor.class.getName(),
+            quote(outputFolder)
+        };
 
         ByteArrayOutputStream err = new ByteArrayOutputStream();
 
@@ -143,7 +152,8 @@ final class UnZipProcess {
         }
 
         return new FileAttribute<?>[] {
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")) };
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"))
+        };
     }
 
     private static void shareWithExtractionUser(Path path, boolean traversable) throws IOException {

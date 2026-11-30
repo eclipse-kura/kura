@@ -14,7 +14,6 @@
 package org.eclipse.kura.net.firewall;
 
 import java.net.UnknownHostException;
-
 import org.eclipse.kura.net.IPAddress;
 import org.eclipse.kura.net.NetProtocol;
 import org.eclipse.kura.net.NetworkPair;
@@ -129,11 +128,12 @@ public abstract class FirewallPortForwardConfigIP<T extends IPAddress> implement
 
     /**
      * The base builder class for firewall port forward configurations
-     * 
+     *
      * @since 2.6
      */
     @ProviderType
-    public abstract static class FirewallPortForwardConfigIPBuilder<U extends IPAddress, T extends FirewallPortForwardConfigIPBuilder<U, T>> {
+    public abstract static class FirewallPortForwardConfigIPBuilder<
+            U extends IPAddress, T extends FirewallPortForwardConfigIPBuilder<U, T>> {
 
         protected String inboundIface;
         protected String outboundIface;

@@ -38,7 +38,8 @@ public class CloudSubscriptionRecord {
 
     public boolean matches(final String topic) {
         if (topicFilter == null) {
-            topicFilter = this.topic.replaceAll(KapuaCloudConnectionManagerOptions.getTopicAccountToken(), "+")
+            topicFilter = this.topic
+                    .replaceAll(KapuaCloudConnectionManagerOptions.getTopicAccountToken(), "+")
                     .replaceAll(KapuaCloudConnectionManagerOptions.getTopicClientIdToken(), "+");
         }
         return MqttTopicUtil.isMatched(this.topicFilter, topic);

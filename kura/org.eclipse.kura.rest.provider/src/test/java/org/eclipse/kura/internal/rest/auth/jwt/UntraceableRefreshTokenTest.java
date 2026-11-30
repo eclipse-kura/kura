@@ -16,12 +16,10 @@ package org.eclipse.kura.internal.rest.auth.jwt;
 import static org.eclipse.kura.internal.rest.auth.jwt.JwtRestServiceConstants.FAMILY_ID_CLAIM;
 import static org.eclipse.kura.internal.rest.auth.jwt.JwtRestServiceConstants.GENERATION_CLAIM;
 
+import jakarta.ws.rs.core.Response.Status;
 import java.util.Map;
 import java.util.UUID;
-
 import org.junit.Test;
-
-import jakarta.ws.rs.core.Response.Status;
 
 public class UntraceableRefreshTokenTest extends AbstractRefreshTokenFamilyScenario {
 
@@ -41,7 +39,8 @@ public class UntraceableRefreshTokenTest extends AbstractRefreshTokenFamilyScena
 
     @Test
     public void aRefreshTokenOfAnUnknownFamilyIsRefused() {
-        givenAnExternalRefreshTokenWith(Map.of(FAMILY_ID_CLAIM, UUID.randomUUID().toString(), GENERATION_CLAIM, 0L));
+        givenAnExternalRefreshTokenWith(
+                Map.of(FAMILY_ID_CLAIM, UUID.randomUUID().toString(), GENERATION_CLAIM, 0L));
 
         whenTheRefreshTokenIsExchanged(this.refreshToken);
 

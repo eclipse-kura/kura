@@ -20,7 +20,6 @@ import static org.junit.Assert.assertTrue;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.KuraConnectException;
 import org.eclipse.kura.data.DataTransportService;
 import org.eclipse.kura.util.wire.test.WireTestUtil;
@@ -32,7 +31,8 @@ public class WebSocketIdleConnectionTest extends BaseCloudTests {
     private static final String BROKER_ADDR_WS = "ws://localhost:8080";
     private static final String UNREACHABLE_BROKER_ADDR_WS = "ws://localhost:8089";
     private static final String TEST_MQTT_DATA_TRANSPORT_PID = "testWebSocketIdle";
-    private static final String MQTT_DATA_TRANSPORT_FACTORY_PID = "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport";
+    private static final String MQTT_DATA_TRANSPORT_FACTORY_PID =
+            "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport";
     private static final long IDLE_PERIOD_MS = 5000;
 
     private DataTransportService transport;
@@ -63,8 +63,8 @@ public class WebSocketIdleConnectionTest extends BaseCloudTests {
             if (this.transport.isConnected()) {
                 this.transport.disconnect(0);
             }
-            WireTestUtil.deleteFactoryConfiguration(configurationService, TEST_MQTT_DATA_TRANSPORT_PID).get(30,
-                    TimeUnit.SECONDS);
+            WireTestUtil.deleteFactoryConfiguration(configurationService, TEST_MQTT_DATA_TRANSPORT_PID)
+                    .get(30, TimeUnit.SECONDS);
         }
     }
 
@@ -74,8 +74,13 @@ public class WebSocketIdleConnectionTest extends BaseCloudTests {
         properties.put("username", "mqtt");
         properties.put("password", "bar");
 
-        this.transport = WireTestUtil.createFactoryConfiguration(configurationService, DataTransportService.class,
-                TEST_MQTT_DATA_TRANSPORT_PID, MQTT_DATA_TRANSPORT_FACTORY_PID, properties).get(30, TimeUnit.SECONDS);
+        this.transport = WireTestUtil.createFactoryConfiguration(
+                        configurationService,
+                        DataTransportService.class,
+                        TEST_MQTT_DATA_TRANSPORT_PID,
+                        MQTT_DATA_TRANSPORT_FACTORY_PID,
+                        properties)
+                .get(30, TimeUnit.SECONDS);
     }
 
     private void givenTransportConnected() throws KuraConnectException {

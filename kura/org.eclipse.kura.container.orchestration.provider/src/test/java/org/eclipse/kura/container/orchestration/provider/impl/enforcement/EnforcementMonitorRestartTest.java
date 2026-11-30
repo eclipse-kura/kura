@@ -14,7 +14,6 @@
 package org.eclipse.kura.container.orchestration.provider.impl.enforcement;
 
 import java.io.IOException;
-
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
 

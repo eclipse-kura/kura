@@ -40,7 +40,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
-
 import org.eclipse.kura.core.keystore.crl.CRLManager;
 import org.eclipse.kura.core.keystore.util.CRLUtil;
 import org.junit.After;
@@ -129,8 +128,8 @@ public class CrlDownloadCancellationTest {
 
     private void givenCrlManager() {
         final File storeFile = new File(this.temporaryFolder.getRoot(), "crl-store.json");
-        this.crlManager = new CRLManager(storeFile, 600_000, 600_000, crl -> true, false,
-                new CRLManager.Delays(50, 30_000, 50, 60_000));
+        this.crlManager = new CRLManager(
+                storeFile, 600_000, 600_000, crl -> true, false, new CRLManager.Delays(50, 30_000, 50, 60_000));
     }
 
     private void whenFetchWithTwoUrisIsCancelledWhileFirstIsInProgressAndFirstFails() throws Exception {
@@ -162,7 +161,8 @@ public class CrlDownloadCancellationTest {
 
     private void thenSecondUriIsNeverRequested() throws Exception {
         thenExecutorWorkerIsFree();
-        assertFalse("expected /second.crl not to be requested after cancellation",
+        assertFalse(
+                "expected /second.crl not to be requested after cancellation",
                 this.server.getRequestedPaths().contains("/second.crl"));
     }
 
@@ -182,7 +182,8 @@ public class CrlDownloadCancellationTest {
     }
 
     private Set<Thread> startedDownloadThreads() {
-        return aliveDownloadThreads().stream().filter(t -> !this.downloadThreadsBefore.contains(t))
+        return aliveDownloadThreads().stream()
+                .filter(t -> !this.downloadThreadsBefore.contains(t))
                 .collect(Collectors.toSet());
     }
 
@@ -259,8 +260,8 @@ public class CrlDownloadCancellationTest {
         }
 
         private static String readRequestPath(final Socket socket) throws IOException {
-            final BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            final BufferedReader reader =
+                    new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
             final String requestLine = reader.readLine();
             String headerLine = reader.readLine();
             while (headerLine != null && !headerLine.isEmpty()) {

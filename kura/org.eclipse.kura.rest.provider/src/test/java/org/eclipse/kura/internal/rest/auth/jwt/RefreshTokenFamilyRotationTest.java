@@ -20,7 +20,6 @@ import static org.junit.Assert.assertNotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
 import org.eclipse.kura.internal.rest.auth.dto.TokenPairDTO;
 import org.junit.Test;
 
@@ -55,15 +54,26 @@ public class RefreshTokenFamilyRotationTest extends AbstractRefreshTokenFamilySc
     }
 
     private void whenTheLatestRefreshTokenIsExchanged() {
-        this.refreshTokens.add(exchange(this.refreshTokens.get(this.refreshTokens.size() - 1)).orElseThrow());
+        this.refreshTokens.add(
+                exchange(this.refreshTokens.get(this.refreshTokens.size() - 1)).orElseThrow());
     }
 
     private void thenTheRefreshTokensBelongToOneFamilyAtGenerations(final Long... generations) {
-        final List<Map<String, Object>> claims = this.refreshTokens.stream().map(this::claimsOf).toList();
+        final List<Map<String, Object>> claims =
+                this.refreshTokens.stream().map(this::claimsOf).toList();
 
         assertNotNull(claims.get(0).get(JwtRestServiceConstants.FAMILY_ID_CLAIM));
-        assertEquals(1, claims.stream().map(c -> c.get(JwtRestServiceConstants.FAMILY_ID_CLAIM)).distinct().count());
-        assertEquals(List.of(generations), claims.stream().map(c -> c.get(JwtRestServiceConstants.GENERATION_CLAIM)).toList());
+        assertEquals(
+                1,
+                claims.stream()
+                        .map(c -> c.get(JwtRestServiceConstants.FAMILY_ID_CLAIM))
+                        .distinct()
+                        .count());
+        assertEquals(
+                List.of(generations),
+                claims.stream()
+                        .map(c -> c.get(JwtRestServiceConstants.GENERATION_CLAIM))
+                        .toList());
     }
 
     private void thenTheAccessTokenCarriesNoFamilyClaims() {

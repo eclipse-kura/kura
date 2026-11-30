@@ -31,6 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
@@ -203,6 +204,53 @@ public class StartupSnapshotValidationTest {
     }
 
     @Test
+    public void invalidSnapshotIsNotAppliedAndDoesNotStopFrameworkOnReactivation() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
+        givenSnapshotIsSaved();
+        givenServiceIsActivated();
+        givenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 11);
+
+        whenServiceIsReactivated();
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 11);
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
+    }
+
+    @Test
+    public void validSnapshotIsAppliedOnReactivation() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
+        givenSnapshotIsSaved();
+        givenServiceIsActivated();
+        givenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 9);
+
+        whenServiceIsReactivated();
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 9);
+    }
+
+    @Test
+    public void invalidSnapshotIsAppliedOnReactivationWhenValidationIsDisabled() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenConfigurationValidation(false);
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
+        givenSnapshotIsSaved();
+        givenServiceIsActivated();
+        givenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 11);
+
+        whenServiceIsReactivated();
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 11);
+    }
+
+    @Test
     public void nullPidsFromMetaTypeInformationDoNotBreakStartup() throws Throwable {
         givenIsolatedConfigurationService();
         givenMetaTypeInformationWithNullPids();
@@ -268,6 +316,16 @@ public class StartupSnapshotValidationTest {
         this.isolated.saveSnapshot(this.snapshot);
     }
 
+    private void givenLatestSnapshotHolds(final String pid, final String attribute, final Object value)
+            throws Throwable {
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put(ConfigurationService.KURA_SERVICE_PID, pid);
+        properties.put(attribute, value);
+
+        Thread.sleep(2);
+        this.isolated.saveSnapshot(Collections.singletonList(new ComponentConfigurationImpl(pid, null, properties)));
+    }
+
     private void givenServiceIsActivated() throws Exception {
         this.isolated.activate();
     }
@@ -275,6 +333,14 @@ public class StartupSnapshotValidationTest {
     private void whenServiceIsActivated() {
         try {
             this.isolated.activate();
+        } catch (final Exception e) {
+            this.occurredException = e;
+        }
+    }
+
+    private void whenServiceIsReactivated() {
+        try {
+            this.isolated.reactivate();
         } catch (final Exception e) {
             this.occurredException = e;
         }
@@ -332,6 +398,12 @@ public class StartupSnapshotValidationTest {
 
     private void thenNoConfigurationWasPushed() {
         assertFalse("expected no configurations pushed to ConfigurationAdmin", this.isolated.hasAnyUpdates());
+    }
+
+    private void thenComponentNeverReceives(final String pid, final String attribute, final Object value) {
+        for (final Dictionary<String, Object> update : this.isolated.getUpdates(pid)) {
+            assertFalse("ConfigurationAdmin received " + value, value.equals(update.get(attribute)));
+        }
     }
 
     private void thenComponentUpdateCountIs(final String pid, final int expected) {

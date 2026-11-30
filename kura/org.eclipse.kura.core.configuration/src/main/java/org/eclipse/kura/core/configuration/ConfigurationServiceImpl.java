@@ -49,6 +49,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -111,6 +112,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
+    private static final AtomicBoolean LATEST_SNAPSHOT_LOADED = new AtomicBoolean();
+
+    private final AtomicBoolean latestSnapshotLoaded;
 
     private ComponentContext ctx;
     private BundleContext bundleContext;
@@ -207,6 +211,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     public ConfigurationServiceImpl() {
+        this(LATEST_SNAPSHOT_LOADED);
+    }
+
+    ConfigurationServiceImpl(final AtomicBoolean latestSnapshotLoaded) {
+        this.latestSnapshotLoaded = latestSnapshotLoaded;
         this.allActivatedPids = new HashSet<>();
         this.activatedSelfConfigComponents = new HashSet<>();
         this.pendingDeletePids = new HashSet<>();
@@ -1383,7 +1392,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // save away initial configuration
         List<ComponentConfiguration> configs = buildCurrentConfiguration(null);
         final Map<String, OCD> installedOCDs = findInstalledOCDs(configs);
-        validateStartupSnapshot(configs, installedOCDs);
+
+        if (!validateLatestSnapshot(configs, installedOCDs)) {
+            return;
+        }
 
         for (ComponentConfiguration config : configs) {
             if (config != null && config.getConfigurationProperties() != null) {
@@ -1397,6 +1409,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 }
             }
         }
+
+        this.latestSnapshotLoaded.set(true);
     }
 
     private static String getMetatypePid(final ComponentConfiguration config) {
@@ -1470,16 +1484,25 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void validateStartupSnapshot(
+    private boolean validateLatestSnapshot(
             final List<ComponentConfiguration> configs, final Map<String, OCD> installedOCDs) throws KuraException {
         final KuraException firstViolation =
                 validateSnapshotConfigurations(configs, config -> installedOCDs.get(getMetatypePid(config)));
 
-        if (firstViolation != null) {
-            logger.error("Stopping framework because the latest configuration snapshot failed strict validation");
-            stopFramework();
-            throw firstViolation;
+        if (firstViolation == null) {
+            return true;
         }
+
+        if (this.latestSnapshotLoaded.get()) {
+            logger.error(
+                    "The latest configuration snapshot failed strict validation while the Configuration Service "
+                            + "was reactivated at runtime: the snapshot is not applied and the current configurations are kept");
+            return false;
+        }
+
+        logger.error("Stopping framework because the latest configuration snapshot failed strict validation");
+        stopFramework();
+        throw firstViolation;
     }
 
     private void validateRollbackSnapshot(final Collection<ComponentConfiguration> configs) throws KuraException {

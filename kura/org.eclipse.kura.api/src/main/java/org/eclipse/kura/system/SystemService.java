@@ -78,10 +78,6 @@ public interface SystemService {
     public static final String KEY_KURA_TMP_DIR = "kura.tmp";
     public static final String KEY_KURA_SNAPSHOTS_DIR = "kura.snapshots";
     public static final String KEY_KURA_SNAPSHOTS_COUNT = "kura.snapshots.count";
-    /**
-     * @since 2.9
-     */
-    public static final String KEY_KURA_CONFIGURATION_VALIDATION = "kura.configuration.validation";
     public static final String KEY_KURA_HAVE_NET_ADMIN = "kura.have.net.admin";
     public static final String KEY_KURA_HAVE_WEB_INTER = "kura.have.web.inter";
     public static final String KEY_KURA_STYLE_DIR = "kura.style.dir";
@@ -140,6 +136,11 @@ public interface SystemService {
      * @since 2.8
      */
     public static final String KEY_DEFAULT_LOG_MANAGER = "kura.default.log.manager";
+
+    /**
+     * @since 2.9
+     */
+    public static final String KEY_KURA_CONFIGURATION_VALIDATION = "kura.configuration.validation";
 
     /**
      * @deprecated

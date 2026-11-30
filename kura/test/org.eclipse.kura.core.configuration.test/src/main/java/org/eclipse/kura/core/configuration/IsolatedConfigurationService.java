@@ -32,6 +32,7 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -55,7 +56,9 @@ final class IsolatedConfigurationService {
     private final BundleContext bundleContext;
     private final Bundle systemBundle = mock(Bundle.class);
     private final SystemService systemService = mock(SystemService.class);
-    private final ConfigurationServiceImpl service = new ConfigurationServiceImpl();
+    private final AtomicBoolean latestSnapshotLoaded = new AtomicBoolean();
+    private final Object running;
+    private ConfigurationServiceImpl service;
     private final ConfigurationAdmin configurationAdmin = mock(ConfigurationAdmin.class);
     private final Map<String, Configuration> configurations = new ConcurrentHashMap<>();
     private final Map<String, List<Dictionary<String, Object>>> updates = new ConcurrentHashMap<>();
@@ -69,20 +72,14 @@ final class IsolatedConfigurationService {
 
         ExternalMetatypeBundle.install(bundleContext);
 
-        final Object running = WaitUtil.waitForService(ConfigurationService.class);
-
-        this.service.setMetaTypeService((MetaTypeService) TestUtil.getFieldValue(running, "metaTypeService"));
-        this.service.setCryptoService((CryptoService) TestUtil.getFieldValue(running, "cryptoService"));
-        this.service.setXmlMarshaller((Marshaller) TestUtil.getFieldValue(running, "xmlMarshaller"));
-        this.service.setXmlUnmarshaller((Unmarshaller) TestUtil.getFieldValue(running, "xmlUnmarshaller"));
+        this.running = WaitUtil.waitForService(ConfigurationService.class);
 
         when(this.systemService.getKuraSnapshotsDirectory()).thenReturn(this.snapshotDirectory.toString());
         when(this.systemService.getKuraSnapshotsCount()).thenReturn(10);
         when(this.systemService.isConfigurationValidationEnabled()).thenReturn(true);
-        this.service.setSystemService(this.systemService);
 
         mockConfigurationAdmin();
-        this.service.setConfigurationAdmin(this.configurationAdmin);
+        this.service = newService();
     }
 
     void track(final String pid) {
@@ -113,6 +110,12 @@ final class IsolatedConfigurationService {
         this.service.activate(componentContext);
     }
 
+    void reactivate() throws Exception {
+        this.service.deactivate(mock(ComponentContext.class));
+        this.service = newService();
+        activate();
+    }
+
     void close() throws IOException {
         this.service.deactivate(mock(ComponentContext.class));
 
@@ -127,6 +130,19 @@ final class IsolatedConfigurationService {
 
     boolean hasAnyUpdates() {
         return !this.updates.isEmpty();
+    }
+
+    private ConfigurationServiceImpl newService() throws NoSuchFieldException {
+        final ConfigurationServiceImpl newService = new ConfigurationServiceImpl(this.latestSnapshotLoaded);
+
+        newService.setMetaTypeService((MetaTypeService) TestUtil.getFieldValue(this.running, "metaTypeService"));
+        newService.setCryptoService((CryptoService) TestUtil.getFieldValue(this.running, "cryptoService"));
+        newService.setXmlMarshaller((Marshaller) TestUtil.getFieldValue(this.running, "xmlMarshaller"));
+        newService.setXmlUnmarshaller((Unmarshaller) TestUtil.getFieldValue(this.running, "xmlUnmarshaller"));
+        newService.setSystemService(this.systemService);
+        newService.setConfigurationAdmin(this.configurationAdmin);
+
+        return newService;
     }
 
     private void mockConfigurationAdmin() throws Exception {

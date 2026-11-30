@@ -134,6 +134,46 @@ public class StartupSnapshotValidationTest {
     }
 
     @Test
+    public void snapshotValueOfACompatibleTypeIsConvertedWithoutStoppingFramework() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7L);
+        givenSnapshotIsSaved();
+
+        whenServiceIsActivated();
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
+    }
+
+    @Test
+    public void snapshotValueThatCannotBeConvertedLosslesslyStopsFramework() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, Long.MAX_VALUE);
+        givenSnapshotIsSaved();
+
+        whenServiceIsActivated();
+
+        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenFrameworkShutdownWasRequested();
+        thenNoConfigurationWasPushed();
+    }
+
+    @Test
+    public void valueOfACompatibleTypeIsConvertedWhenMetatypeIsRegisteredLater() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 7L);
+        givenSnapshotIsSaved();
+        givenServiceIsActivated();
+
+        whenMetatypeIsRegistered(LATE_PID);
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(LATE_PID, INT_ATTR, 7);
+    }
+
+    @Test
     public void invalidValueIsRejectedWithoutStoppingFrameworkWhenMetatypeIsRegisteredLater() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 11);

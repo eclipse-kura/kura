@@ -183,6 +183,20 @@ public class SparkplugMqttClient {
             logger.debug("Client disconnected");
         }
 
+        private void discardClient(MqttAsyncClient mqttClient, IMqttToken connectToken) {
+            boolean wasInterrupted = Thread.interrupted();
+
+            if (Objects.nonNull(connectToken)) {
+                wasInterrupted |= awaitCompletion(connectToken);
+            }
+
+            closeClient(mqttClient);
+
+            if (wasInterrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         private void setWillMessage() {
             String topic = SparkplugTopics.getNodeDeathTopic(SparkplugMqttClient.this.groupId,
                     SparkplugMqttClient.this.nodeId);
@@ -429,6 +443,20 @@ public class SparkplugMqttClient {
             }
         }
 
+        private boolean handleConnectionLost(MqttAsyncClient mqttClient) {
+            if (!isActiveClient(mqttClient)) {
+                return false;
+            }
+
+            synchronized (this) {
+                if (!isActiveClient(mqttClient)) {
+                    return false;
+                }
+
+                doSessionTransition(new Terminated());
+                return true;
+            }
+        }
     }
 
     private boolean isActiveClient(MqttAsyncClient mqttClient) {
@@ -441,34 +469,6 @@ public class SparkplugMqttClient {
         return isActive;
     }
 
-    private boolean handleConnectionLost(MqttAsyncClient mqttClient) {
-        if (!isActiveClient(mqttClient)) {
-            return false;
-        }
-
-        synchronized (this) {
-            if (!isActiveClient(mqttClient)) {
-                return false;
-            }
-
-            doSessionTransition(new Terminated());
-            return true;
-        }
-    }
-
-    private void discardClient(MqttAsyncClient mqttClient, IMqttToken connectToken) {
-        boolean wasInterrupted = Thread.interrupted();
-
-        if (Objects.nonNull(connectToken)) {
-            wasInterrupted |= awaitCompletion(connectToken);
-        }
-
-        closeClient(mqttClient);
-
-        if (wasInterrupted) {
-            Thread.currentThread().interrupt();
-        }
-    }
 
     private boolean awaitCompletion(IMqttToken token) {
         boolean wasInterrupted = false;

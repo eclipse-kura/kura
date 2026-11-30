@@ -84,6 +84,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     private static boolean onCloudbees = false;
 
     private Properties kuraProperties;
+    private volatile String reportedInvalidConfigurationValidationValue;
     private ComponentContext componentContext;
 
     private NetworkService networkService;
@@ -1547,7 +1548,9 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             final String trimmed = propertyValue.get().trim();
             if ("false".equalsIgnoreCase(trimmed)) {
                 enabled = false;
-            } else if (!"true".equalsIgnoreCase(trimmed)) {
+            } else if (!"true".equalsIgnoreCase(trimmed)
+                    && !trimmed.equals(this.reportedInvalidConfigurationValidationValue)) {
+                this.reportedInvalidConfigurationValidationValue = trimmed;
                 logger.warn("Invalid value '{}' for property {}; defaulting to true", trimmed,
                         KEY_KURA_CONFIGURATION_VALIDATION);
             }

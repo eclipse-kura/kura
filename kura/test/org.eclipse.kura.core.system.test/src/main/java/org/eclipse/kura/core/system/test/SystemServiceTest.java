@@ -48,6 +48,7 @@ public class SystemServiceTest {
     private static CommandExecutorService executorService = null;
     private static CountDownLatch dependencyLatch = new CountDownLatch(2);    // initialize with number of dependencies
     private boolean onCloudbees = false;
+    private boolean configurationValidationEnabled;
 
     @BeforeClass
     public static void setUp() {
@@ -379,7 +380,17 @@ public class SystemServiceTest {
     @TestTarget(targetPlatforms = { TestTarget.PLATFORM_ALL })
     @Test
     public void shouldEnableConfigurationValidationByDefault() {
-        assertTrue(systemService.isConfigurationValidationEnabled());
+        whenConfigurationValidationFlagIsRead();
+
+        thenConfigurationValidationIsEnabled();
+    }
+
+    private void whenConfigurationValidationFlagIsRead() {
+        this.configurationValidationEnabled = systemService.isConfigurationValidationEnabled();
+    }
+
+    private void thenConfigurationValidationIsEnabled() {
+        assertTrue(this.configurationValidationEnabled);
     }
 
 }

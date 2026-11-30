@@ -35,6 +35,15 @@ final class MetatypeValueConverter {
     }
 
     static void convertToDeclaredTypes(final String pid, final OCD ocd, final Map<String, Object> properties) {
+        convertToDeclaredTypes(pid, ocd, properties, true);
+    }
+
+    static void convertToDeclaredTypesSilently(final OCD ocd, final Map<String, Object> properties) {
+        convertToDeclaredTypes(null, ocd, properties, false);
+    }
+
+    private static void convertToDeclaredTypes(final String pid, final OCD ocd, final Map<String, Object> properties,
+            final boolean logConversions) {
         if (ocd == null || ocd.getAD() == null || properties == null) {
             return;
         }
@@ -54,6 +63,9 @@ final class MetatypeValueConverter {
 
             if (converted.isPresent()) {
                 properties.put(ad.getId(), converted.get());
+            }
+
+            if (converted.isPresent() && logConversions) {
                 logger.warn("Attribute {} of component {} converted from {} to {} to match its metatype", ad.getId(),
                         pid, value.getClass().getSimpleName(), converted.get().getClass().getSimpleName());
             }

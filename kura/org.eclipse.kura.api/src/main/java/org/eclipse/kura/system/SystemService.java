@@ -79,11 +79,6 @@ public interface SystemService {
     public static final String KEY_KURA_TMP_DIR = "kura.tmp";
     public static final String KEY_KURA_SNAPSHOTS_DIR = "kura.snapshots";
     public static final String KEY_KURA_SNAPSHOTS_COUNT = "kura.snapshots.count";
-    /**
-     * @since 3.0
-     */
-    public static final String KEY_KURA_CONFIGURATION_VALIDATION = "kura.configuration.validation";
-
     public static final String KEY_KURA_HAVE_NET_ADMIN = "kura.have.net.admin";
     public static final String KEY_KURA_HAVE_WEB_INTER = "kura.have.web.inter";
     public static final String KEY_KURA_STYLE_DIR = "kura.style.dir";
@@ -164,6 +159,11 @@ public interface SystemService {
      *        In order to use the functionality, an IPv6-only system must override this property with an IPv6 address.
      */
     public static final String KEY_INTERNET_CONNECTION_STATUS_CHECK_IP = "kura.internet.check.ip";
+
+    /**
+     * @since 3.0
+     */
+    public static final String KEY_KURA_CONFIGURATION_VALIDATION = "kura.configuration.validation";
 
     /**
      * Gets the primary MAC address of the system

@@ -1519,6 +1519,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         final OCD ocd = ocdResolver.apply(config);
+        MetatypeValueConverter.convertToDeclaredTypes(config.getPid(), ocd, config.getConfigurationProperties());
         final List<KuraException> violations =
                 MetatypeValidator.findValueViolations(ocd, config.getConfigurationProperties());
 

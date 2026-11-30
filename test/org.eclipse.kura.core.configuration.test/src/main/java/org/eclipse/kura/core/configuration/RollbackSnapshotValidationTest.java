@@ -114,6 +114,32 @@ public class RollbackSnapshotValidationTest {
     }
 
     @Test
+    public void rollbackConvertsASnapshotValueOfACompatibleType() throws Throwable {
+        givenIsolatedConfigurationServiceStartedWith(5, "initial");
+        givenTargetSnapshotHolding(componentConfig(VALIDATED_PID, null, INT_ATTR, 7L));
+
+        whenRollingBackToTheTargetSnapshot();
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
+    }
+
+    @Test
+    public void rollbackRejectsASnapshotValueThatCannotBeConvertedLosslessly() throws Throwable {
+        givenIsolatedConfigurationServiceStartedWith(5, "initial");
+        givenTargetSnapshotHolding(componentConfig(VALIDATED_PID, null, INT_ATTR, Long.MAX_VALUE));
+        givenSnapshotsAreRemembered();
+
+        whenRollingBackToTheTargetSnapshot();
+
+        thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
+        thenSnapshotsAreUnchanged();
+    }
+
+    @Test
     public void rollbackAppliesInvalidSnapshotWhenValidationIsDisabled() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenConfigurationValidation(false);

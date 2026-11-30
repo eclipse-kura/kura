@@ -1176,7 +1176,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 Configuration cfg = this.configurationAdmin.getConfiguration(servicePid, "?");
                 Map<String, Object> props =
                         CollectionsUtil.dictionaryToMap(cfg.getProperties(), ocd, getPasswordPropertiesForPid(pid));
-                MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, props);
+                MetatypeValueConverter.convertToDeclaredTypesSilently(ocd, props);
 
                 cc = new ComponentConfigurationImpl(pid, ocd, props);
             }

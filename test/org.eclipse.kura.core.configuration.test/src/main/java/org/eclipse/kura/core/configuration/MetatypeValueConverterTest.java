@@ -238,6 +238,16 @@ public class MetatypeValueConverterTest {
         thenPropertyIs(UNDESCRIBED, 7);
     }
 
+    @Test
+    public void silentConversionConvertsTheValue() {
+        givenAttribute(Tscalar.LONG);
+        givenValue(7);
+
+        whenValuesAreConvertedSilently();
+
+        thenValueIs(7L);
+    }
+
     private void givenAttribute(final Tscalar type) {
         final Tad attribute = new Tad();
         attribute.setId(ATTRIBUTE);
@@ -259,6 +269,10 @@ public class MetatypeValueConverterTest {
 
     private void whenValuesAreConverted() {
         MetatypeValueConverter.convertToDeclaredTypes(PID, this.ocd, this.properties);
+    }
+
+    private void whenValuesAreConvertedSilently() {
+        MetatypeValueConverter.convertToDeclaredTypesSilently(this.ocd, this.properties);
     }
 
     private void thenValueIs(final Object expected) {

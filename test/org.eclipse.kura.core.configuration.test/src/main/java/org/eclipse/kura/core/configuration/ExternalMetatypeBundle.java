@@ -60,6 +60,39 @@ final class ExternalMetatypeBundle {
         return bundle;
     }
 
+    static Bundle installMetatypeBundle(
+            final BundleContext context, final String symbolicName, final String pid, final int max)
+            throws IOException, BundleException {
+        return context.installBundle(
+                "memory:" + symbolicName, new ByteArrayInputStream(buildMetatypeBundle(symbolicName, pid, max)));
+    }
+
+    private static byte[] buildMetatypeBundle(final String symbolicName, final String pid, final int max)
+            throws IOException {
+        final Manifest manifest = new Manifest();
+        final Attributes attributes = manifest.getMainAttributes();
+        attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        attributes.putValue("Bundle-ManifestVersion", "2");
+        attributes.putValue("Bundle-SymbolicName", symbolicName);
+        attributes.putValue("Bundle-Version", "1.0.0");
+
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        try (JarOutputStream jar = new JarOutputStream(out, manifest)) {
+            addEntry(
+                    jar,
+                    "OSGI-INF/metatype/" + pid + ".xml",
+                    metatype(
+                            pid,
+                            "  <AD id=\"" + INT_ATTR + "\" name=\"" + INT_ATTR + "\" type=\"Integer\" cardinality=\"0\""
+                                    + " required=\"true\" default=\"" + INT_DEFAULT + "\" min=\"1\" max=\"" + max
+                                    + "\"/>\n",
+                            "pid=\"" + pid + "\""));
+        }
+
+        return out.toByteArray();
+    }
+
     private static byte[] build() throws IOException {
         final Manifest manifest = new Manifest();
         final Attributes attributes = manifest.getMainAttributes();

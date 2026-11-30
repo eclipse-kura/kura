@@ -1276,6 +1276,17 @@ You are viewing the documentation relative to the develop branch or to an outdat
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#crl-management" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CRL Management
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5875,6 +5886,17 @@ You are viewing the documentation relative to the develop branch or to an outdat
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#crl-management" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CRL Management
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -5950,6 +5972,38 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </tr>
 </tbody>
 </table>
+<h2 id="crl-management">CRL Management</h2>
+<p>Both KeystoreService factories can keep a local cache of Certificate Revocation Lists (CRLs). The cached CRLs are returned by the <code>getCRLs()</code> and <code>getCRLStore()</code> methods of the KeystoreService API, and the HTTP Service and the SSL Manager Service use them in the revocation check of the certificates they validate.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The KeystoreService acts only as a CRL cache: it downloads, stores, and exposes CRLs, while the final decision on whether and how to use the provided CRLs (for example, during certificate verification in a TLS handshake) is up to the consumer code.</p>
+</div>
+<p>The following options are available:</p>
+<ul>
+<li><strong>CRL Cache Enabled</strong>: enables the CRL cache. The default is <code>true</code>.</li>
+<li><strong>CRL URLs</strong>: up to five URLs to download CRLs from. The service also downloads the CRLs of the distribution points listed in the trusted certificates of the keystore. LDAP distribution points are not supported.</li>
+<li><strong>CRL Force Update Interval</strong> and <strong>CRL Force Update Interval Time Unit</strong>: a cached CRL is downloaded again when its last successful download is older than this interval, even if its next update date has not passed. The default is 1 day.</li>
+<li><strong>CRL Check Interval</strong> and <strong>CRL Check Interval Time Unit</strong>: how often the cached CRLs are checked and downloaded again if needed. The default is 5 minutes. The service never checks more often than every 30 seconds.</li>
+<li><strong>CRL Store Path</strong>: the file where the cached CRLs are persisted. If it is empty, the <code>FilesystemKeystoreServiceImpl</code> adds a <code>.crl</code> suffix to the <strong>Keystore Path</strong>, and the <code>PKCS11KeystoreServiceImpl</code> uses <code>security/pkcs11.&lt;pid&gt;.crl</code> in the user configuration directory.</li>
+<li><strong>Enable CRL Verification</strong>: if <code>true</code>, a downloaded CRL is stored only if it is signed by the trusted certificate of its issuer in this keystore, that is the trusted certificate whose subject is the CRL issuer. The default is <code>true</code>.</li>
+<li><strong>Reject Expired CRLs</strong>: if <code>true</code>, a CRL whose next update date has passed is not stored when it is downloaded or added, and a cached CRL is no longer returned once it expires, so the revocation status of the certificates it covers cannot be determined until a valid CRL is downloaded. The expired CRL is still kept in the local store and is only filtered out at lookup time. The default is <code>false</code>: an expired CRL is kept and returned until a newer one is downloaded, and the certificate validation decides how to treat it.</li>
+</ul>
+<p>A CRL is downloaded when the service starts or its configuration changes, when no CRL has been downloaded yet from the distribution point, when the cached CRL has expired or its next update date is closer than the <strong>CRL Force Update Interval</strong>, and when its last successful download is older than the <strong>CRL Force Update Interval</strong>.</p>
+<p>A downloaded CRL is stored only if all the following conditions hold:</p>
+<ul>
+<li>if the distribution point comes from a trusted certificate, the CRL is issued by the issuer of that certificate, or by the CRL issuer named in the distribution point. Such a CRL replaces a cached CRL of another issuer;</li>
+<li>if the distribution point comes from the <strong>CRL URLs</strong> option and a CRL is already cached for it, the new CRL has the same issuer;</li>
+<li>the CRL is not older than the cached CRL of the same issuer: a CRL with a lower CRL number, or with an earlier this update date, is ignored;</li>
+<li>the CRL passes the checks enabled by <strong>Enable CRL Verification</strong> and <strong>Reject Expired CRLs</strong>.</li>
+</ul>
+<div class="admonition note">
+<p class="admonition-title">System clock synchronization</p>
+<p>CRL expiration checks compare the CRL <code>nextUpdate</code> timestamp against the system clock. If the system clock is not synchronized:</p>
+<ul>
+<li><strong>Clock ahead of actual time:</strong> valid CRLs may be treated as expired. With <strong>Reject Expired CRLs</strong> enabled, newly downloaded CRLs are discarded and cached CRLs are not returned until the clock is synchronized; because expired cached CRLs are still kept in the local store, any still-valid cached CRL becomes available again as soon as the clock is corrected.</li>
+<li><strong>Clock behind actual time (for example before NTP synchronization on devices without an RTC):</strong> expired CRLs may appear valid, so <strong>Reject Expired CRLs</strong> will not filter them out and automatic refreshes based on <code>nextUpdate</code> may be delayed (relying on <strong>CRL Force Update Interval</strong> and <strong>CRL Check Interval</strong> instead). Once the clock is synchronized, expiration filtering and refresh scheduling adjust automatically.</li>
+</ul>
+</div>
 
 
 

@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
-
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.system.SystemService;
 import org.junit.After;
@@ -172,8 +171,9 @@ public class SnapshotGarbageCollectionTest {
     }
 
     private void thenSnapshotExists(final long id) {
-        assertTrue("snapshot_" + id + ".xml should exist", new File(this.snapshotsDir, "snapshot_" + id + ".xml").exists());
+        assertTrue(
+                "snapshot_" + id + ".xml should exist",
+                new File(this.snapshotsDir, "snapshot_" + id + ".xml").exists());
         assertFalse("snapshot directory should not be empty", this.snapshotsDir.list().length == 0);
     }
-
 }

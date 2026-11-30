@@ -14,7 +14,6 @@
 package org.eclipse.kura.core.cloud;
 
 import java.util.Map;
-
 import org.eclipse.kura.cloud.CloudPayloadEncoding;
 import org.eclipse.kura.system.SystemService;
 import org.slf4j.Logger;
@@ -165,7 +164,8 @@ public class KapuaCloudConnectionManagerOptions {
     public CloudPayloadEncoding getPayloadEncoding() {
         CloudPayloadEncoding result = CloudPayloadEncoding.KURA_PROTOBUF;
         String encodingString = "";
-        if (this.properties != null && this.properties.get(PAYLOAD_ENCODING) != null
+        if (this.properties != null
+                && this.properties.get(PAYLOAD_ENCODING) != null
                 && this.properties.get(PAYLOAD_ENCODING) instanceof String payloadEncoding) {
             encodingString = payloadEncoding;
         }

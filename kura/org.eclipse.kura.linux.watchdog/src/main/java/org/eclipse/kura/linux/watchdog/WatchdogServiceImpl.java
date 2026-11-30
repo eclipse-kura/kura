@@ -27,7 +27,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.CriticalComponent;
@@ -42,8 +41,14 @@ import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Component(name = "org.eclipse.kura.watchdog.WatchdogService", immediate = true, configurationPolicy = ConfigurationPolicy.REQUIRE, service = {
-        org.eclipse.kura.watchdog.WatchdogService.class, org.eclipse.kura.configuration.ConfigurableComponent.class })
+@Component(
+        name = "org.eclipse.kura.watchdog.WatchdogService",
+        immediate = true,
+        configurationPolicy = ConfigurationPolicy.REQUIRE,
+        service = {
+            org.eclipse.kura.watchdog.WatchdogService.class,
+            org.eclipse.kura.configuration.ConfigurableComponent.class
+        })
 @Designate(ocd = WatchdogServiceMetatype.class)
 public class WatchdogServiceImpl implements WatchdogService, ConfigurableComponent {
 
@@ -81,7 +86,6 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         try {
             executor.submit(() -> {
-
                 if (executor.isShutdown()) {
                     logger.debug("Watchdog executor is shut down. Skipping update");
                     return;
@@ -115,7 +119,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private void awaitPollExecutorTermination(final ScheduledExecutorService executor) {
         try {
             if (!executor.awaitTermination(EXECUTOR_TERMINATION_TIMEOUT_SEC, TimeUnit.SECONDS)) {
-                logger.warn("Watchdog task still running after {} s. Deactivating backends anyway",
+                logger.warn(
+                        "Watchdog task still running after {} s. Deactivating backends anyway",
                         EXECUTOR_TERMINATION_TIMEOUT_SEC);
             }
         } catch (InterruptedException e) {
@@ -149,7 +154,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         this.options = newOptions;
 
         if (wasDisabled && newOptions.isEnabled()) {
-            logger.info("Watchdog enabled. Resetting check-in times for {} critical component(s).",
+            logger.info(
+                    "Watchdog enabled. Resetting check-in times for {} critical component(s).",
                     this.criticalComponentRegistrations.size());
             for (CriticalComponentRegistration ccr : this.criticalComponentRegistrations) {
                 ccr.update();
@@ -169,8 +175,11 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         final long configured = this.options.getPingInterval();
 
         if (period < configured) {
-            logger.warn("Ping interval {} ms is too long for the watchdog timeout of {} ms, using {} ms", configured,
-                    getHardwareTimeout(), period);
+            logger.warn(
+                    "Ping interval {} ms is too long for the watchdog timeout of {} ms, using {} ms",
+                    configured,
+                    getHardwareTimeout(),
+                    period);
         }
 
         final ScheduledExecutorService executor = this.pollExecutor;
@@ -180,10 +189,14 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         this.pollPeriodMs = period;
         try {
-            this.pollTask = executor.scheduleAtFixedRate(() -> {
-                Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
-                doTick();
-            }, initialDelayMs, period, TimeUnit.MILLISECONDS);
+            this.pollTask = executor.scheduleAtFixedRate(
+                    () -> {
+                        Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
+                        doTick();
+                    },
+                    initialDelayMs,
+                    period,
+                    TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException e) {
             logger.debug("Watchdog executor is shut down. Poll task not scheduled");
         }
@@ -220,7 +233,10 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                     newActiveBackend = Optional.of(backend);
                 }
             } catch (Exception e) {
-                logger.warn("Exception while configuring backend {}", backend.getClass().getSimpleName(), e);
+                logger.warn(
+                        "Exception while configuring backend {}",
+                        backend.getClass().getSimpleName(),
+                        e);
                 failedBackendStatus = Optional.of(backend.getStatus());
             }
         }
@@ -241,7 +257,10 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public WatchdogStatus getWatchdogStatus() {
-        return this.activeBackend.get().orElseGet(() -> this.backends.get(WatchdogMode.DIRECT)).getStatus();
+        return this.activeBackend
+                .get()
+                .orElseGet(() -> this.backends.get(WatchdogMode.DIRECT))
+                .getStatus();
     }
 
     @Override
@@ -295,7 +314,9 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     private Optional<CriticalComponentRegistration> getAnyTimedOutRegistration() {
 
-        return this.criticalComponentRegistrations.stream().filter(CriticalComponentRegistration::isTimedOut).findAny();
+        return this.criticalComponentRegistrations.stream()
+                .filter(CriticalComponentRegistration::isTimedOut)
+                .findAny();
     }
 
     private void cancelPollTask() {

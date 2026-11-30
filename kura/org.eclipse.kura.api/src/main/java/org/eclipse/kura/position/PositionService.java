@@ -15,7 +15,6 @@ package org.eclipse.kura.position;
 
 import java.time.LocalDateTime;
 import java.util.Set;
-
 import org.osgi.annotation.versioning.ProviderType;
 import org.osgi.util.position.Position;
 
@@ -66,9 +65,9 @@ public interface PositionService {
     /**
      * Returns the GNSS System used to get the position information @reference GNSSType. Could be one or more system
      * (eg: GPS + GLONASS).
-     * 
+     *
      * If empty, no recognized GNSS System Type is available.
-     * 
+     *
      * @since 2.8
      */
     public Set<GNSSType> getGnssTypes();

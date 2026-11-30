@@ -19,7 +19,6 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
@@ -35,7 +34,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     static final String NOTIFY_SOCKET_ENV = "NOTIFY_SOCKET";
     static final String WATCHDOG_USEC_ENV = "WATCHDOG_USEC";
 
-    private static final String[] SYSTEMD_NOTIFY_PATHS = { "/usr/bin/systemd-notify", "/bin/systemd-notify" };
+    private static final String[] SYSTEMD_NOTIFY_PATHS = {"/usr/bin/systemd-notify", "/bin/systemd-notify"};
 
     private static final long SYSTEMD_NOTIFY_TIMEOUT_SEC = 5;
 
@@ -67,8 +66,8 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     }
 
     @Override
-    public synchronized boolean configure(WatchdogServiceOptions options,
-            final Optional<WatchdogStatus> failedBackendStatus) throws KuraException {
+    public synchronized boolean configure(
+            WatchdogServiceOptions options, final Optional<WatchdogStatus> failedBackendStatus) throws KuraException {
         this.rebootCauseFilePath = options.getRebootCauseFilePath();
         final boolean shouldBeActive = options.isEnabled() && options.getWatchdogMode() == getMode();
 
@@ -102,12 +101,12 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
         Optional<String> notifySocketPath = getEnvVar(NOTIFY_SOCKET_ENV);
 
         if (!notifySocketPath.isPresent()) {
-            throw new KuraException(KuraErrorCode.CONNECTION_FAILED,
-                    "NOTIFY_SOCKET environment variable is not set.");
+            throw new KuraException(KuraErrorCode.CONNECTION_FAILED, "NOTIFY_SOCKET environment variable is not set.");
         }
 
         if (!isSystemdNotifyAvailable()) {
-            throw new KuraException(KuraErrorCode.SERVICE_UNAVAILABLE,
+            throw new KuraException(
+                    KuraErrorCode.SERVICE_UNAVAILABLE,
                     "systemd-notify binary not found in standard locations " + Arrays.toString(SYSTEMD_NOTIFY_PATHS));
         }
 
@@ -120,16 +119,18 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
                 this.watchdogUsec = Long.parseLong(watchdogUsecEnv.get().trim());
                 this.usecFromEnvironment = this.watchdogUsec > 0;
             } catch (NumberFormatException e) {
-                logger.warn("WATCHDOG_USEC environment variable is not a valid number: '{}'. Ignoring.",
-                        watchdogUsecEnv.get(), e);
+                logger.warn(
+                        "WATCHDOG_USEC environment variable is not a valid number: '{}'. Ignoring.",
+                        watchdogUsecEnv.get(),
+                        e);
             }
         }
 
         if (this.usecFromEnvironment) {
             logger.info("Using systemd watchdog timeout from WATCHDOG_USEC: {} usec", this.watchdogUsec);
         } else {
-            this.watchdogUsec = TimeUnit.MILLISECONDS
-                    .toMicros(options.getPingInterval() * WATCHDOG_TIMEOUT_PING_INTERVALS);
+            this.watchdogUsec =
+                    TimeUnit.MILLISECONDS.toMicros(options.getPingInterval() * WATCHDOG_TIMEOUT_PING_INTERVALS);
             logger.info("Setting systemd watchdog timeout to {} usec", this.watchdogUsec);
         }
 
@@ -161,7 +162,8 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
             return TickResult.unchanged();
         }
 
-        if (failedCriticalComponent.isPresent() && !this.rebootAccepted
+        if (failedCriticalComponent.isPresent()
+                && !this.rebootAccepted
                 && (!this.triggered || System.nanoTime() - this.nextRebootAttemptAt >= 0)) {
             requestReboot(failedCriticalComponent.get());
         }
@@ -189,8 +191,11 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
             this.rebootAccepted = true;
             this.rebootRequestedAt = System.nanoTime();
         } catch (KuraException e) {
-            logger.error("System reboot failed. Watchdog will not be refreshed until a reboot request is accepted. "
-                    + "Retrying every {} ms", getRebootRetryInterval(), e);
+            logger.error(
+                    "System reboot failed. Watchdog will not be refreshed until a reboot request is accepted. "
+                            + "Retrying every {} ms",
+                    getRebootRetryInterval(),
+                    e);
             this.nextRebootAttemptAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(getRebootRetryInterval());
         }
     }
@@ -267,8 +272,10 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
             if (this.activationFailure == null) {
                 return builder.build();
             }
-            return builder.withState(WatchdogState.DEVICE_UNAVAILABLE).withRefreshIntervalMs(this.pingIntervalMs)
-                    .withFailureReason(Optional.of(this.activationFailure)).build();
+            return builder.withState(WatchdogState.DEVICE_UNAVAILABLE)
+                    .withRefreshIntervalMs(this.pingIntervalMs)
+                    .withFailureReason(Optional.of(this.activationFailure))
+                    .build();
         }
         return builder.withState(this.triggered ? WatchdogState.REBOOT_REQUESTED : WatchdogState.SUPERVISING)
                 .withLastRefreshTime(Optional.ofNullable(this.lastRefreshTime))

@@ -25,7 +25,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-
 import org.eclipse.kura.KuraException;
 import org.junit.After;
 import org.junit.Test;
@@ -93,24 +92,30 @@ public class EnforcementCloseDuringChecksTest extends AbstractEnforcementTest {
 
     private void givenRemovingTheContainerClosesEnforcement(String containerId) throws KuraException {
         doAnswer(invocation -> {
-            this.enforcement.close();
-            return null;
-        }).when(this.target).forceDeleteContainer(containerId);
+                    this.enforcement.close();
+                    return null;
+                })
+                .when(this.target)
+                .forceDeleteContainer(containerId);
     }
 
     private void givenImageLookupClosesEnforcement(String containerId) {
         doAnswer(invocation -> {
-            this.enforcement.close();
-            return Collections.singleton(IMAGE_DIGEST);
-        }).when(this.target).getImageDigestsByContainerId(containerId);
+                    this.enforcement.close();
+                    return Collections.singleton(IMAGE_DIGEST);
+                })
+                .when(this.target)
+                .getImageDigestsByContainerId(containerId);
     }
 
     private void givenContainerRemovalBlocksUntilReleased() throws KuraException {
         doAnswer(invocation -> {
-            this.removalStarted.countDown();
-            this.removalReleased.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            return null;
-        }).when(this.target).forceDeleteContainer(CONTAINER_ID);
+                    this.removalStarted.countDown();
+                    this.removalReleased.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                    return null;
+                })
+                .when(this.target)
+                .forceDeleteContainer(CONTAINER_ID);
     }
 
     private void givenRemovalInProgress() throws InterruptedException {

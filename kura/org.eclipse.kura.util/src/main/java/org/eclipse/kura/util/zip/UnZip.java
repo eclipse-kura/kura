@@ -21,12 +21,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-
 import org.eclipse.kura.executor.CommandExecutorService;
 
 public class UnZip {
 
-    private static final int ZIP_MAGIC_FIRST_BYTE = 0x50;  // 'P'
+    private static final int ZIP_MAGIC_FIRST_BYTE = 0x50; // 'P'
     private static final int ZIP_MAGIC_SECOND_BYTE = 0x4B; // 'K'
 
     private UnZip() {
@@ -150,5 +149,4 @@ public class UnZip {
             return false;
         }
     }
-
 }

@@ -31,7 +31,6 @@ import java.io.UncheckedIOException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.apache.commons.exec.CommandLine;
 import org.apache.commons.exec.DefaultExecutor;
 import org.apache.commons.exec.ExecuteException;
@@ -208,11 +207,13 @@ public class ExecutorUtilFailureReportingTest {
         ExecuteException wrapped = new ExecuteException("Execution failed", Executor.INVALID_EXITVALUE, failure);
         try {
             doAnswer(invocation -> {
-                if (handlerAlreadyNotified) {
-                    invocation.<ExecuteResultHandler> getArgument(1).onProcessFailed(wrapped);
-                }
-                throw failure;
-            }).when(this.executor).execute(any(CommandLine.class), any(ExecuteResultHandler.class));
+                        if (handlerAlreadyNotified) {
+                            invocation.<ExecuteResultHandler>getArgument(1).onProcessFailed(wrapped);
+                        }
+                        throw failure;
+                    })
+                    .when(this.executor)
+                    .execute(any(CommandLine.class), any(ExecuteResultHandler.class));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

@@ -132,9 +132,12 @@ final class ZipExtractor {
         }
 
         long total = writtenSoFar;
-        try (OutputStream fos = Files.newOutputStream(newFile.toPath(),
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+        try (OutputStream fos = Files.newOutputStream(
+                newFile.toPath(),
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE,
+                LinkOption.NOFOLLOW_LINKS)) {
             byte[] buffer = new byte[BUFFER];
 
             int len = zis.read(buffer);
@@ -160,7 +163,10 @@ final class ZipExtractor {
     }
 
     private static String entryPath(File folder, ZipEntry ze) {
-        return new StringBuilder(folder.getPath()).append(File.separator).append(ze.getName()).toString();
+        return new StringBuilder(folder.getPath())
+                .append(File.separator)
+                .append(ze.getName())
+                .toString();
     }
 
     private static void createDirectories(File directory, Deque<File> createdEntries) {
@@ -181,8 +187,8 @@ final class ZipExtractor {
             try {
                 Files.deleteIfExists(entry.toPath());
             } catch (IOException e) {
-                logger.log(Level.WARNING, e,
-                        () -> "Unable to delete " + entry + " while cleaning up a failed extraction");
+                logger.log(
+                        Level.WARNING, e, () -> "Unable to delete " + entry + " while cleaning up a failed extraction");
             }
         }
     }
@@ -194,7 +200,8 @@ final class ZipExtractor {
 
     private static String validateFileName(String zipFileName, String intendedDir) throws IOException {
         final Path filePath = new File(zipFileName).getCanonicalFile().toPath();
-        final Path intendedCanonicalPath = new File(intendedDir).getCanonicalFile().toPath();
+        final Path intendedCanonicalPath =
+                new File(intendedDir).getCanonicalFile().toPath();
 
         if (filePath.startsWith(intendedCanonicalPath)) {
             return filePath.toString();

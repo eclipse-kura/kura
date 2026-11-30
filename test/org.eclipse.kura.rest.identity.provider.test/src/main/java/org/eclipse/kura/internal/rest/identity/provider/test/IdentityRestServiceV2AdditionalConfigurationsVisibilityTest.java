@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import jakarta.ws.rs.container.ContainerRequestContext;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,9 +31,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-
-import jakarta.ws.rs.container.ContainerRequestContext;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
@@ -177,8 +175,8 @@ public class IdentityRestServiceV2AdditionalConfigurationsVisibilityTest {
 
         final Map<String, Object> properties = new HashMap<>();
         properties.put("test.property", "value of " + name);
-        final ComponentConfiguration extensionConfiguration = new ComponentConfigurationImpl(EXTENSION_PID, null,
-                properties);
+        final ComponentConfiguration extensionConfiguration =
+                new ComponentConfigurationImpl(EXTENSION_PID, null, properties);
 
         final List<IdentityConfigurationComponent> components = new ArrayList<>();
         components.add(new AssignedPermissions(
@@ -236,9 +234,17 @@ public class IdentityRestServiceV2AdditionalConfigurationsVisibilityTest {
         final IdentityConfigurationDTO identity = this.result.get(name);
         assertNotNull(name + " should be returned", identity);
         assertNotNull(name + " additional configurations should be returned", identity.getAdditionalConfigurations());
-        assertEquals(1, identity.getAdditionalConfigurations().getConfigurations().size());
-        assertEquals("value of " + name, identity.getAdditionalConfigurations().getConfigurations().iterator().next()
-                .getProperties().get("test.property").getValue());
+        assertEquals(
+                1, identity.getAdditionalConfigurations().getConfigurations().size());
+        assertEquals(
+                "value of " + name,
+                identity.getAdditionalConfigurations()
+                        .getConfigurations()
+                        .iterator()
+                        .next()
+                        .getProperties()
+                        .get("test.property")
+                        .getValue());
     }
 
     private void thenAdditionalConfigurationsAreNotReturnedFor(final String name) {
@@ -250,8 +256,10 @@ public class IdentityRestServiceV2AdditionalConfigurationsVisibilityTest {
     private void thenPermissionsAreReturnedFor(final String name, final String... permissions) {
         final IdentityConfigurationDTO identity = this.result.get(name);
         assertNotNull(name + " permissions should be returned", identity.getPermissionConfiguration());
-        assertEquals(new HashSet<>(Arrays.asList(permissions)),
-                identity.getPermissionConfiguration().getPermissions().stream().map(p -> p.getName())
+        assertEquals(
+                new HashSet<>(Arrays.asList(permissions)),
+                identity.getPermissionConfiguration().getPermissions().stream()
+                        .map(p -> p.getName())
                         .collect(Collectors.toSet()));
     }
 

@@ -18,7 +18,6 @@ import static org.junit.Assert.assertEquals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-
 import org.eclipse.kura.rest.provider.test.util.AbstractJwtRestScenario;
 import org.junit.Test;
 

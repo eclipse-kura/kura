@@ -27,7 +27,8 @@ final class Allowlist {
 
     static Allowlist parse(String content) {
         return new Allowlist(Arrays.stream(content.replace(" ", "").split("\\r?\\n|\\r"))
-                .filter(line -> !line.isEmpty()).collect(Collectors.toUnmodifiableSet()));
+                .filter(line -> !line.isEmpty())
+                .collect(Collectors.toUnmodifiableSet()));
     }
 
     int size() {

@@ -15,7 +15,6 @@ package org.eclipse.kura.net.firewall;
 
 import java.net.UnknownHostException;
 import java.util.Objects;
-
 import org.eclipse.kura.net.IPAddress;
 import org.eclipse.kura.net.NetProtocol;
 import org.eclipse.kura.net.NetworkPair;
@@ -115,11 +114,12 @@ public abstract class FirewallOpenPortConfigIP<T extends IPAddress> implements F
 
     /**
      * The base builder class for firewall open port configurations
-     * 
+     *
      * @since 2.6
      */
     @ProviderType
-    public abstract static class FirewallOpenPortConfigIPBuilder<U extends IPAddress, T extends FirewallOpenPortConfigIPBuilder<U, T>> {
+    public abstract static class FirewallOpenPortConfigIPBuilder<
+            U extends IPAddress, T extends FirewallOpenPortConfigIPBuilder<U, T>> {
 
         protected int port = -1;
         protected String portRange;
@@ -177,8 +177,15 @@ public abstract class FirewallOpenPortConfigIP<T extends IPAddress> implements F
 
     @Override
     public int hashCode() {
-        return Objects.hash(permittedInterfaceName, permittedMac, permittedNetwork, port, portRange, protocol,
-                sourcePortRange, unpermittedInterfaceName);
+        return Objects.hash(
+                permittedInterfaceName,
+                permittedMac,
+                permittedNetwork,
+                port,
+                portRange,
+                protocol,
+                sourcePortRange,
+                unpermittedInterfaceName);
     }
 
     @Override
@@ -195,8 +202,10 @@ public abstract class FirewallOpenPortConfigIP<T extends IPAddress> implements F
         FirewallOpenPortConfigIP<?> other = (FirewallOpenPortConfigIP<?>) obj;
         return Objects.equals(permittedInterfaceName, other.permittedInterfaceName)
                 && Objects.equals(permittedMac, other.permittedMac)
-                && Objects.equals(permittedNetwork, other.permittedNetwork) && port == other.port
-                && Objects.equals(portRange, other.portRange) && protocol == other.protocol
+                && Objects.equals(permittedNetwork, other.permittedNetwork)
+                && port == other.port
+                && Objects.equals(portRange, other.portRange)
+                && protocol == other.protocol
                 && Objects.equals(sourcePortRange, other.sourcePortRange)
                 && Objects.equals(unpermittedInterfaceName, other.unpermittedInterfaceName);
     }

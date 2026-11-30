@@ -16,7 +16,6 @@ package org.eclipse.kura.core.configuration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
 
@@ -33,8 +32,8 @@ public class ServicePidTestComponent implements ConfigurableComponent {
     }
 
     void updated(final Map<String, Object> properties) {
-        PROPERTIES.put(String.valueOf(properties.get(ConfigurationService.KURA_SERVICE_PID)),
-                new HashMap<>(properties));
+        PROPERTIES.put(
+                String.valueOf(properties.get(ConfigurationService.KURA_SERVICE_PID)), new HashMap<>(properties));
     }
 
     void deactivate(final Map<String, Object> properties) {

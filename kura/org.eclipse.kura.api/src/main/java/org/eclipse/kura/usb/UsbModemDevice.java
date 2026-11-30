@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-
 import org.eclipse.kura.net.modem.ModemDevice;
 import org.osgi.annotation.versioning.ProviderType;
 
@@ -35,8 +34,13 @@ public class UsbModemDevice extends AbstractUsbDevice implements ModemDevice {
     /** The block devices associated with the modem **/
     private final ArrayList<String> blockDevs;
 
-    public UsbModemDevice(String vendorId, String productId, String manufacturerName, String productName,
-            String usbBusNumber, String usbDevicePath) {
+    public UsbModemDevice(
+            String vendorId,
+            String productId,
+            String manufacturerName,
+            String productName,
+            String usbBusNumber,
+            String usbDevicePath) {
         super(vendorId, productId, manufacturerName, productName, usbBusNumber, usbDevicePath);
 
         this.ttyDevs = new ArrayList<>();
@@ -300,7 +304,6 @@ public class UsbModemDevice extends AbstractUsbDevice implements ModemDevice {
             }
             return true;
         }
-
     }
 
     private class TtyDevComparator implements Comparator<TtyDev> {

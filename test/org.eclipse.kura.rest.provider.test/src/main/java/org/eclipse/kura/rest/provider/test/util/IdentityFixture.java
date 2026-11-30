@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.core.testutil.service.ServiceUtil;
 import org.eclipse.kura.crypto.CryptoService;
 import org.osgi.service.useradmin.Group;
@@ -44,7 +43,8 @@ public class IdentityFixture {
         this.createdIdentities.add(name);
 
         for (final String permission : permissions) {
-            getOrCreateRole(PERMISSION_PREFIX + permission, Group.class, Role.GROUP).addMember(user);
+            getOrCreateRole(PERMISSION_PREFIX + permission, Group.class, Role.GROUP)
+                    .addMember(user);
         }
     }
 

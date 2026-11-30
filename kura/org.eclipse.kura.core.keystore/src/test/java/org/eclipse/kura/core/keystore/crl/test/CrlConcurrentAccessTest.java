@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.core.testutil.pki.TestCA;
 import org.eclipse.kura.core.testutil.pki.TestCA.CRLCreationOptions;
@@ -54,15 +53,19 @@ public class CrlConcurrentAccessTest extends CrlKeystoreServiceTestBase {
     }
 
     private void givenCrlsPublishedAtDistinctUrls(final int count) throws Exception {
-        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name("cn=Test CA, dc=bar.com")).build());
+        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name("cn=Test CA, dc=bar.com"))
+                .build());
         final Instant now = Instant.now();
 
         for (int i = 0; i < count; i++) {
             final CRLCreationOptions options = CRLCreationOptions.builder()
                     .withStartDate(Date.from(now.minusSeconds(60L + i)))
-                    .withEndDate(Date.from(now.plusSeconds(3600))).build();
+                    .withEndDate(Date.from(now.plusSeconds(3600)))
+                    .build();
 
-            this.crlUrls.add(writeCrlFile("crl" + i + ".crl", ca.generateCRL(options)).toURI().toString());
+            this.crlUrls.add(writeCrlFile("crl" + i + ".crl", ca.generateCRL(options))
+                    .toURI()
+                    .toString());
         }
     }
 
@@ -93,8 +96,8 @@ public class CrlConcurrentAccessTest extends CrlKeystoreServiceTestBase {
         try {
             while (System.currentTimeMillis() < deadline) {
                 final CertStore certStore = this.keystoreService.getCRLStore();
-                final CollectionCertStoreParameters parameters = (CollectionCertStoreParameters) certStore
-                        .getCertStoreParameters();
+                final CollectionCertStoreParameters parameters =
+                        (CollectionCertStoreParameters) certStore.getCertStoreParameters();
 
                 int iterated = 0;
                 for (final Object crl : parameters.getCollection()) {
@@ -118,6 +121,7 @@ public class CrlConcurrentAccessTest extends CrlKeystoreServiceTestBase {
 
     private void thenKeystoreServesCrls(final int expectedCount) throws Exception {
         assertEquals(expectedCount, this.keystoreService.getCRLs().size());
-        assertEquals(expectedCount, this.keystoreService.getCRLStore().getCRLs(null).size());
+        assertEquals(
+                expectedCount, this.keystoreService.getCRLStore().getCRLs(null).size());
     }
 }

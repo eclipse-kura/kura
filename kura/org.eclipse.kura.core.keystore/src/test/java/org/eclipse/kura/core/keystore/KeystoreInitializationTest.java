@@ -15,7 +15,6 @@ package org.eclipse.kura.core.keystore;
 
 import java.util.HashMap;
 import java.util.Map;
-
 import org.junit.Test;
 
 public class KeystoreInitializationTest extends AbstractFilesystemKeystoreServiceTest {
@@ -77,7 +76,9 @@ public class KeystoreInitializationTest extends AbstractFilesystemKeystoreServic
 
     private void whenKeystorePathIsChangedTo(final String name) {
         final Map<String, Object> updatedProperties = new HashMap<>(this.properties);
-        updatedProperties.put(FilesystemKeystoreServiceOptions.KEY_KEYSTORE_PATH, keystoreFile(name).getPath());
+        updatedProperties.put(
+                FilesystemKeystoreServiceOptions.KEY_KEYSTORE_PATH,
+                keystoreFile(name).getPath());
         try {
             this.keystoreService.updated(updatedProperties);
         } catch (Exception e) {

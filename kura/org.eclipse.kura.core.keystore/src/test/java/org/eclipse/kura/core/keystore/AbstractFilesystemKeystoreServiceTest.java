@@ -38,7 +38,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.crypto.CryptoService;
 import org.junit.Rule;
@@ -102,8 +101,8 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
         assertTrue("expected KuraException but was " + this.exception, this.exception instanceof KuraException);
     }
 
-    protected void thenKeystoreFileContainsOnly(final String name, final String password,
-            final String... expectedAliases) throws Exception {
+    protected void thenKeystoreFileContainsOnly(
+            final String name, final String password, final String... expectedAliases) throws Exception {
         final File file = keystoreFile(name);
         assertTrue(name + " should exist", file.isFile());
 
@@ -120,7 +119,8 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
     }
 
     protected void thenFileIsCorrupted(final String name) throws IOException {
-        assertEquals(CORRUPTED_CONTENT,
+        assertEquals(
+                CORRUPTED_CONTENT,
                 new String(Files.readAllBytes(keystoreFile(name).toPath()), StandardCharsets.UTF_8));
     }
 
@@ -134,7 +134,9 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
     protected void activateKeystoreService() throws Exception {
         when(this.cryptoService.decryptAes(any(char[].class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        this.properties.put(FilesystemKeystoreServiceOptions.KEY_KEYSTORE_PATH, keystoreFile(KEYSTORE_NAME).getPath());
+        this.properties.put(
+                FilesystemKeystoreServiceOptions.KEY_KEYSTORE_PATH,
+                keystoreFile(KEYSTORE_NAME).getPath());
         this.properties.put(FilesystemKeystoreServiceOptions.KEY_KEYSTORE_PASSWORD, PASSWORD);
 
         this.keystoreService.setEventAdmin(mock(EventAdmin.class));
@@ -147,7 +149,7 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
         keyStore.load(null, null);
         keyStore.setCertificateEntry(alias, readCertificate());
         try (OutputStream out = new FileOutputStream(keystoreFile(name))) {
-            keyStore.store(out, PASSWORD.toCharArray()); //NOSONAR
+            keyStore.store(out, PASSWORD.toCharArray()); // NOSONAR
         }
     }
 

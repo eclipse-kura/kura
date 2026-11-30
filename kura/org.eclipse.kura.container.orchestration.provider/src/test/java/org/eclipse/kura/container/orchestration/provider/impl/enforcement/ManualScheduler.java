@@ -31,8 +31,7 @@ import java.util.function.Supplier;
 
 class ManualScheduler {
 
-    private static final Runnable NOTHING = () -> {
-    };
+    private static final Runnable NOTHING = () -> {};
 
     private final Deque<Runnable> pendingTasks = new ArrayDeque<>();
     private final List<Runnable> scheduledTasks = new ArrayList<>();
@@ -44,19 +43,25 @@ class ManualScheduler {
 
     ManualScheduler() {
         doAnswer(invocation -> {
-            enqueue(invocation.getArgument(0));
-            return null;
-        }).when(this.executor).execute(any(Runnable.class));
+                    enqueue(invocation.getArgument(0));
+                    return null;
+                })
+                .when(this.executor)
+                .execute(any(Runnable.class));
         doAnswer(invocation -> {
-            SubmittedTask task = new SubmittedTask(invocation.getArgument(0));
-            enqueue(task);
-            return task;
-        }).when(this.executor).submit(any(Runnable.class));
+                    SubmittedTask task = new SubmittedTask(invocation.getArgument(0));
+                    enqueue(task);
+                    return task;
+                })
+                .when(this.executor)
+                .submit(any(Runnable.class));
         doAnswer(invocation -> {
-            TimeUnit unit = invocation.getArgument(2);
-            schedule(invocation.getArgument(0), unit.toSeconds(invocation.getArgument(1)));
-            return null;
-        }).when(this.executor).schedule(any(Runnable.class), anyLong(), any(TimeUnit.class));
+                    TimeUnit unit = invocation.getArgument(2);
+                    schedule(invocation.getArgument(0), unit.toSeconds(invocation.getArgument(1)));
+                    return null;
+                })
+                .when(this.executor)
+                .schedule(any(Runnable.class), anyLong(), any(TimeUnit.class));
         when(this.executor.shutdownNow()).thenAnswer(invocation -> dropAllTasks());
     }
 

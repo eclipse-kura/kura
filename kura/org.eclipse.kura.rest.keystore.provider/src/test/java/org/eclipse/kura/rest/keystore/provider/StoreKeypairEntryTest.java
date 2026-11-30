@@ -21,8 +21,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import jakarta.ws.rs.WebApplicationException;
 import java.util.Optional;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.testutil.TestUtil;
@@ -31,8 +31,6 @@ import org.eclipse.kura.internal.rest.keystore.request.KeyPairWriteRequest;
 import org.eclipse.kura.security.keystore.KeystoreService;
 import org.junit.Test;
 import org.osgi.service.component.ComponentContext;
-
-import jakarta.ws.rs.WebApplicationException;
 
 public class StoreKeypairEntryTest {
 
@@ -86,7 +84,8 @@ public class StoreKeypairEntryTest {
     }
 
     private void givenKeystoreFailsWith(final KuraErrorCode code) throws KuraException {
-        doThrow(new KuraException(code, "invalid key pair parameters")).when(this.keystoreService)
+        doThrow(new KuraException(code, "invalid key pair parameters"))
+                .when(this.keystoreService)
                 .createKeyPair(ALIAS, "RSA", 1024, "SHA256WithRSA", ATTRIBUTES);
     }
 
@@ -116,8 +115,11 @@ public class StoreKeypairEntryTest {
 
     private void thenResponseStatusIs(final int expectedStatus) {
         assertTrue(this.exception.isPresent());
-        assertTrue("unexpected exception: " + this.exception.get(),
+        assertTrue(
+                "unexpected exception: " + this.exception.get(),
                 this.exception.get() instanceof WebApplicationException);
-        assertEquals(expectedStatus, ((WebApplicationException) this.exception.get()).getResponse().getStatus());
+        assertEquals(
+                expectedStatus,
+                ((WebApplicationException) this.exception.get()).getResponse().getStatus());
     }
 }

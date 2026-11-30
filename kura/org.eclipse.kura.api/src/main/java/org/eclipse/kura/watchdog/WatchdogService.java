@@ -14,7 +14,6 @@
 package org.eclipse.kura.watchdog;
 
 import java.util.List;
-
 import org.osgi.annotation.versioning.ProviderType;
 
 /**
@@ -78,5 +77,4 @@ public interface WatchdogService {
      * @since 2.9
      */
     public WatchdogStatus getWatchdogStatus();
-
 }

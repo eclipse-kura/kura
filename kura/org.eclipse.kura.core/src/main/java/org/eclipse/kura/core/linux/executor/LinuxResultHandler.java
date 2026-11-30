@@ -14,7 +14,6 @@
 package org.eclipse.kura.core.linux.executor;
 
 import java.util.function.Consumer;
-
 import org.apache.commons.exec.ExecuteException;
 import org.apache.commons.exec.ExecuteResultHandler;
 import org.apache.commons.exec.Executor;
@@ -46,5 +45,4 @@ public class LinuxResultHandler implements ExecuteResultHandler {
     public void onProcessFailed(ExecuteException e) {
         this.delegate.onProcessFailed(e);
     }
-
 }

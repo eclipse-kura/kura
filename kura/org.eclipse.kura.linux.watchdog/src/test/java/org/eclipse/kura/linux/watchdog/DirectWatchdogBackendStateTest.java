@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.watchdog.WatchdogState;
@@ -43,8 +42,8 @@ public class DirectWatchdogBackendStateTest {
     private static final long SHORT_PERIOD_MS = 50;
     private static final long LONG_PERIOD_MS = 60000;
 
-    private final File markerFile = new File(
-            new WatchdogServiceOptions(new HashMap<>()).getWatchdogEnabledTemporaryFilePath());
+    private final File markerFile =
+            new File(new WatchdogServiceOptions(new HashMap<>()).getWatchdogEnabledTemporaryFilePath());
 
     private TestDirectBackend backend;
     private boolean active;
@@ -433,7 +432,8 @@ public class DirectWatchdogBackendStateTest {
     }
 
     private void whenBackendIsTicked(boolean criticalComponentsFailed) throws Exception {
-        this.tickResult = this.backend.onTick(criticalComponentsFailed ? Optional.of(FAILED_COMPONENT) : Optional.empty());
+        this.tickResult =
+                this.backend.onTick(criticalComponentsFailed ? Optional.of(FAILED_COMPONENT) : Optional.empty());
     }
 
     private void whenBackendIsDeactivated() {
@@ -449,8 +449,8 @@ public class DirectWatchdogBackendStateTest {
     }
 
     private void thenConfigurationFails(WatchdogServiceOptions options) {
-        final KuraException e = assertThrows(KuraException.class,
-                () -> this.backend.configure(options, Optional.empty()));
+        final KuraException e =
+                assertThrows(KuraException.class, () -> this.backend.configure(options, Optional.empty()));
         assertEquals(KuraErrorCode.SERVICE_UNAVAILABLE, e.getCode());
     }
 
@@ -538,8 +538,8 @@ public class DirectWatchdogBackendStateTest {
         return options(enabled, device, failOnUnavailableDevice, 10000);
     }
 
-    private WatchdogServiceOptions options(boolean enabled, String device, boolean failOnUnavailableDevice,
-            int pingInterval) {
+    private WatchdogServiceOptions options(
+            boolean enabled, String device, boolean failOnUnavailableDevice, int pingInterval) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("enabled", enabled);
         properties.put("watchdogMode", "direct");

@@ -15,8 +15,7 @@ package org.eclipse.kura.internal.rest.auth.jwt;
 
 public class JwtRestServiceConstants {
 
-    private JwtRestServiceConstants() {
-    }
+    private JwtRestServiceConstants() {}
 
     public static final String AUDIT_FAILURE_FORMAT_STRING = "{} Rest - Failure - {}";
     public static final String SERVICE_PATH = "/token/jwt/v1";

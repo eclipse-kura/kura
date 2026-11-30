@@ -18,15 +18,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.github.dockerjava.api.DockerClient;
 import java.io.IOException;
-
 import org.eclipse.kura.container.orchestration.provider.impl.ContainerOrchestrationServiceImpl;
 import org.eclipse.kura.container.orchestration.provider.impl.enforcement.AllowlistEnforcement;
 import org.junit.Test;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
-
-import com.github.dockerjava.api.DockerClient;
 
 public class EnforcementDeactivationTest {
 

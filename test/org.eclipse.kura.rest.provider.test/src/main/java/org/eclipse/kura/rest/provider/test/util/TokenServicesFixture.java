@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.testutil.pki.TestCA;
@@ -69,8 +68,8 @@ public class TokenServicesFixture {
     public void tearDown() throws Exception {
         configurationAdmin().getConfiguration(ISSUER_PID, "?").delete();
         configurationAdmin().getConfiguration(VERIFIER_PID, "?").delete();
-        ServiceUtil.deleteFactoryConfiguration(configurationService(), KEYSTORE_PID).get(TIMEOUT.toSeconds(),
-                TimeUnit.SECONDS);
+        ServiceUtil.deleteFactoryConfiguration(configurationService(), KEYSTORE_PID)
+                .get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
     }
 
     /**
@@ -85,30 +84,45 @@ public class TokenServicesFixture {
         this.issuerSigningKeyAlias = alias;
 
         final boolean issuingExpected = SIGNING_KEY_ALIAS.equals(alias);
-        waitUntil(() -> tokensCanBeIssuedAndVerified() == issuingExpected,
+        waitUntil(
+                () -> tokensCanBeIssuedAndVerified() == issuingExpected,
                 "the issuer did not apply the signing key alias " + alias);
     }
 
     private void createKeystoreWithSigningKey() throws Exception {
         final File keystoreFile = new File(Files.createTempDirectory(null).toFile(), "jwt.ks");
 
-        final KeystoreService keystore = ServiceUtil
-                .createFactoryConfiguration(configurationService(), KeystoreService.class, KEYSTORE_PID,
-                        KEYSTORE_FACTORY_PID, Map.of("keystore.path", keystoreFile.getAbsolutePath()))
+        final KeystoreService keystore = ServiceUtil.createFactoryConfiguration(
+                        configurationService(),
+                        KeystoreService.class,
+                        KEYSTORE_PID,
+                        KEYSTORE_FACTORY_PID,
+                        Map.of("keystore.path", keystoreFile.getAbsolutePath()))
                 .get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
 
-        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name("cn=jwt-ca, dc=bar.com")).build());
+        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name("cn=jwt-ca, dc=bar.com"))
+                .build());
         final KeyPair keyPair = TestCA.generateKeyPair();
         final X509Certificate certificate = ca.createAndSignCertificate(
-                CertificateCreationOptions.builder(new X500Name("cn=jwt-signer, dc=bar.com")).build(), keyPair);
+                CertificateCreationOptions.builder(new X500Name("cn=jwt-signer, dc=bar.com"))
+                        .build(),
+                keyPair);
 
-        keystore.setEntry(SIGNING_KEY_ALIAS,
-                new PrivateKeyEntry(keyPair.getPrivate(), new Certificate[] { certificate, ca.getCertificate() }));
+        keystore.setEntry(
+                SIGNING_KEY_ALIAS,
+                new PrivateKeyEntry(keyPair.getPrivate(), new Certificate[] {certificate, ca.getCertificate()}));
     }
 
     private void configureIssuer(final String signingKeyAlias) throws Exception {
-        configure(ISSUER_PID, Map.of("KeystoreService.target", KEYSTORE_TARGET, "signing.key.alias", signingKeyAlias,
-                "maximum.lifetime.seconds", (int) MAXIMUM_TOKEN_LIFETIME.toSeconds()));
+        configure(
+                ISSUER_PID,
+                Map.of(
+                        "KeystoreService.target",
+                        KEYSTORE_TARGET,
+                        "signing.key.alias",
+                        signingKeyAlias,
+                        "maximum.lifetime.seconds",
+                        (int) MAXIMUM_TOKEN_LIFETIME.toSeconds()));
     }
 
     private static void configure(final String pid, final Map<String, Object> properties) throws Exception {
@@ -118,10 +132,14 @@ public class TokenServicesFixture {
 
     private static boolean tokensCanBeIssuedAndVerified() {
         try {
-            final String token = service(TokenIssuingService.class).issue(
-                    TokenIssueRequest.builder("probe").intendedConsumer(PROBE_CONSUMER).build());
+            final String token = service(TokenIssuingService.class)
+                    .issue(TokenIssueRequest.builder("probe")
+                            .intendedConsumer(PROBE_CONSUMER)
+                            .build());
             service(TokenVerificationService.class)
-                    .verify(TokenVerifyRequest.builder(token).intendedConsumer(PROBE_CONSUMER).build());
+                    .verify(TokenVerifyRequest.builder(token)
+                            .intendedConsumer(PROBE_CONSUMER)
+                            .build());
             return true;
         } catch (final Exception e) {
             return false;

@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-
 import org.apache.commons.exec.ExecuteException;
 import org.apache.commons.exec.ExecuteResultHandler;
 import org.apache.commons.exec.ExecuteWatchdog;
@@ -101,10 +100,13 @@ public class CommandResultHandler implements ExecuteResultHandler {
     private void reportPumpFailures() {
         if (this.executor.getStreamHandler() instanceof FlushPumpStreamHandler) {
             final FlushPumpStreamHandler streamHandler = (FlushPumpStreamHandler) this.executor.getStreamHandler();
-            this.commandStatus.setOutputIncomplete(!streamHandler.getOutputFailures().isEmpty());
-            streamHandler.getOutputFailures()
+            this.commandStatus.setOutputIncomplete(
+                    !streamHandler.getOutputFailures().isEmpty());
+            streamHandler
+                    .getOutputFailures()
                     .forEach(e -> appendToErrorStream("Output may be incomplete: " + e.getMessage()));
-            streamHandler.getInputReadFailures()
+            streamHandler
+                    .getInputReadFailures()
                     .forEach(e -> appendToErrorStream("Failed to read the input for the process: " + e.getMessage()));
         }
     }
@@ -118,8 +120,10 @@ public class CommandResultHandler implements ExecuteResultHandler {
                 err.flush();
                 return;
             } catch (IOException | RuntimeException e) {
-                logger.warn("Failed to write the failure cause to the error stream of command {}",
-                        this.commandStatus.getCommand(), e);
+                logger.warn(
+                        "Failed to write the failure cause to the error stream of command {}",
+                        this.commandStatus.getCommand(),
+                        e);
             }
         }
         ByteArrayOutputStream fallback = new ByteArrayOutputStream();

@@ -18,6 +18,12 @@ import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.async.ResultCallback;
+import com.github.dockerjava.api.command.EventsCmd;
+import com.github.dockerjava.api.model.Event;
+import com.github.dockerjava.api.model.EventActor;
+import com.github.dockerjava.api.model.EventType;
 import java.io.Closeable;
 import java.io.IOException;
 import java.util.ArrayDeque;
@@ -28,13 +34,6 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-
-import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.api.async.ResultCallback;
-import com.github.dockerjava.api.command.EventsCmd;
-import com.github.dockerjava.api.model.Event;
-import com.github.dockerjava.api.model.EventActor;
-import com.github.dockerjava.api.model.EventType;
 
 class FakeDockerEvents {
 
@@ -136,13 +135,20 @@ class FakeDockerEvents {
     }
 
     void publishDestroy(String containerId) {
-        publish(new Event().withAction("destroy").withType(EventType.CONTAINER)
-                .withEventActor(new EventActor().withId(containerId)).withTime(EVENT_TIME));
+        publish(new Event()
+                .withAction("destroy")
+                .withType(EventType.CONTAINER)
+                .withEventActor(new EventActor().withId(containerId))
+                .withTime(EVENT_TIME));
     }
 
     void publishPodmanRemove(String containerId) {
-        publish(new Event().withStatus("remove").withAction("remove").withType(EventType.CONTAINER)
-                .withEventActor(new EventActor().withId(containerId)).withTime(EVENT_TIME));
+        publish(new Event()
+                .withStatus("remove")
+                .withAction("remove")
+                .withType(EventType.CONTAINER)
+                .withEventActor(new EventActor().withId(containerId))
+                .withTime(EVENT_TIME));
     }
 
     private boolean isSubscribedTo(Event event) {

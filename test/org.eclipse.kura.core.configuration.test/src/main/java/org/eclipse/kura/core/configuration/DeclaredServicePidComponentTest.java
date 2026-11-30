@@ -25,7 +25,6 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurableComponent;
@@ -49,8 +48,8 @@ public class DeclaredServicePidComponentTest {
     private static final long TIMEOUT_MS = 30000;
     private static final long POLL_INTERVAL_MS = 100;
 
-    private final BundleContext bundleContext = FrameworkUtil.getBundle(DeclaredServicePidComponentTest.class)
-            .getBundleContext();
+    private final BundleContext bundleContext =
+            FrameworkUtil.getBundle(DeclaredServicePidComponentTest.class).getBundleContext();
     private final List<String> factoryInstances = new ArrayList<>();
 
     private ConfigurationService configurationService;
@@ -153,8 +152,8 @@ public class DeclaredServicePidComponentTest {
     private void whenConfigurationIsDeletedFromConfigurationAdmin(final String pid) throws Exception {
         await(() -> isTracked(pid));
 
-        final Configuration[] configurations = this.configurationAdmin
-                .listConfigurations("(" + ConfigurationService.KURA_SERVICE_PID + "=" + pid + ")");
+        final Configuration[] configurations = this.configurationAdmin.listConfigurations(
+                "(" + ConfigurationService.KURA_SERVICE_PID + "=" + pid + ")");
 
         assertNotNull(configurations);
 
@@ -183,7 +182,9 @@ public class DeclaredServicePidComponentTest {
         final ComponentConfiguration configuration = this.configurationService.getComponentConfiguration(pid);
 
         assertNotNull(configuration);
-        assertEquals(Integer.valueOf(value), configuration.getConfigurationProperties().get(FIELD));
+        assertEquals(
+                Integer.valueOf(value),
+                configuration.getConfigurationProperties().get(FIELD));
     }
 
     private boolean isTracked(final String pid) {
@@ -203,9 +204,11 @@ public class DeclaredServicePidComponentTest {
     private ServiceReference<ConfigurableComponent> getComponentReference(final String pid) {
         try {
             return this.bundleContext
-                    .getServiceReferences(ConfigurableComponent.class,
-                            "(" + ConfigurationService.KURA_SERVICE_PID + "=" + pid + ")")
-                    .stream().findFirst().orElse(null);
+                    .getServiceReferences(
+                            ConfigurableComponent.class, "(" + ConfigurationService.KURA_SERVICE_PID + "=" + pid + ")")
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
         } catch (final InvalidSyntaxException e) {
             throw new IllegalArgumentException(e);
         }

@@ -12,11 +12,13 @@
  *******************************************************************************/
 package org.eclipse.kura.internal.rest.auth.jwt;
 
+import jakarta.annotation.Priority;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import java.security.Principal;
 import java.util.Optional;
 import java.util.StringTokenizer;
 import java.util.concurrent.atomic.AtomicReference;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.audit.AuditContext;
 import org.eclipse.kura.internal.rest.auth.RestIdentityHelper;
@@ -26,10 +28,6 @@ import org.eclipse.kura.security.token.TokenVerifyRequest;
 import org.eclipse.kura.security.token.VerificationProof;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import jakarta.annotation.Priority;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.ws.rs.container.ContainerRequestContext;
 
 @Priority(400)
 public class JwtAuthenticationProvider implements AuthenticationProvider {
@@ -63,11 +61,11 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
     }
 
     @Override
-    public Optional<Principal> authenticate(final HttpServletRequest request,
-            final ContainerRequestContext requestContext) {
+    public Optional<Principal> authenticate(
+            final HttpServletRequest request, final ContainerRequestContext requestContext) {
         final AuditContext auditContext = AuditContext.currentOrInternal();
-        final Optional<String> tokenInHeader = getTokenFromAuthorizationHeader(
-                requestContext.getHeaderString("Authorization"));
+        final Optional<String> tokenInHeader =
+                getTokenFromAuthorizationHeader(requestContext.getHeaderString("Authorization"));
 
         if (tokenInHeader.isEmpty()) {
             return Optional.empty();
@@ -95,8 +93,8 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
                 return notAuthenticated(auditContext, "Password change required");
             }
 
-            auditLogger.info("{} Rest - Success - Authentication succeeded via JWT authentication provider",
-                    auditContext);
+            auditLogger.info(
+                    "{} Rest - Success - Authentication succeeded via JWT authentication provider", auditContext);
             return Optional.of(new JwtPrincipal(identityName));
         } catch (KuraException e) {
             return notAuthenticated(auditContext);
@@ -122,11 +120,12 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
         return Optional.of(headerTokens.nextToken());
     }
 
-    private static Optional<VerificationProof> verifyAccessToken(final String token,
-            final TokenVerificationService verifier) {
+    private static Optional<VerificationProof> verifyAccessToken(
+            final String token, final TokenVerificationService verifier) {
         try {
             final TokenVerifyRequest verifyRequest = TokenVerifyRequest.builder(token)
-                    .intendedConsumer(JwtRestServiceConstants.INTENDED_ACCESS_CONSUMER).build();
+                    .intendedConsumer(JwtRestServiceConstants.INTENDED_ACCESS_CONSUMER)
+                    .build();
             return Optional.of(verifier.verify(verifyRequest));
         } catch (KuraException e) {
             return Optional.empty();
@@ -141,5 +140,4 @@ public class JwtAuthenticationProvider implements AuthenticationProvider {
         auditLogger.warn(JwtRestServiceConstants.AUDIT_FAILURE_FORMAT_STRING, auditContext, reason);
         return Optional.empty();
     }
-
 }

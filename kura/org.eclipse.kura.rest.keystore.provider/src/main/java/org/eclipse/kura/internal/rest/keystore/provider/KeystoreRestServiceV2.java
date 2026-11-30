@@ -15,25 +15,25 @@ package org.eclipse.kura.internal.rest.keystore.provider;
 
 import static org.eclipse.kura.rest.utils.Validable.validate;
 
-import org.eclipse.kura.internal.rest.keystore.request.PrivateKeyWriteRequest;
-import org.eclipse.kura.request.handler.jaxrs.DefaultExceptionHandler;
-
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MediaType;
-
+import org.eclipse.kura.internal.rest.keystore.request.PrivateKeyWriteRequest;
+import org.eclipse.kura.request.handler.jaxrs.DefaultExceptionHandler;
 import org.osgi.service.component.annotations.Component;
+
 @Path("/keystores/v2")
 @Component(
-    name = "org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestServiceV2",
-    xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
-    immediate = true,
-    service = { org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestService.class },
-    property = {
-        "service.pid=org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestServiceV2",
-        "osgi.jakartars.resource=true" })
+        name = "org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestServiceV2",
+        xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
+        immediate = true,
+        service = {org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestService.class},
+        property = {
+            "service.pid=org.eclipse.kura.internal.rest.keystore.provider.KeystoreRestServiceV2",
+            "osgi.jakartars.resource=true"
+        })
 public class KeystoreRestServiceV2 extends KeystoreRestService {
 
     private static final String BAD_WRITE_REQUEST_ERROR_MESSAGE = BAD_REQUEST_MESSAGE

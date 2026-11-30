@@ -16,7 +16,6 @@ package org.eclipse.kura.container.orchestration.provider.impl.enforcement;
 import static org.junit.Assert.assertEquals;
 
 import java.util.Set;
-
 import org.junit.Test;
 
 public class AllowlistTest {

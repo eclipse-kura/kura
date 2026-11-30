@@ -65,17 +65,16 @@ public final class TypeUtil {
     }
 
     /**
-     * 
+     *
      * Convert an hex string to a byte array. Simple copy-paste of the method in
      * standard JRE 8
      * {@link javax.xml.bind.DatatypeConverter#parseHexBinary(String)}
-     * 
+     *
      * @param string
      * @return the byte array
      * @throws IllegalArgumentException
      *                                  if the hex string is invalid
      */
-
     public static byte[] parseHexBinary(String string) {
         final int len = string.length();
 
@@ -114,7 +113,7 @@ public final class TypeUtil {
 
     /**
      * Convert a byte array to a lowercase hex string.
-     * 
+     *
      * @param byte[]
      * @return the hex string
      */
@@ -126,5 +125,4 @@ public final class TypeUtil {
         }
         return sb.toString();
     }
-
 }

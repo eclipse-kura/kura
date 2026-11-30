@@ -18,7 +18,6 @@ import static org.junit.Assert.assertEquals;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
-
 import org.junit.Test;
 
 public class ContainerDigestRegistrationTest extends AbstractEnforcementTest {

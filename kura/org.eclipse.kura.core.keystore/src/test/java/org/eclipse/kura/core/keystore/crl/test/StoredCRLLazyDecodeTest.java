@@ -18,6 +18,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import com.eclipsesource.json.Json;
+import com.eclipsesource.json.JsonArray;
+import com.eclipsesource.json.JsonObject;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.Writer;
@@ -30,7 +33,6 @@ import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.core.keystore.crl.CRLStore;
 import org.eclipse.kura.core.keystore.crl.StoredCRL;
@@ -38,10 +40,6 @@ import org.eclipse.kura.core.testutil.pki.TestCA;
 import org.eclipse.kura.core.testutil.pki.TestCA.CRLCreationOptions;
 import org.eclipse.kura.core.testutil.pki.TestCA.CertificateCreationOptions;
 import org.junit.Test;
-
-import com.eclipsesource.json.Json;
-import com.eclipsesource.json.JsonArray;
-import com.eclipsesource.json.JsonObject;
 
 public class StoredCRLLazyDecodeTest {
 
@@ -87,9 +85,10 @@ public class StoredCRLLazyDecodeTest {
         givenStoredCrl();
 
         thenStoredCrlHasSameEncodingAs(this.crl);
-        thenStoredCrlHasDifferentEncodingThan(new TestCA(
-                CertificateCreationOptions.builder(new X500Name("cn=Other CA, dc=bar.com")).build())
-                .generateCRL(CRLCreationOptions.builder().build()));
+        thenStoredCrlHasDifferentEncodingThan(
+                new TestCA(CertificateCreationOptions.builder(new X500Name("cn=Other CA, dc=bar.com"))
+                                .build())
+                        .generateCRL(CRLCreationOptions.builder().build()));
     }
 
     @Test
@@ -120,12 +119,14 @@ public class StoredCRLLazyDecodeTest {
     }
 
     private void givenCertificateAuthority(final String dn) throws Exception {
-        this.ca = new TestCA(CertificateCreationOptions.builder(new X500Name(dn)).build());
+        this.ca =
+                new TestCA(CertificateCreationOptions.builder(new X500Name(dn)).build());
     }
 
     private void givenCrl() throws Exception {
         this.crl = this.ca.generateCRL(CRLCreationOptions.builder()
-                .withEndDate(new Date(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(1))).build());
+                .withEndDate(new Date(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(1)))
+                .build());
     }
 
     private void givenStoredCrl() throws Exception {
@@ -135,8 +136,8 @@ public class StoredCRLLazyDecodeTest {
     private void givenLegacyJson() throws Exception {
         final JsonArray dps = new JsonArray();
         dps.add(DISTRIBUTION_POINTS.iterator().next().toString());
-        this.json = new JsonObject().add("dps", dps).add("body",
-                Base64.getEncoder().encodeToString(this.crl.getEncoded()));
+        this.json =
+                new JsonObject().add("dps", dps).add("body", Base64.getEncoder().encodeToString(this.crl.getEncoded()));
     }
 
     private void givenLegacyStoreFile() throws Exception {
@@ -152,8 +153,8 @@ public class StoredCRLLazyDecodeTest {
     }
 
     private void whenStoredCrlIsLoadedFromJson() throws Exception {
-        this.storedCrl = StoredCRL.fromJson(Json.parse(this.json.toString()).asObject(),
-                Files.createTempDirectory("crlbodies"));
+        this.storedCrl =
+                StoredCRL.fromJson(Json.parse(this.json.toString()).asObject(), Files.createTempDirectory("crlbodies"));
     }
 
     private void givenStoreUpgradedAndClosed() throws Exception {

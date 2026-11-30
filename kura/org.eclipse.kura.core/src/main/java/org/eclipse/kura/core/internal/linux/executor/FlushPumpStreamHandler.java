@@ -19,7 +19,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
-
 import org.apache.commons.exec.PumpStreamHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,12 +37,14 @@ public class FlushPumpStreamHandler extends PumpStreamHandler {
     @Override
     protected Thread createPump(final InputStream is, final OutputStream os, final boolean closeWhenExhausted) {
         final boolean isOutputPump = os == getOut() || os == getErr();
-        final Consumer<Exception> readFailureListener = isOutputPump ? this::onProcessOutputReadFailure
-                : this::onInputReadFailure;
-        final Consumer<Exception> writeFailureListener = isOutputPump ? this::onOutputWriteFailure
-                : this::onProcessInputWriteFailure;
-        final Thread result = new Thread(new FlushStreamPumper(is, os, closeWhenExhausted, isOutputPump,
-                readFailureListener, writeFailureListener), "Exec Stream Pumper");
+        final Consumer<Exception> readFailureListener =
+                isOutputPump ? this::onProcessOutputReadFailure : this::onInputReadFailure;
+        final Consumer<Exception> writeFailureListener =
+                isOutputPump ? this::onOutputWriteFailure : this::onProcessInputWriteFailure;
+        final Thread result = new Thread(
+                new FlushStreamPumper(
+                        is, os, closeWhenExhausted, isOutputPump, readFailureListener, writeFailureListener),
+                "Exec Stream Pumper");
         result.setDaemon(true);
         return result;
     }
@@ -73,5 +74,4 @@ public class FlushPumpStreamHandler extends PumpStreamHandler {
     private void onProcessInputWriteFailure(final Exception e) {
         logger.debug("Stopped writing to the process input stream", e);
     }
-
 }

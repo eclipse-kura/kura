@@ -15,8 +15,8 @@ package org.eclipse.kura.linux.watchdog;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -37,7 +37,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.testutil.TestUtil;
@@ -197,8 +196,8 @@ public class WatchdogServiceImplTest {
         thenNoFurtherRebootRequests();
         thenRebootRequests(0);
         thenRebootCauseFileDoesNotExist();
-        thenUnavailableDeviceStatusIs(WatchdogState.DEVICE_UNAVAILABLE,
-                "Watchdog device '" + WATCHDOG_TEST_DEVICE + "' does not exist");
+        thenUnavailableDeviceStatusIs(
+                WatchdogState.DEVICE_UNAVAILABLE, "Watchdog device '" + WATCHDOG_TEST_DEVICE + "' does not exist");
     }
 
     @Test
@@ -246,8 +245,8 @@ public class WatchdogServiceImplTest {
 
         thenRebootIsRequestedOnce();
         thenRebootCauseContains("Failed to open watchdog device '" + WATCHDOG_TEST_DEVICE + "'");
-        thenUnavailableDeviceStatusIs(WatchdogState.REBOOT_REQUESTED,
-                "Failed to open watchdog device '" + WATCHDOG_TEST_DEVICE + "'");
+        thenUnavailableDeviceStatusIs(
+                WatchdogState.REBOOT_REQUESTED, "Failed to open watchdog device '" + WATCHDOG_TEST_DEVICE + "'");
     }
 
     @Test
@@ -324,8 +323,7 @@ public class WatchdogServiceImplTest {
     }
 
     @Test
-    public void statusIsDeviceUnavailableWhenDeviceDoesNotExistAndFailOnUnavailableDeviceDisabled()
-            throws Throwable {
+    public void statusIsDeviceUnavailableWhenDeviceDoesNotExistAndFailOnUnavailableDeviceDisabled() throws Throwable {
         givenUnavailableDeviceWatchdogService(false, 0);
         givenUnavailableDeviceWatchdogServiceActivated(false);
 
@@ -339,8 +337,7 @@ public class WatchdogServiceImplTest {
     }
 
     @Test
-    public void statusIsDeviceUnavailableWhenDeviceCannotBeOpenedAndFailOnUnavailableDeviceDisabled()
-            throws Throwable {
+    public void statusIsDeviceUnavailableWhenDeviceCannotBeOpenedAndFailOnUnavailableDeviceDisabled() throws Throwable {
         givenUnavailableDeviceWatchdogService(true, 0);
         givenUnavailableDeviceWatchdogServiceActivated(false);
 
@@ -378,7 +375,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void statusLastRefreshTimeAdvancesOnEachRefresh() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()),
                 getStatusProperties(true, WATCHDOG_TEST_DEVICE, 50));
         givenStatusLastRefreshTimeIsPresent();
 
@@ -401,7 +399,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void statusReflectsUpdatedConfiguration() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()),
                 getStatusProperties(true, WATCHDOG_TEST_DEVICE, 10000));
 
         whenStatusWatchdogServiceIsUpdated(getStatusProperties(true, OTHER_WATCHDOG_TEST_DEVICE, 20000));
@@ -453,8 +452,7 @@ public class WatchdogServiceImplTest {
     }
 
     @Test
-    public void statusRemainsSupervisingWhenUnchangedConfigurationIsReappliedAfterDeviceDisappears()
-            throws Throwable {
+    public void statusRemainsSupervisingWhenUnchangedConfigurationIsReappliedAfterDeviceDisappears() throws Throwable {
         givenToggleDeviceWatchdogServiceActivated(true, getStatusProperties(true, WATCHDOG_TEST_DEVICE, 10000));
         givenStatusStateIs(WatchdogState.SUPERVISING);
         givenCurrentPollTaskIsRecorded();
@@ -480,7 +478,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void updateSkippedWhenConfigurationIsUnchanged() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()),
                 getStatusProperties(true, WATCHDOG_TEST_DEVICE, 10000));
         givenCurrentPollTaskIsRecorded();
 
@@ -492,7 +491,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void updateSkippedWhenOnlyUnrelatedPropertiesChange() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()),
                 getStatusPropertiesWith("kura.service.pid", "org.eclipse.kura.watchdog.WatchdogService"));
         givenCurrentPollTaskIsRecorded();
 
@@ -504,8 +504,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void updateSkippedWhenMissingPropertiesAreSetToTheirDefaults() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
-                getStatusPropertiesWithout("pingInterval"));
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()), getStatusPropertiesWithout("pingInterval"));
         givenCurrentPollTaskIsRecorded();
 
         whenStatusWatchdogServiceIsUpdated(getStatusPropertiesWith("failOnUnavailableDevice", false));
@@ -516,7 +516,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void updateSkippedWhenPropertyHasWrongTypeAndFallsBackToDefault() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()),
                 getStatusProperties(true, WATCHDOG_TEST_DEVICE, 10000));
         givenCurrentPollTaskIsRecorded();
 
@@ -644,7 +645,8 @@ public class WatchdogServiceImplTest {
 
     @Test
     public void watchdogSupervisesAgainWhenPreviousConfigurationIsRestoredAfterDisable() throws Throwable {
-        givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(new WatchdogTestDevice()),
+        givenStatusWatchdogServiceActivated(
+                new TestWatchdogServiceImpl(new WatchdogTestDevice()),
                 getStatusProperties(true, WATCHDOG_TEST_DEVICE, 10000));
         givenStatusWatchdogServiceUpdated(getStatusProperties(false, WATCHDOG_TEST_DEVICE, 10000));
         givenStatusStateIs(WatchdogState.DISABLED);
@@ -854,11 +856,10 @@ public class WatchdogServiceImplTest {
      * Given
      */
 
-    private void givenUnavailableDeviceWatchdogService(boolean deviceExists, int failingReboots,
-            long gracePeriodMs) {
+    private void givenUnavailableDeviceWatchdogService(boolean deviceExists, int failingReboots, long gracePeriodMs) {
         new File(UNAVAILABLE_DEVICE_REBOOT_CAUSE_FILE).delete();
-        this.unavailableDeviceSvc = new UnavailableDeviceWatchdogServiceImpl(deviceExists, failingReboots,
-                gracePeriodMs);
+        this.unavailableDeviceSvc =
+                new UnavailableDeviceWatchdogServiceImpl(deviceExists, failingReboots, gracePeriodMs);
     }
 
     private void givenUnavailableDeviceWatchdogServiceActivated(Map<String, Object> properties) throws Throwable {
@@ -874,8 +875,7 @@ public class WatchdogServiceImplTest {
         this.unavailableDeviceSvc = new UnavailableDeviceWatchdogServiceImpl(deviceExists, failingReboots);
     }
 
-    private void givenStatusWatchdogServiceActivated(TestWatchdogServiceImpl svc, boolean enabled)
-            throws Throwable {
+    private void givenStatusWatchdogServiceActivated(TestWatchdogServiceImpl svc, boolean enabled) throws Throwable {
         this.statusSvc = svc;
         Map<String, Object> properties = getProperties(enabled);
         properties.put("rebootCauseFilePath", UNAVAILABLE_DEVICE_REBOOT_CAUSE_FILE);
@@ -908,8 +908,7 @@ public class WatchdogServiceImplTest {
         assertEquals(expectedState, this.statusSvc.getWatchdogStatus().getState());
     }
 
-    private void givenStatusWatchdogServiceWithFailingDeviceActivated(Map<String, Object> properties)
-            throws Throwable {
+    private void givenStatusWatchdogServiceWithFailingDeviceActivated(Map<String, Object> properties) throws Throwable {
         this.failingDevice = new FailingWatchdogTestDevice();
         givenStatusWatchdogServiceActivated(new TestWatchdogServiceImpl(this.failingDevice), properties);
     }
@@ -978,8 +977,8 @@ public class WatchdogServiceImplTest {
         this.scenarioSvc.activate(getProperties(true));
         awaitPendingUpdate();
 
-        this.scenarioWatchdogEnabledFile = new File(
-                new WatchdogServiceOptions(getProperties(true)).getWatchdogEnabledTemporaryFilePath());
+        this.scenarioWatchdogEnabledFile =
+                new File(new WatchdogServiceOptions(getProperties(true)).getWatchdogEnabledTemporaryFilePath());
         assertTrue(this.scenarioWatchdogEnabledFile.exists());
     }
 
@@ -1153,8 +1152,8 @@ public class WatchdogServiceImplTest {
     }
 
     private void thenFirstRebootRequestedNotBefore(long gracePeriodMs) {
-        final long elapsedMs = TimeUnit.NANOSECONDS
-                .toMillis(this.unavailableDeviceSvc.getFirstRebootRequestNanos() - this.activationNanos);
+        final long elapsedMs = TimeUnit.NANOSECONDS.toMillis(
+                this.unavailableDeviceSvc.getFirstRebootRequestNanos() - this.activationNanos);
         assertTrue("reboot requested after " + elapsedMs + " ms", elapsedMs >= gracePeriodMs);
     }
 
@@ -1175,7 +1174,10 @@ public class WatchdogServiceImplTest {
     }
 
     private void thenLastRefreshTimeIsAfterPreviousOne() {
-        assertTrue(this.status.getLastRefreshTime().get().isAfter(this.previousStatus.getLastRefreshTime().get()));
+        assertTrue(this.status
+                .getLastRefreshTime()
+                .get()
+                .isAfter(this.previousStatus.getLastRefreshTime().get()));
     }
 
     private void thenLastRefreshTimeIsUnchanged() {
@@ -1289,11 +1291,14 @@ public class WatchdogServiceImplTest {
 
     private void thenWatchdogIsNotSupervising()
             throws NoSuchFieldException, InterruptedException, ExecutionException, TimeoutException {
-        if (!((ScheduledExecutorService) TestUtil.getFieldValue(this.unavailableDeviceSvc, "pollExecutor")).isShutdown()) {
+        if (!((ScheduledExecutorService) TestUtil.getFieldValue(this.unavailableDeviceSvc, "pollExecutor"))
+                .isShutdown()) {
             awaitPendingUpdate(this.unavailableDeviceSvc);
         }
         thenWatchdogDeviceIsNotOpen();
-        assertNotEquals(WatchdogState.SUPERVISING, this.unavailableDeviceSvc.getWatchdogStatus().getState());
+        assertNotEquals(
+                WatchdogState.SUPERVISING,
+                this.unavailableDeviceSvc.getWatchdogStatus().getState());
     }
 
     private void thenWatchdogDeviceIsNotOpen() {
@@ -1428,8 +1433,7 @@ public class WatchdogServiceImplTest {
         return properties;
     }
 
-    private void awaitWatchdogState(WatchdogServiceImpl svc, WatchdogState expectedState)
-            throws InterruptedException {
+    private void awaitWatchdogState(WatchdogServiceImpl svc, WatchdogState expectedState) throws InterruptedException {
         final long deadline = System.currentTimeMillis() + 10000;
         while (svc.getWatchdogStatus().getState() != expectedState && System.currentTimeMillis() < deadline) {
             Thread.sleep(10);
@@ -1467,10 +1471,8 @@ public class WatchdogServiceImplTest {
 
     private void awaitPendingUpdate(WatchdogServiceImpl svc)
             throws NoSuchFieldException, InterruptedException, ExecutionException, TimeoutException {
-        ScheduledExecutorService pollExecutor = (ScheduledExecutorService) TestUtil.getFieldValue(svc,
-                "pollExecutor");
-        pollExecutor.submit(() -> {
-        }).get(10, TimeUnit.SECONDS);
+        ScheduledExecutorService pollExecutor = (ScheduledExecutorService) TestUtil.getFieldValue(svc, "pollExecutor");
+        pollExecutor.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     private class WatchdogTestDevice implements WatchdogDevice {
@@ -1735,5 +1737,4 @@ class TestCC implements CriticalComponent {
     public int getCriticalComponentTimeout() {
         return this.timeout;
     }
-
 }

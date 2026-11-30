@@ -21,7 +21,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.UnaryOperator;
-
 import org.eclipse.kura.KuraAuthenticationFailedException;
 import org.eclipse.kura.identity.PasswordHash;
 
@@ -32,10 +31,18 @@ final class RefreshTokenFamilies {
         REVOKED
     }
 
-    private record Family(String owner, PasswordHash passwordHash, Status status, String revocationCause,
-            long currentGeneration, Instant trackedUntil) {
+    private record Family(
+            String owner,
+            PasswordHash passwordHash,
+            Status status,
+            String revocationCause,
+            long currentGeneration,
+            Instant trackedUntil) {
 
-        static Family active(final String owner, final PasswordHash passwordHash, final long generation,
+        static Family active(
+                final String owner,
+                final PasswordHash passwordHash,
+                final long generation,
                 final Instant trackedUntil) {
             return new Family(owner, passwordHash, Status.ACTIVE, null, generation, trackedUntil);
         }
@@ -53,7 +60,8 @@ final class RefreshTokenFamilies {
         }
 
         Family afterPresenting(final long generation, final Instant newTrackedUntil) {
-            return isCurrent(generation) ? active(this.owner, this.passwordHash, generation + 1, newTrackedUntil)
+            return isCurrent(generation)
+                    ? active(this.owner, this.passwordHash, generation + 1, newTrackedUntil)
                     : revoked(REUSE_DETECTED);
         }
 
@@ -66,8 +74,8 @@ final class RefreshTokenFamilies {
                 return this;
             }
 
-            return new Family(this.owner, this.passwordHash, Status.REVOKED, cause, this.currentGeneration,
-                    this.trackedUntil);
+            return new Family(
+                    this.owner, this.passwordHash, Status.REVOKED, cause, this.currentGeneration, this.trackedUntil);
         }
     }
 
@@ -97,8 +105,12 @@ final class RefreshTokenFamilies {
         return familyId;
     }
 
-    void check(final String familyId, final String presenter, final PasswordHash presenterPasswordHash,
-            final long presentedGeneration) throws KuraAuthenticationFailedException {
+    void check(
+            final String familyId,
+            final String presenter,
+            final PasswordHash presenterPasswordHash,
+            final long presentedGeneration)
+            throws KuraAuthenticationFailedException {
         update(familyId, family -> family.afterChecking(presenter, presenterPasswordHash, presentedGeneration));
     }
 
@@ -127,8 +139,8 @@ final class RefreshTokenFamilies {
 
         // returning null from computeIfPresent removes the entry, so an expired family
         // reads as unknown
-        final Family family = this.families.computeIfPresent(familyId,
-                (id, current) -> current.trackedUntil().isBefore(now) ? null : transition.apply(current));
+        final Family family = this.families.computeIfPresent(
+                familyId, (id, current) -> current.trackedUntil().isBefore(now) ? null : transition.apply(current));
 
         if (family == null) {
             throw new KuraAuthenticationFailedException("unknown refresh token family");
@@ -147,5 +159,4 @@ final class RefreshTokenFamilies {
         }
         this.families.values().removeIf(family -> family.trackedUntil().isBefore(limit));
     }
-
 }

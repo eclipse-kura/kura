@@ -119,9 +119,11 @@ public class EnforcementSweepTest extends AbstractEnforcementTest {
 
     private void givenDeletingTheContainerUnregistersDigestOf(String containerId) throws KuraException {
         doAnswer(invocation -> {
-            this.enforcement.unregister(containerId);
-            return null;
-        }).when(this.target).forceDeleteContainer(CONTAINER_ID);
+                    this.enforcement.unregister(containerId);
+                    return null;
+                })
+                .when(this.target)
+                .forceDeleteContainer(CONTAINER_ID);
     }
 
     private void whenContainerIsRemoved(String containerId) {

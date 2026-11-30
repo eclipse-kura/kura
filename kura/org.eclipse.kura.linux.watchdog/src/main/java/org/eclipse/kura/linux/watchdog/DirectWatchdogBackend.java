@@ -23,7 +23,6 @@ import java.util.Collections;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
@@ -36,8 +35,9 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
     private static final Logger logger = LoggerFactory.getLogger(DirectWatchdogBackend.class);
 
-    private static final String[] STOP_WATCHDOGD_COMMANDS = { "systemctl stop watchdog", "service watchdog stop",
-            "/etc/init.d/watchdog stop", "/etc/init.d/watchdog.sh stop" };
+    private static final String[] STOP_WATCHDOGD_COMMANDS = {
+        "systemctl stop watchdog", "service watchdog stop", "/etc/init.d/watchdog stop", "/etc/init.d/watchdog.sh stop"
+    };
 
     private static final long GRACE_PERIOD_MS = Duration.ofMinutes(5).toMillis();
 
@@ -51,8 +51,9 @@ public class DirectWatchdogBackend implements WatchdogBackend {
     }
 
     @Override
-    public synchronized boolean configure(final WatchdogServiceOptions newOptions,
-            final Optional<WatchdogStatus> failedBackendStatus) throws KuraException {
+    public synchronized boolean configure(
+            final WatchdogServiceOptions newOptions, final Optional<WatchdogStatus> failedBackendStatus)
+            throws KuraException {
         updateState(current -> current.configure(newOptions));
 
         if (this.state instanceof DeviceMissing) {
@@ -216,7 +217,8 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         final State configure(final WatchdogServiceOptions newOptions) {
             final boolean active = newOptions.isEnabled() && newOptions.getWatchdogMode() == getMode();
 
-            final boolean keepCurrentState = this.device.isPresent() && active
+            final boolean keepCurrentState = this.device.isPresent()
+                    && active
                     && options.getWatchdogDevice().equals(newOptions.getWatchdogDevice());
 
             DirectWatchdogBackend.this.options = newOptions;
@@ -324,8 +326,10 @@ public class DirectWatchdogBackend implements WatchdogBackend {
             }
 
             if (firstAttempt) {
-                logger.error("Watchdog device is unavailable and fail on unavailable device property is enabled. "
-                        + "System will reboot in {} ms if the device does not become available", getGracePeriod());
+                logger.error(
+                        "Watchdog device is unavailable and fail on unavailable device property is enabled. "
+                                + "System will reboot in {} ms if the device does not become available",
+                        getGracePeriod());
             }
             return this;
         }
@@ -375,8 +379,8 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         State onTick(final Optional<String> failedCriticalComponent) {
             if (failedCriticalComponent.isPresent()) {
                 final String name = failedCriticalComponent.get();
-                return new Rebooting(this.device, this.hardwareTimeoutMs,
-                        "Critical component '" + name + "' timed out", name);
+                return new Rebooting(
+                        this.device, this.hardwareTimeoutMs, "Critical component '" + name + "' timed out", name);
             }
 
             refreshDevice(this.device.orElseThrow(() -> new IllegalStateException("unreachable")));
@@ -396,7 +400,10 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         private boolean accepted;
         private long deadline;
 
-        Rebooting(final Optional<WatchdogDevice> device, final int hardwareTimeoutMs, final String failureReason,
+        Rebooting(
+                final Optional<WatchdogDevice> device,
+                final int hardwareTimeoutMs,
+                final String failureReason,
                 final String rebootCause) {
             super(WatchdogState.REBOOT_REQUESTED, device, failureReason);
             this.hardwareTimeoutMs = hardwareTimeoutMs;
@@ -416,8 +423,11 @@ public class DirectWatchdogBackend implements WatchdogBackend {
                 if (this.device.isPresent()) {
                     logger.error("System reboot failed. Watchdog will not be refreshed", e);
                 } else {
-                    logger.error("System reboot failed. The system is running without hardware watchdog supervision. "
-                            + "Retrying every {} ms", getRebootRetryInterval(), e);
+                    logger.error(
+                            "System reboot failed. The system is running without hardware watchdog supervision. "
+                                    + "Retrying every {} ms",
+                            getRebootRetryInterval(),
+                            e);
                 }
                 this.accepted = false;
                 this.deadline = System.nanoTime() + toNanos(getRebootRetryInterval());

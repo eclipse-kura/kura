@@ -15,7 +15,6 @@ package org.eclipse.kura.container.orchestration.provider.impl.enforcement;
 
 import java.util.List;
 import java.util.Set;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.container.orchestration.ContainerInstanceDescriptor;
 

@@ -13,6 +13,10 @@
  *******************************************************************************/
 package org.eclipse.kura.core.keystore.crl;
 
+import com.eclipsesource.json.Json;
+import com.eclipsesource.json.JsonArray;
+import com.eclipsesource.json.JsonObject;
+import com.eclipsesource.json.JsonValue;
 import java.io.IOException;
 import java.lang.ref.SoftReference;
 import java.net.URI;
@@ -26,18 +30,11 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-
 import javax.security.auth.x500.X500Principal;
-
 import org.bouncycastle.cert.X509CRLHolder;
 import org.bouncycastle.cert.jcajce.JcaX509CRLConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.eclipsesource.json.Json;
-import com.eclipsesource.json.JsonArray;
-import com.eclipsesource.json.JsonObject;
-import com.eclipsesource.json.JsonValue;
 
 public class StoredCRL {
 
@@ -65,7 +62,10 @@ public class StoredCRL {
         this.decodedCache = new SoftReference<>(crl);
     }
 
-    private StoredCRL(final Set<URI> distributionPoints, final X500Principal issuer, final Optional<Date> nextUpdate,
+    private StoredCRL(
+            final Set<URI> distributionPoints,
+            final X500Principal issuer,
+            final Optional<Date> nextUpdate,
             final boolean loadedWithMetadata) {
         this.distributionPoints = distributionPoints;
         this.issuer = issuer;
@@ -97,8 +97,8 @@ public class StoredCRL {
         }
         byte[] encoded = this.encodedCache.get();
         if (encoded == null) {
-            final Path file = this.bodyFile
-                    .orElseThrow(() -> new IllegalStateException("stored CRL for " + this.issuer + " has no body"));
+            final Path file = this.bodyFile.orElseThrow(
+                    () -> new IllegalStateException("stored CRL for " + this.issuer + " has no body"));
             try {
                 encoded = Files.readAllBytes(file);
             } catch (final IOException e) {
@@ -181,8 +181,8 @@ public class StoredCRL {
             if (!Files.isRegularFile(file)) {
                 throw new IOException("missing CRL body file " + file);
             }
-            final StoredCRL result = new StoredCRL(dps, new X500Principal(issuerValue.asString()),
-                    readNextUpdate(object), true);
+            final StoredCRL result =
+                    new StoredCRL(dps, new X500Principal(issuerValue.asString()), readNextUpdate(object), true);
             result.bodyFile = Optional.of(file);
             return result;
         }
@@ -225,7 +225,8 @@ public class StoredCRL {
 
     private static Optional<Date> readNextUpdate(final JsonObject object) {
         final JsonValue nextUpdateValue = object.get(NEXT_UPDATE_KEY);
-        return nextUpdateValue != null && nextUpdateValue.isNumber() ? Optional.of(new Date(nextUpdateValue.asLong()))
+        return nextUpdateValue != null && nextUpdateValue.isNumber()
+                ? Optional.of(new Date(nextUpdateValue.asLong()))
                 : Optional.empty();
     }
 

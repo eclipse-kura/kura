@@ -17,6 +17,7 @@ import static org.eclipse.kura.internal.rest.auth.jwt.JwtRestServiceConstants.FA
 import static org.eclipse.kura.internal.rest.auth.jwt.JwtRestServiceConstants.GENERATION_CLAIM;
 import static org.junit.Assert.assertEquals;
 
+import jakarta.ws.rs.core.Response.Status;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import org.junit.Test;
-
-import jakarta.ws.rs.core.Response.Status;
 
 public class RefreshTokenReuseDetectionTest extends AbstractRefreshTokenFamilyScenario {
 
@@ -106,8 +104,8 @@ public class RefreshTokenReuseDetectionTest extends AbstractRefreshTokenFamilySc
 
     private void givenTheAttackerForgedARefreshTokenOfTheOwnerFamilyAtGeneration(final long generation) {
         final Object familyId = claimsOf(this.ownerRefreshToken).get(FAMILY_ID_CLAIM);
-        this.attackerRefreshToken = externalRefreshTokenWith(IDENTITY,
-                Map.of(FAMILY_ID_CLAIM, familyId, GENERATION_CLAIM, generation));
+        this.attackerRefreshToken =
+                externalRefreshTokenWith(IDENTITY, Map.of(FAMILY_ID_CLAIM, familyId, GENERATION_CLAIM, generation));
     }
 
     private void givenTheAttackerExchanged(final String refreshToken) {

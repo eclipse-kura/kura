@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.junit.After;
 import org.junit.Test;
@@ -151,10 +150,9 @@ public class HardwareTimeoutTest {
     }
 
     private void awaitPendingUpdate() throws Exception {
-        ScheduledExecutorService pollExecutor = (ScheduledExecutorService) TestUtil.getFieldValue(this.svc,
-                "pollExecutor");
-        pollExecutor.submit(() -> {
-        }).get(10, TimeUnit.SECONDS);
+        ScheduledExecutorService pollExecutor =
+                (ScheduledExecutorService) TestUtil.getFieldValue(this.svc, "pollExecutor");
+        pollExecutor.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     private static class TimeoutTestDevice implements WatchdogDevice {

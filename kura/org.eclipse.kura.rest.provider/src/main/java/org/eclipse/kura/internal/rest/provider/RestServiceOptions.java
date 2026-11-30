@@ -19,7 +19,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-
 import org.eclipse.kura.util.configuration.Property;
 
 public class RestServiceOptions {
@@ -27,19 +26,20 @@ public class RestServiceOptions {
     private static final Property<Integer[]> ALLOWED_PORTS = new Property<>("allowed.ports", new Integer[] {});
     private static final Property<Boolean> PASSWORD_AUTH_ENABLED = new Property<>("auth.password.enabled", true);
     private static final Property<Boolean> CERTIFICATE_AUTH_ENABLED = new Property<>("auth.certificate.enabled", true);
-    private static final Property<Boolean> SESSION_MANAGEMENT_ENABLED = new Property<>("session.management.enabled",
-            true);
-    private static final Property<Integer> SESSION_INACTIVITY_INTERVAL = new Property<>("session.inactivity.interval",
-            900);
+    private static final Property<Boolean> SESSION_MANAGEMENT_ENABLED =
+            new Property<>("session.management.enabled", true);
+    private static final Property<Integer> SESSION_INACTIVITY_INTERVAL =
+            new Property<>("session.inactivity.interval", 900);
     private static final Property<Boolean> BASIC_AUTHENTICATION_ENABLED = new Property<>("auth.basic.enabled", true);
-    private static final Property<Boolean> STATELESS_CERTIFICATE_AUTHENTICATION_ENABLED = new Property<>(
-            "auth.certificate.stateless.enabled",
-            true);
+    private static final Property<Boolean> STATELESS_CERTIFICATE_AUTHENTICATION_ENABLED =
+            new Property<>("auth.certificate.stateless.enabled", true);
     private static final Property<Boolean> JWT_AUTH_ENABLED = new Property<>("auth.jwt.enabled", false);
-    private static final Property<Integer> JWT_ACCESS_TOKEN_DURATION = new Property<>("auth.jwt.access.token.duration", 60);
-    private static final Property<Integer> JWT_REFRESH_TOKEN_DURATION = new Property<>("auth.jwt.refresh.token.duration", 900);
-    private static final Property<Integer> JWT_REFRESH_TOKEN_FAMILY_RETENTION = new Property<>(
-            "auth.jwt.refresh.token.family.retention", 300);
+    private static final Property<Integer> JWT_ACCESS_TOKEN_DURATION =
+            new Property<>("auth.jwt.access.token.duration", 60);
+    private static final Property<Integer> JWT_REFRESH_TOKEN_DURATION =
+            new Property<>("auth.jwt.refresh.token.duration", 900);
+    private static final Property<Integer> JWT_REFRESH_TOKEN_FAMILY_RETENTION =
+            new Property<>("auth.jwt.refresh.token.family.retention", 300);
 
     private final Set<Integer> allowedPorts;
     private final boolean passwordAuthEnabled;
@@ -131,9 +131,18 @@ public class RestServiceOptions {
 
     @Override
     public int hashCode() {
-        return Objects.hash(allowedPorts, basicAuthEnabled, certificateAuthEnabled, passwordAuthEnabled,
-                sessionInactivityInterval, sessionManagementEnabled, statelessCertificateAuthEnabled, jwtAuthEnabled,
-                jwtAccessTokenDuration, jwtRefreshTokenDuration, jwtRefreshTokenFamilyRetention);
+        return Objects.hash(
+                allowedPorts,
+                basicAuthEnabled,
+                certificateAuthEnabled,
+                passwordAuthEnabled,
+                sessionInactivityInterval,
+                sessionManagementEnabled,
+                statelessCertificateAuthEnabled,
+                jwtAuthEnabled,
+                jwtAccessTokenDuration,
+                jwtRefreshTokenDuration,
+                jwtRefreshTokenFamilyRetention);
     }
 
     @Override
@@ -145,7 +154,8 @@ public class RestServiceOptions {
             return false;
         }
         RestServiceOptions other = (RestServiceOptions) obj;
-        return Objects.equals(allowedPorts, other.allowedPorts) && basicAuthEnabled == other.basicAuthEnabled
+        return Objects.equals(allowedPorts, other.allowedPorts)
+                && basicAuthEnabled == other.basicAuthEnabled
                 && certificateAuthEnabled == other.certificateAuthEnabled
                 && passwordAuthEnabled == other.passwordAuthEnabled
                 && sessionInactivityInterval == other.sessionInactivityInterval
@@ -156,5 +166,4 @@ public class RestServiceOptions {
                 && jwtRefreshTokenDuration.equals(other.jwtRefreshTokenDuration)
                 && jwtRefreshTokenFamilyRetention.equals(other.jwtRefreshTokenFamilyRetention);
     }
-
 }

@@ -14,7 +14,6 @@
 package org.eclipse.kura.linux.watchdog;
 
 import java.io.IOException;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 

@@ -32,7 +32,7 @@ public interface WifiClientMonitorService {
 
     /**
      * Return the signal level on the given wireless interface
-     * 
+     *
      * @param interfaceName
      *                      the name of the wireless interface
      * @param ssid
@@ -42,7 +42,7 @@ public interface WifiClientMonitorService {
      *                      cached value is returned
      * @return an integer number representing the rssi
      * @throws KuraException
-     * 
+     *
      * @since 2.4
      */
     public int getSignalLevel(String interfaceName, String ssid, boolean recompute) throws KuraException;

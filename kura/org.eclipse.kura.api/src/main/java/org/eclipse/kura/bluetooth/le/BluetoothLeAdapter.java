@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
-
 import org.eclipse.kura.KuraBluetoothDiscoveryException;
 import org.eclipse.kura.KuraBluetoothRemoveException;
 import org.osgi.annotation.versioning.ProviderType;
@@ -206,7 +205,7 @@ public interface BluetoothLeAdapter {
     /**
      * Sets the discoverable timeout the adapter. A value of 0 disables
      * the timeout.
-     * 
+     *
      * @since 2.2
      */
     public void setDiscoverableTimeout(long value);
@@ -293,8 +292,8 @@ public interface BluetoothLeAdapter {
      *
      * @since 2.2
      */
-    public void setDiscoveryFilter(List<UUID> uuids, int rssi, int pathloss, BluetoothTransportType transportType,
-            boolean duplicateData);
+    public void setDiscoveryFilter(
+            List<UUID> uuids, int rssi, int pathloss, BluetoothTransportType transportType, boolean duplicateData);
 
     /**
      * Set a device discovery filter based on RSSI value. Only devices with rssi greater than the provided value will be
@@ -306,5 +305,4 @@ public interface BluetoothLeAdapter {
      * @since 2.0
      */
     public void setRssiDiscoveryFilter(int rssi);
-
 }

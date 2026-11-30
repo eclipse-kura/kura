@@ -14,7 +14,6 @@
 package org.eclipse.kura.net.firewall;
 
 import java.net.UnknownHostException;
-
 import org.eclipse.kura.net.IP4Address;
 import org.eclipse.kura.net.NetworkPair;
 import org.osgi.annotation.versioning.ProviderType;
@@ -33,7 +32,7 @@ public class FirewallOpenPortConfigIP4 extends FirewallOpenPortConfigIP<IP4Addre
 
     /**
      * Return the builder for the IPv4 firewall open port configuration
-     * 
+     *
      * @since 2.6
      */
     public static FirewallOpenPortConfigIP4Builder builder() {
@@ -42,7 +41,7 @@ public class FirewallOpenPortConfigIP4 extends FirewallOpenPortConfigIP<IP4Addre
 
     /**
      * The builder class for the IPv4 firewall open port configuration
-     * 
+     *
      * @since 2.6
      */
     @ProviderType

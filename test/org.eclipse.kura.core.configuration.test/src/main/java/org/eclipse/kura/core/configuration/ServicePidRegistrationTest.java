@@ -19,7 +19,6 @@ import static org.junit.Assert.assertNotNull;
 import java.io.IOException;
 import java.util.Dictionary;
 import java.util.Hashtable;
-
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
@@ -44,7 +43,8 @@ public class ServicePidRegistrationTest {
     public void configurationServiceIsRegisteredWithItsServicePid() throws Exception {
         givenBundleContext();
 
-        whenServiceIsLookedUp("org.eclipse.kura.configuration.ConfigurationService",
+        whenServiceIsLookedUp(
+                "org.eclipse.kura.configuration.ConfigurationService",
                 "org.eclipse.kura.configuration.ConfigurationService");
 
         thenServicePidIs("org.eclipse.kura.configuration.ConfigurationService");
@@ -72,8 +72,8 @@ public class ServicePidRegistrationTest {
     public void systemAdminServiceIsRegisteredWithItsServicePid() throws Exception {
         givenBundleContext();
 
-        whenServiceIsLookedUp("org.eclipse.kura.system.SystemAdminService",
-                "org.eclipse.kura.system.SystemAdminService");
+        whenServiceIsLookedUp(
+                "org.eclipse.kura.system.SystemAdminService", "org.eclipse.kura.system.SystemAdminService");
 
         thenServicePidIs("org.eclipse.kura.system.SystemAdminService");
     }
@@ -82,8 +82,8 @@ public class ServicePidRegistrationTest {
     public void jsonMarshallerIsRegisteredWithItsServicePid() throws Exception {
         givenBundleContext();
 
-        whenServiceIsLookedUp("org.eclipse.kura.marshalling.Marshaller",
-                "org.eclipse.kura.json.marshaller.unmarshaller.provider");
+        whenServiceIsLookedUp(
+                "org.eclipse.kura.marshalling.Marshaller", "org.eclipse.kura.json.marshaller.unmarshaller.provider");
 
         thenServicePidIs("org.eclipse.kura.json.marshaller.unmarshaller.provider");
     }
@@ -92,8 +92,8 @@ public class ServicePidRegistrationTest {
     public void xmlMarshallerIsRegisteredWithItsServicePid() throws Exception {
         givenBundleContext();
 
-        whenServiceIsLookedUp("org.eclipse.kura.marshalling.Marshaller",
-                "org.eclipse.kura.xml.marshaller.unmarshaller.provider");
+        whenServiceIsLookedUp(
+                "org.eclipse.kura.marshalling.Marshaller", "org.eclipse.kura.xml.marshaller.unmarshaller.provider");
 
         thenServicePidIs("org.eclipse.kura.xml.marshaller.unmarshaller.provider");
     }
@@ -120,7 +120,8 @@ public class ServicePidRegistrationTest {
     public void cloudConnectionStatusServiceIsRegisteredWithItsServicePid() throws Exception {
         givenBundleContext();
 
-        whenServiceIsLookedUp("org.eclipse.kura.status.CloudConnectionStatusService",
+        whenServiceIsLookedUp(
+                "org.eclipse.kura.status.CloudConnectionStatusService",
                 "org.eclipse.kura.status.CloudConnectionStatusService");
 
         thenServicePidIs("org.eclipse.kura.status.CloudConnectionStatusService");
@@ -131,8 +132,8 @@ public class ServicePidRegistrationTest {
         givenBundleContext();
         givenConfigurationWithPid("org.eclipse.kura.json.marshaller.unmarshaller.provider");
 
-        whenConfiguredServiceIsLookedUp("org.eclipse.kura.marshalling.Marshaller",
-                "org.eclipse.kura.json.marshaller.unmarshaller.provider");
+        whenConfiguredServiceIsLookedUp(
+                "org.eclipse.kura.marshalling.Marshaller", "org.eclipse.kura.json.marshaller.unmarshaller.provider");
 
         thenServicePidIs("org.eclipse.kura.json.marshaller.unmarshaller.provider");
     }
@@ -149,12 +150,13 @@ public class ServicePidRegistrationTest {
     }
 
     private void givenBundleContext() {
-        this.bundleContext = FrameworkUtil.getBundle(ServicePidRegistrationTest.class).getBundleContext();
+        this.bundleContext =
+                FrameworkUtil.getBundle(ServicePidRegistrationTest.class).getBundleContext();
     }
 
     private void givenConfigurationWithPid(final String pid) throws IOException {
-        final ConfigurationAdmin configurationAdmin = this.bundleContext
-                .getService(this.bundleContext.getServiceReference(ConfigurationAdmin.class));
+        final ConfigurationAdmin configurationAdmin =
+                this.bundleContext.getService(this.bundleContext.getServiceReference(ConfigurationAdmin.class));
         final Dictionary<String, Object> properties = new Hashtable<>();
 
         properties.put(CONFIGURED_PROPERTY, "true");
@@ -170,7 +172,8 @@ public class ServicePidRegistrationTest {
 
     private void whenConfiguredServiceIsLookedUp(final String serviceInterface, final String servicePid)
             throws InvalidSyntaxException, InterruptedException {
-        lookUp(serviceInterface,
+        lookUp(
+                serviceInterface,
                 "(&(" + Constants.SERVICE_PID + "=" + servicePid + ")(" + CONFIGURED_PROPERTY + "=true))");
     }
 
@@ -181,8 +184,8 @@ public class ServicePidRegistrationTest {
         this.reference = null;
 
         while (this.reference == null && System.currentTimeMillis() < deadline) {
-            final ServiceReference<?>[] references = this.bundleContext.getAllServiceReferences(serviceInterface,
-                    filter);
+            final ServiceReference<?>[] references =
+                    this.bundleContext.getAllServiceReferences(serviceInterface, filter);
 
             if (references != null && references.length > 0) {
                 this.reference = references[0];

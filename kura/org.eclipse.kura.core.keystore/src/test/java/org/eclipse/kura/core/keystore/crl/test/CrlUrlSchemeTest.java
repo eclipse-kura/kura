@@ -34,7 +34,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarOutputStream;
 import java.util.zip.ZipEntry;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.core.keystore.util.CRLUtil;
 import org.eclipse.kura.core.testutil.pki.TestCA;
@@ -91,10 +90,13 @@ public class CrlUrlSchemeTest {
     }
 
     private void givenCrl() throws Exception {
-        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name("cn=Test CA, dc=bar.com")).build());
+        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name("cn=Test CA, dc=bar.com"))
+                .build());
 
-        this.crl = ca.generateCRL(CRLCreationOptions.builder().withStartDate(Date.from(Instant.now().minusSeconds(60)))
-                .withEndDate(Date.from(Instant.now().plusSeconds(3600))).build());
+        this.crl = ca.generateCRL(CRLCreationOptions.builder()
+                .withStartDate(Date.from(Instant.now().minusSeconds(60)))
+                .withEndDate(Date.from(Instant.now().plusSeconds(3600)))
+                .build());
     }
 
     private void givenCrlPublishedAsFile() throws IOException {

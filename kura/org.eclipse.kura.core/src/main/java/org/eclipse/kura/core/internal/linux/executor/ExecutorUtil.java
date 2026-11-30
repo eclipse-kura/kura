@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.StringTokenizer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
-
 import org.apache.commons.exec.CommandLine;
 import org.apache.commons.exec.DefaultExecutor;
 import org.apache.commons.exec.ExecuteException;
@@ -226,9 +225,10 @@ public class ExecutorUtil {
             }
         }
         // Sort pids in reverse order (useful when stop processes...)
-        return pids.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-                .collect(Collectors.toMap(Map.Entry::getKey, e -> new LinuxPid(e.getValue()), (e1, e2) -> e1,
-                        LinkedHashMap::new));
+        return pids.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey, e -> new LinuxPid(e.getValue()), (e1, e2) -> e1, LinkedHashMap::new));
     }
 
     private boolean checkLine(String line, String[] tokens) {
@@ -243,8 +243,7 @@ public class ExecutorUtil {
 
         Executor executor = configureExecutor(command);
 
-        CommandResultHandler resultHandler = new CommandResultHandler(status -> {
-        }, executor, timeoutCommandUsed);
+        CommandResultHandler resultHandler = new CommandResultHandler(status -> {}, executor, timeoutCommandUsed);
         resultHandler.setStatus(commandStatus);
 
         int exitStatus = 0;
@@ -271,7 +270,8 @@ public class ExecutorUtil {
     private Executor configureExecutor(Command command) {
         Executor executor = getExecutor();
         int timeout = command.getTimeout();
-        ExecuteWatchdog watchdog = timeout <= 0 ? new ExecuteWatchdog(ExecuteWatchdog.INFINITE_TIMEOUT)
+        ExecuteWatchdog watchdog = timeout <= 0
+                ? new ExecuteWatchdog(ExecuteWatchdog.INFINITE_TIMEOUT)
                 : new ExecuteWatchdog(timeout * 1000L);
         executor.setWatchdog(watchdog);
 
@@ -303,8 +303,8 @@ public class ExecutorUtil {
         return new DefaultExecutor();
     }
 
-    private void executeAsync(Command command, CommandLine commandLine, Consumer<CommandStatus> callback,
-            boolean timeoutCommandUsed) {
+    private void executeAsync(
+            Command command, CommandLine commandLine, Consumer<CommandStatus> callback, boolean timeoutCommandUsed) {
         CommandStatus commandStatus = new CommandStatus(command, new LinuxExitStatus(0));
         commandStatus.setOutputStream(command.getOutputStream());
         commandStatus.setErrorStream(command.getErrorStream());
@@ -335,7 +335,7 @@ public class ExecutorUtil {
         if (logger.isInfoEnabled()) {
             logger.info("Attempting to send {} to process with pid {}", ((LinuxSignal) signal).name(), pidNumber);
         }
-        return new String[] { "kill", "-" + signal.getSignalNumber(), String.valueOf(pidNumber) };
+        return new String[] {"kill", "-" + signal.getSignalNumber(), String.valueOf(pidNumber)};
     }
 
     private CommandLine buildUnprivilegedCommand(Command command) {

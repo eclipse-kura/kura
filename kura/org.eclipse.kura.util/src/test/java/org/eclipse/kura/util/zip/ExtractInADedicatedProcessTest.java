@@ -40,7 +40,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-
 import org.apache.commons.io.IOUtils;
 import org.eclipse.kura.executor.Command;
 import org.eclipse.kura.executor.CommandExecutorService;
@@ -196,7 +195,8 @@ public class ExtractInADedicatedProcessTest {
 
         Path classesFolder = Paths.get(classPath[0]);
         assertTrue(classesFolder + " is not a folder", Files.isDirectory(classesFolder));
-        assertTrue(classesFolder + " is not a copy the command user can reach",
+        assertTrue(
+                classesFolder + " is not a copy the command user can reach",
                 classesFolder.startsWith(Paths.get(System.getProperty("java.io.tmpdir"))));
     }
 
@@ -218,13 +218,16 @@ public class ExtractInADedicatedProcessTest {
             for (Path entry : (Iterable<Path>) entries::iterator) {
                 Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(entry);
 
-                assertTrue(entry + " is not readable by the command user",
+                assertTrue(
+                        entry + " is not readable by the command user",
                         permissions.contains(PosixFilePermission.OTHERS_READ));
-                assertFalse(entry + " is writable by the command user",
+                assertFalse(
+                        entry + " is writable by the command user",
                         permissions.contains(PosixFilePermission.OTHERS_WRITE));
 
                 if (Files.isDirectory(entry)) {
-                    assertTrue(entry + " is not traversable by the command user",
+                    assertTrue(
+                            entry + " is not traversable by the command user",
                             permissions.contains(PosixFilePermission.OTHERS_EXECUTE));
                 }
             }
@@ -232,7 +235,8 @@ public class ExtractInADedicatedProcessTest {
     }
 
     private void thenTheProcessTimeoutExceedsTheExtractionTimeout() {
-        assertTrue("the extraction must be able to time out, and roll back, before its process is killed",
+        assertTrue(
+                "the extraction must be able to time out, and roll back, before its process is killed",
                 this.executedCommand.getTimeout() > ZipExtractor.EXTRACTION_TIMEOUT);
     }
 
@@ -248,8 +252,7 @@ public class ExtractInADedicatedProcessTest {
         String message = this.exception.get().getMessage();
 
         assertNotNull(message);
-        assertTrue("'" + message + "' does not contain '" + messageContent + "'",
-                message.contains(messageContent));
+        assertTrue("'" + message + "' does not contain '" + messageContent + "'", message.contains(messageContent));
     }
 
     private void thenNoExceptionIsThrown() {
@@ -257,7 +260,8 @@ public class ExtractInADedicatedProcessTest {
     }
 
     private String[] processClassPath() {
-        return unquote(this.executedCommand.getCommandLine()[classPathOption() + 1]).split(File.pathSeparator);
+        return unquote(this.executedCommand.getCommandLine()[classPathOption() + 1])
+                .split(File.pathSeparator);
     }
 
     private int classPathOption() {
@@ -267,5 +271,4 @@ public class ExtractInADedicatedProcessTest {
     private static String unquote(String argument) {
         return argument.substring(1, argument.length() - 1).replace("'\\''", "'");
     }
-
 }

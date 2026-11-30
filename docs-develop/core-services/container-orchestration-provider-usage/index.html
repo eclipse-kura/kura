@@ -2207,21 +2207,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#overview" class="md-nav__link">
+  <a href="#prerequisites" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Overview
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Features
+        Prerequisites
       
     </span>
   </a>
@@ -2240,10 +2229,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
         
           <li class="md-nav__item">
-  <a href="#available-permissions" class="md-nav__link">
+  <a href="#what-kura-does-when-it-starts-the-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Available Permissions
+        What Kura does when it starts the container
       
     </span>
   </a>
@@ -2251,38 +2240,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
         
           <li class="md-nav__item">
-  <a href="#usage-example" class="md-nav__link">
+  <a href="#using-the-token-pair-in-the-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Usage Example
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Usage Example">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#example-container-with-read-only-system-access" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example: Container with Read-Only System Access
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#best-practices" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Best Practices
+        Using the token pair in the container
       
     </span>
   </a>
@@ -2290,10 +2251,21 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
         
           <li class="md-nav__item">
-  <a href="#troubleshooting" class="md-nav__link">
+  <a href="#behaviour" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Troubleshooting
+        Behaviour
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network considerations
       
     </span>
   </a>
@@ -6089,21 +6061,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#overview" class="md-nav__link">
+  <a href="#prerequisites" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Overview
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#features" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Features
+        Prerequisites
       
     </span>
   </a>
@@ -6122,10 +6083,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
         
           <li class="md-nav__item">
-  <a href="#available-permissions" class="md-nav__link">
+  <a href="#what-kura-does-when-it-starts-the-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Available Permissions
+        What Kura does when it starts the container
       
     </span>
   </a>
@@ -6133,38 +6094,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
         
           <li class="md-nav__item">
-  <a href="#usage-example" class="md-nav__link">
+  <a href="#using-the-token-pair-in-the-container" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Usage Example
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Usage Example">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#example-container-with-read-only-system-access" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Example: Container with Read-Only System Access
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#best-practices" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Best Practices
+        Using the token pair in the container
       
     </span>
   </a>
@@ -6172,10 +6105,21 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
         
           <li class="md-nav__item">
-  <a href="#troubleshooting" class="md-nav__link">
+  <a href="#behaviour" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Troubleshooting
+        Behaviour
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-considerations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network considerations
       
     </span>
   </a>
@@ -6330,10 +6274,16 @@ You are viewing the documentation relative to the develop branch or to an outdat
 <p><strong>Restart Container On Failure</strong> - A boolean that tells the container engine to automatically restart the container when it has failed or shut down.</p>
 </li>
 <li>
-<p><strong>Identity Integration Enabled</strong> - When enabled, Kura automatically creates a temporary identity with the specified permissions and provides the container with authentication credentials to access Kura's REST APIs. See <a href="#container-identity-integration">Container Identity Integration</a> for more details.</p>
+<p><strong>Enable Identity Integration</strong> - When enabled, Kura creates a temporary identity with the specified permissions and provides the container with a JWT token pair to access Kura's REST APIs. See <a href="#container-identity-integration">Container Identity Integration</a> for more details.</p>
 </li>
 <li>
-<p><strong>Container Permissions (optional)</strong> - A comma-separated list of permission names to grant to the container's temporary identity (e.g., <code>rest.system,rest.configuration</code>). This field is only used when <strong>Identity Integration Enabled</strong> is set to true. See <a href="#container-identity-integration">Container Identity Integration</a> for available permissions and usage examples.</p>
+<p><strong>Container Permissions (optional)</strong> - A comma-separated list of permission names to grant to the container's temporary identity (e.g., <code>rest.system,rest.configuration</code>). This field is only used when <strong>Enable Identity Integration</strong> is set to true.</p>
+</li>
+<li>
+<p><strong>Token Issuing Service Target</strong> - OSGi filter selecting the service that issues the container's JWT token pair. This field is only used when <strong>Enable Identity Integration</strong> is set to true.</p>
+</li>
+<li>
+<p><strong>JWT Access Token Duration (Seconds)</strong> and <strong>JWT Refresh Token Duration (Seconds)</strong> - Lifetimes of the JWT token pair provided to the container. These fields are only used when <strong>Enable Identity Integration</strong> is set to true.</p>
 </li>
 </ul>
 <p>After specifying container parameters, ensure to set <strong>Enabled</strong> to <strong>true</strong> and press <strong>Apply</strong>. The container engine will then pull the respective image, spin up and start the container. If the gateway or the framework is power cycled, and the container and Container Orchestration Service are set to <strong>enabled</strong>, the framework will automatically start the container again upon startup.</p>
@@ -6376,193 +6326,115 @@ You should see output similar to this:
 <p>Modifying the bootloader options incorrectly may prevent the system from booting. Please ensure to back up any important data before making changes to these settings.</p>
 </div>
 <h2 id="container-identity-integration">Container Identity Integration</h2>
-<p>The Container Identity Integration feature allows containers to securely authenticate and interact with Kura's REST APIs using temporary credentials. When enabled, Kura automatically provisions a temporary identity and delivers its credentials to the container through a read-only file mounted from an in-memory filesystem (tmpfs), eliminating the need for manual credential configuration and keeping the password out of the container's environment.</p>
-<h3 id="overview">Overview</h3>
-<p>When Identity Integration is enabled for a container instance, Kura performs the following operations:</p>
+<p>Container Identity Integration lets a container call Kura's REST APIs without any credential configured by hand. Every time Kura starts the container, it creates a temporary identity with the configured permissions and gives the container a <strong>JWT token pair</strong> issued for that identity. The container must authenticate with the access token and must periodically exchange the refresh token for new pairs. The temporary identity has no password, so no password exists that could leak through environment variables, volumes or <code>docker inspect</code>.</p>
+<p>A complete, working example (a Python client and its Dockerfile) is available in the kura-apps repository: <a href="https://github.com/eclipse-kura/kura-apps/tree/develop/kura-examples/containers/jwt-rest-client"><code>kura-examples/containers/jwt-rest-client</code></a>.</p>
+<h3 id="prerequisites">Prerequisites</h3>
 <ol>
-<li>
-<p><strong>Creates a Temporary Identity</strong>: A temporary, non-persistent identity is created specifically for the container with a unique name based on the container name (e.g., <code>container_myapp</code> for a container named <code>myapp</code>).</p>
-</li>
-<li>
-<p><strong>Assigns Permissions</strong>: The temporary identity is granted the permissions specified in the <strong>Container Permissions</strong> field. These are the same permissions used by Kura identities (for example <code>rest.system</code> or <code>rest.configuration</code>), so each name must reference a permission that already exists in the gateway.</p>
-</li>
-<li>
-<p><strong>Provides Credentials</strong>: The container receives the following environment variables:</p>
-<ul>
-<li><code>KURA_IDENTITY_NAME</code>: The temporary identity name for accessing Kura's REST APIs</li>
-<li><code>KURA_TOKEN_FILE</code>: The in-container path of a read-only file containing the temporary password (always <code>/run/secrets/kura-token</code>)</li>
-<li><code>KURA_REST_BASE_URL</code>: The complete base URL for Kura's REST API endpoints (e.g., <code>http://172.17.0.1:8080/services</code> or <code>https://172.17.0.1:443/services</code>)</li>
-</ul>
-</li>
-<li>
-<p><strong>Mounts a Secure Token File</strong>: The temporary password is written to a file on an in-memory filesystem (tmpfs) on the host — <code>&lt;base&gt;/kura-tokens/&lt;uuid&gt;/kura-token</code>, where <code>&lt;base&gt;</code> defaults to <code>/dev/shm</code> — with owner-read-only permissions (<code>400</code>), and is mounted <strong>read-only</strong> into the container at <code>/run/secrets/kura-token</code>. Because the password is never placed in an environment variable, it does not appear in <code>docker inspect</code> or in <code>/proc/&lt;pid&gt;/environ</code>.</p>
-</li>
-<li>
-<p><strong>Automatic Cleanup</strong>: When the container stops or is deleted, Kura automatically removes the temporary identity, invalidates its credentials, and deletes the token file and its parent directory from tmpfs.</p>
-</li>
+<li>A <strong>JWT Issuing Service</strong> and a <strong>JWT Verification Service</strong> configured as described in <a href="../jwt-services/">JWT Services</a>. The verification trust store must contain the certificate of the signing key and, if <em>Trusted Issuers</em> is set, it must include the <em>Issuer</em> of the issuing service.</li>
+<li>In the <a href="../rest-service/#rest-service-configuration">REST Service</a> configuration, <strong>JWT Authentication Enabled</strong> set to <code>true</code>. Its <strong>Token Verification Service Target</strong> must select a verification service that accepts the tokens of the issuing service used by the container (see <strong>Token Issuing Service Target</strong> below).</li>
+<li>A writable in-memory filesystem (tmpfs) at <code>/dev/shm</code>, or at the directory set with the <code>kura.tmpfs.base</code> system property.</li>
 </ol>
-<h3 id="features">Features</h3>
-<ul>
-<li><strong>Zero Configuration</strong>: Containers automatically receive the correct REST API URL based on the gateway's HTTPS configuration and network mode.</li>
-<li><strong>Network-Aware</strong>: The REST base URL is automatically adjusted based on the container's networking mode (bridge, host, etc.).</li>
-<li><strong>Secure</strong>: Credentials are temporary and automatically invalidated when containers stop. The password is delivered through a read-only tmpfs file, so it is not exposed via <code>docker inspect</code> or <code>/proc/&lt;pid&gt;/environ</code>.</li>
-<li><strong>Non-Persistent</strong>: Temporary identities exist only in memory and are never persisted to disk. The token file lives on tmpfs (RAM) and is cleared on reboot.</li>
-<li><strong>Permission-Based</strong>: Fine-grained access control using Kura's existing permission system.</li>
-</ul>
 <h3 id="configuration">Configuration</h3>
-<p>To enable Identity Integration for a container:</p>
+<p>The following container instance parameters control the feature:</p>
+<ul>
+<li><strong>Enable Identity Integration</strong> - Enables the feature. (Default: <code>false</code>)</li>
+<li><strong>Container Permissions</strong> - Comma-separated list of permissions granted to the temporary identity, for example <code>rest.system,rest.configuration</code>. Each name must reference a permission that already exists in the gateway. See <a href="../rest-service/">REST Service</a>.</li>
+<li><strong>Token Issuing Service Target</strong> - OSGi filter selecting the <code>TokenIssuingService</code> that issues the token pair, for example <code>(kura.service.pid=org.eclipse.kura.core.token.jwt.issuer.JwtIssuingService)</code>. Its tokens must be accepted by the verification service used by the REST Service.</li>
+<li><strong>JWT Access Token Duration (Seconds)</strong> - Lifetime of the access token given to the container. (Default: <code>60</code>)</li>
+<li><strong>JWT Refresh Token Duration (Seconds)</strong> - Lifetime of the refresh token given to the container: the container must refresh within this time, otherwise it loses access. The maximum value is <code>31536000</code> (one year), the lifetime of the temporary identity. (Default: <code>900</code>)</li>
+</ul>
+<p>Both durations are silently capped by the <em>Maximum Token Lifetime</em> of the issuing service (<code>3600</code> seconds by default). They apply only to the pair Kura gives to the container: the pairs obtained by refreshing follow the <strong>JWT Access Token Duration</strong> and <strong>JWT Refresh Token Duration</strong> of the REST Service.</p>
+<h3 id="what-kura-does-when-it-starts-the-container">What Kura does when it starts the container</h3>
 <ol>
-<li>Set <strong>Identity Integration Enabled</strong> to <code>true</code></li>
-<li>Specify the required permissions in <strong>Container Permissions</strong> field (comma-separated)</li>
-<li>Apply the configuration</li>
-</ol>
-<p>To use the temporary credentials with REST APIs, ensure <strong>Basic Authentication Enabled</strong> is set to <code>true</code> in the <strong>RestService</strong> configuration.</p>
-<p>The framework will create the temporary identity when the container starts and clean it up when the container stops.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>The token file is written to an in-memory filesystem (tmpfs). The base directory is <code>/dev/shm</code> by default and can be changed with the <code>kura.tmpfs.base</code> system property. The platform must provide a writable tmpfs at that location: if it is missing, the container fails to start with a clear error message.</p>
-</div>
-<h3 id="available-permissions">Available Permissions</h3>
-<p>For a complete list of available permissions, use the <a href="/references/rest-apis/rest-identity-api-v2/#get-defined-permissions">REST Identity API</a> to query defined permissions in your system.</p>
-<h3 id="usage-example">Usage Example</h3>
-<h4 id="example-container-with-read-only-system-access">Example: Container with Read-Only System Access</h4>
-<p>A monitoring container that needs to read system information but cannot modify configuration:</p>
-<p><strong>Container Configuration:</strong>
-- <strong>Identity Integration Enabled</strong>: <code>true</code>
-- <strong>Container Permissions</strong>: <code>rest.system</code></p>
-<p><strong>Container Code (Java):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.net.URI</span><span class="p">;</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.net.http.HttpClient</span><span class="p">;</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.net.http.HttpRequest</span><span class="p">;</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.net.http.HttpResponse</span><span class="p">;</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.nio.file.Files</span><span class="p">;</span>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.nio.file.Path</span><span class="p">;</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="kn">import</span><span class="w"> </span><span class="nn">java.util.Base64</span><span class="p">;</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="kd">public</span><span class="w"> </span><span class="kd">class</span> <span class="nc">SystemInfoExample</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kd">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">String</span><span class="o">[]</span><span class="w"> </span><span class="n">args</span><span class="p">)</span><span class="w"> </span><span class="kd">throws</span><span class="w"> </span><span class="n">Exception</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="c1">// Read the identity name and the REST base URL from the environment</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="n">String</span><span class="w"> </span><span class="n">identityName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">getenv</span><span class="p">(</span><span class="s">"KURA_IDENTITY_NAME"</span><span class="p">);</span>
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">        </span><span class="n">String</span><span class="w"> </span><span class="n">baseUrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">getenv</span><span class="p">(</span><span class="s">"KURA_REST_BASE_URL"</span><span class="p">);</span>
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>
-<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">        </span><span class="c1">// Read the password from the read-only token file</span>
-<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="n">String</span><span class="w"> </span><span class="n">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">String</span><span class="p">(</span><span class="n">Files</span><span class="p">.</span><span class="na">readAllBytes</span><span class="p">(</span><span class="n">Path</span><span class="p">.</span><span class="na">of</span><span class="p">(</span><span class="n">System</span><span class="p">.</span><span class="na">getenv</span><span class="p">(</span><span class="s">"KURA_TOKEN_FILE"</span><span class="p">))));</span>
-<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>
-<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">        </span><span class="c1">// Make an authenticated request to get system information</span>
-<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">        </span><span class="n">String</span><span class="w"> </span><span class="n">basicAuth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Base64</span><span class="p">.</span><span class="na">getEncoder</span><span class="p">()</span>
-<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">                </span><span class="p">.</span><span class="na">encodeToString</span><span class="p">((</span><span class="n">identityName</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">":"</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">password</span><span class="p">).</span><span class="na">getBytes</span><span class="p">());</span>
-<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>
-<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">        </span><span class="n">HttpRequest</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HttpRequest</span><span class="p">.</span><span class="na">newBuilder</span><span class="p">()</span>
-<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">                </span><span class="p">.</span><span class="na">uri</span><span class="p">(</span><span class="n">URI</span><span class="p">.</span><span class="na">create</span><span class="p">(</span><span class="n">baseUrl</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"/system/info"</span><span class="p">))</span>
-<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">                </span><span class="p">.</span><span class="na">header</span><span class="p">(</span><span class="s">"Authorization"</span><span class="p">,</span><span class="w"> </span><span class="s">"Basic "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">basicAuth</span><span class="p">)</span>
-<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">                </span><span class="p">.</span><span class="na">GET</span><span class="p">()</span>
-<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">                </span><span class="p">.</span><span class="na">build</span><span class="p">();</span>
-<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>
-<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">        </span><span class="n">HttpResponse</span><span class="o">&lt;</span><span class="n">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">response</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HttpClient</span><span class="p">.</span><span class="na">newHttpClient</span><span class="p">()</span>
-<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="w">                </span><span class="p">.</span><span class="na">send</span><span class="p">(</span><span class="n">request</span><span class="p">,</span><span class="w"> </span><span class="n">HttpResponse</span><span class="p">.</span><span class="na">BodyHandlers</span><span class="p">.</span><span class="na">ofString</span><span class="p">());</span>
-<a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a>
-<a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">response</span><span class="p">.</span><span class="na">statusCode</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">200</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="w">            </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">"System info: "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">response</span><span class="p">.</span><span class="na">body</span><span class="p">());</span>
-<a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a><span class="w">            </span><span class="n">System</span><span class="p">.</span><span class="na">out</span><span class="p">.</span><span class="na">println</span><span class="p">(</span><span class="s">"Failed to get system info: "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">response</span><span class="p">.</span><span class="na">statusCode</span><span class="p">());</span>
-<a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a><span class="w">        </span><span class="p">}</span>
-<a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a><span class="w">    </span><span class="p">}</span>
-<a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a><span class="p">}</span>
-</code></pre></div></p>
-<p>The same flow can be implemented in other languages. In each case the identity name and REST base URL are read from the environment, while the password is read from the file referenced by <code>KURA_TOKEN_FILE</code>.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>When Kura's REST endpoint uses HTTPS with a self-signed certificate, the client must either trust that certificate or disable TLS verification (the examples below disable verification for brevity). Prefer trusting the certificate in production.</p>
-</div>
-<p><strong>Container Code (Python):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">identity_name</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">'KURA_IDENTITY_NAME'</span><span class="p">]</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">base_url</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">'KURA_REST_BASE_URL'</span><span class="p">]</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s1">'KURA_TOKEN_FILE'</span><span class="p">])</span> <span class="k">as</span> <span class="n">token_file</span><span class="p">:</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">identity_password</span> <span class="o">=</span> <span class="n">token_file</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="n">response</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">base_url</span><span class="si">}</span><span class="s1">/system/info'</span><span class="p">,</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>    <span class="n">auth</span><span class="o">=</span><span class="p">(</span><span class="n">identity_name</span><span class="p">,</span> <span class="n">identity_password</span><span class="p">),</span>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="n">verify</span><span class="o">=</span><span class="kc">False</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="p">)</span>
-<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="n">response</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
-<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">())</span>
-</code></pre></div></p>
-<p><strong>Container Code (Shell):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="ch">#!/bin/sh</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># KURA_IDENTITY_NAME, KURA_TOKEN_FILE and KURA_REST_BASE_URL are provided by Kura</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>curl<span class="w"> </span>-k<span class="w"> </span>-u<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">KURA_IDENTITY_NAME</span><span class="si">}</span><span class="s2">:</span><span class="k">$(</span>cat<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">KURA_TOKEN_FILE</span><span class="si">}</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="s2">"</span><span class="si">${</span><span class="nv">KURA_REST_BASE_URL</span><span class="si">}</span><span class="s2">/system/info"</span>
-</code></pre></div></p>
-<p><strong>Container Code (Node.js):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kd">const</span><span class="w"> </span><span class="nx">fs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">require</span><span class="p">(</span><span class="s1">'fs'</span><span class="p">);</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="kd">const</span><span class="w"> </span><span class="nx">identityName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">KURA_IDENTITY_NAME</span><span class="p">;</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="kd">const</span><span class="w"> </span><span class="nx">baseUrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">KURA_REST_BASE_URL</span><span class="p">;</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="kd">const</span><span class="w"> </span><span class="nx">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fs</span><span class="p">.</span><span class="nx">readFileSync</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">KURA_TOKEN_FILE</span><span class="p">,</span><span class="w"> </span><span class="s1">'utf8'</span><span class="p">);</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="kd">const</span><span class="w"> </span><span class="nx">auth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">Buffer</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">identityName</span><span class="si">}</span><span class="sb">:</span><span class="si">${</span><span class="nx">password</span><span class="si">}</span><span class="sb">`</span><span class="p">).</span><span class="nx">toString</span><span class="p">(</span><span class="s1">'base64'</span><span class="p">);</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="c1">// Allow self-signed certificates (development only)</span>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="nx">process</span><span class="p">.</span><span class="nx">env</span><span class="p">.</span><span class="nx">NODE_TLS_REJECT_UNAUTHORIZED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'0'</span><span class="p">;</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>
-<a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="nx">fetch</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">baseUrl</span><span class="si">}</span><span class="sb">/system/info`</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">  </span><span class="nx">headers</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Authorization</span><span class="o">:</span><span class="w"> </span><span class="sb">`Basic </span><span class="si">${</span><span class="nx">auth</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="p">}</span>
-<a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="p">})</span>
-<a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a><span class="w">  </span><span class="p">.</span><span class="nx">then</span><span class="p">((</span><span class="nx">response</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">json</span><span class="p">())</span>
-<a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a><span class="w">  </span><span class="p">.</span><span class="nx">then</span><span class="p">((</span><span class="nx">info</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">info</span><span class="p">))</span>
-<a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a><span class="w">  </span><span class="p">.</span><span class="k">catch</span><span class="p">((</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="nx">error</span><span class="p">));</span>
-</code></pre></div></p>
-<h3 id="best-practices">Best Practices</h3>
-<ol>
-<li>
-<p><strong>Principle of Least Privilege</strong>: Only grant permissions that are absolutely necessary for the container's functionality.</p>
-</li>
-<li>
-<p><strong>Validate Environment Variables and Token File</strong>: Always check that <code>KURA_IDENTITY_NAME</code>, <code>KURA_TOKEN_FILE</code>, and <code>KURA_REST_BASE_URL</code> are present, and that the file referenced by <code>KURA_TOKEN_FILE</code> exists and is non-empty, before making API calls.</p>
-</li>
-<li>
-<p><strong>Handle Credential Lifecycle</strong>: Be prepared for credentials to become invalid when the container is stopping or restarting.</p>
-</li>
-<li>
-<p><strong>Error Handling</strong>: Implement proper error handling for API calls, as permissions may be denied if the container doesn't have the required permission.</p>
-</li>
-<li>
-<p><strong>Network Mode Considerations</strong>: The REST base URL is automatically adjusted based on network mode:</p>
-</li>
-<li><strong>bridge mode</strong> (default): Uses the Docker bridge gateway IP (typically <code>172.17.0.1</code>)</li>
-<li>
-<p><strong>host mode</strong>: Uses <code>localhost</code></p>
-</li>
-<li>
-<p><strong>HTTPS Support</strong>: The REST base URL automatically uses HTTPS if enabled in Kura's HTTP Service configuration.</p>
+<li><strong>Creates a temporary identity</strong> named <code>container_&lt;name&gt;_&lt;suffix&gt;</code>, where <code>&lt;name&gt;</code> is the container name with every character other than letters, digits, <code>.</code> and <code>_</code> replaced by <code>_</code> (<code>auto</code> if nothing is left) and <code>&lt;suffix&gt;</code> is 8 random hexadecimal characters, for example <code>container_myapp_3fa94c1d</code>. The suffix changes at every start, so tokens issued for a previous start can never be used with the new identity. The identity has password authentication disabled, holds the <strong>Container Permissions</strong> and exists in memory only.</li>
+<li><strong>Removes any leftover container</strong> with the same name, for example one that survived a Kura restart, so that it is recreated with the new credentials.</li>
+<li><strong>At every startup attempt</strong>:<ol>
+<li>pulls the image, if it is not already available locally;</li>
+<li>issues a <strong>new token pair</strong> whose subject (<code>sub</code>) is the temporary identity;</li>
+<li>writes the pair to <code>&lt;base&gt;/kura-tokens/&lt;uuid&gt;/kura-jwt.json</code> on the host tmpfs (<code>&lt;base&gt;</code> is <code>/dev/shm</code> by default), readable by its owner only (<code>400</code>), and mounts it <strong>read-only</strong> into the container at <code>/run/secrets/kura-jwt.json</code>. The file of a failed attempt is deleted;</li>
+<li>creates and starts the container with the following environment variables:<ul>
+<li><code>KURA_IDENTITY_NAME</code>: the name of the temporary identity;</li>
+<li><code>KURA_JWT_FILE</code>: the in-container path of the token pair file, always <code>/run/secrets/kura-jwt.json</code>;</li>
+<li><code>KURA_REST_BASE_URL</code>: the base URL of the Kura REST APIs, for example <code>http://172.17.0.1:8080/services</code> or <code>https://172.17.0.1:443/services</code>.</li>
+</ul>
 </li>
 </ol>
-<h3 id="troubleshooting">Troubleshooting</h3>
-<p><strong>Container cannot access Kura APIs:</strong>
-- Verify that <strong>Identity Integration Enabled</strong> is set to <code>true</code>
-- Check that the container has been granted the necessary permissions in <strong>Container Permissions</strong>
-- Ensure the container is reading the environment variables and the token file correctly
-- If Kura firewall is installed and enabled, allow traffic from container networks (for example <code>docker0</code> or user-defined Docker bridges) to the Kura REST API port
-- Check container logs for authentication errors</p>
-<p><strong>Token file missing or empty:</strong>
-- Verify that <code>KURA_TOKEN_FILE</code> is set and points to <code>/run/secrets/kura-token</code>
-- Confirm the file is mounted read-only and readable by the process inside the container
-- Check the Kura logs for token file creation errors (for example a missing or non-writable tmpfs base directory)</p>
-<p><strong>Basic authentication fails:</strong>
-- Verify the request includes valid Basic credentials (<code>KURA_IDENTITY_NAME</code> as the username and the content of the file referenced by <code>KURA_TOKEN_FILE</code> as the password)
-- Check that the temporary identity was created successfully in Kura logs
-- Ensure the container is using the correct REST base URL
-- Verify <strong>Basic Authentication Enabled</strong> is set to <code>true</code> in <strong>RestService</strong></p>
-<p><strong>Permission denied errors:</strong>
-- Verify the permission name is correct (case-sensitive)
-- Ensure the permission exists in the system (use the REST Identity API to list defined permissions)
-- Check that the permission was correctly added to the <strong>Container Permissions</strong> field</p>
+</li>
+</ol>
+<p>If the temporary identity cannot be created, the startup is aborted immediately. Any other failure (no issuing service matching the target, token issuing errors, missing tmpfs, image or container errors) fails only the current attempt: Kura retries according to <strong>Image Download Retries</strong> and <strong>Image Download Retry Interval</strong>. When the retries are exhausted, the startup fails and the temporary identity and its file are deleted. The reason is reported in the Kura log.</p>
+<h3 id="using-the-token-pair-in-the-container">Using the token pair in the container</h3>
+<p>The file referenced by <code>KURA_JWT_FILE</code> has the same format as the response of the <a href="../../references/rest-apis/rest-jwt-token-api-v1/#tokenpair">JWT refresh endpoint</a>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">{</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">"tokenType"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Bearer"</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span><span class="nt">"accessToken"</span><span class="p">:</span><span class="w"> </span><span class="s2">"eyJraWQiOi..."</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">  </span><span class="nt">"accessTokenExpiresInSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span><span class="nt">"refreshToken"</span><span class="p">:</span><span class="w"> </span><span class="s2">"eyJraWQiOi..."</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="nt">"refreshTokenExpiresInSeconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">900</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">}</span>
+</code></pre></div>
+<ol>
+<li>Read the file once, at startup.</li>
+<li>Call the REST APIs with the header <code>Authorization: Bearer &lt;accessToken&gt;</code>.</li>
+<li>Before the access token expires, call <code>POST {KURA_REST_BASE_URL}/token/jwt/v1/refresh</code> with the refresh token as <code>text/plain</code> body, no other credentials are needed. Replace both tokens with the returned ones: a refresh token can be used only once.</li>
+<li>If the refresh fails with <code>401</code>, the access is lost for good: Kura does not provide new tokens until the container is created again (see <a href="#behaviour">Behaviour</a>).</li>
+</ol>
+<p>Things to keep in mind:</p>
+<ul>
+<li><strong>Kura never updates the file.</strong> The refreshed pairs exist only in the memory of the container.</li>
+<li><strong>Use the <code>exp</code> claim of the tokens to schedule the refresh.</strong> The <code>...ExpiresInSeconds</code> values of the file are counted from the time Kura issued the pair, not from the time the container started.</li>
+<li><strong>Refresh even when idle.</strong> A container that makes no request for longer than the refresh token lifetime loses its access.</li>
+<li><strong>Serialize refreshes.</strong> Two concurrent refreshes with the same refresh token make one of them fail with <code>401</code>.</li>
+<li><strong>Permissions are checked at every request</strong> against the temporary identity, so a request to an API not covered by <strong>Container Permissions</strong> fails with <code>403</code> while the tokens remain valid.</li>
+<li><strong>Treat tokens as credentials</strong>: never log them or put them in URLs.</li>
+</ul>
+<p>See <a href="../../references/rest-apis/rest-jwt-token-api-v1/#behavior">JWT Token V1 REST APIs</a> for the complete behaviour of the token endpoints.</p>
+<h3 id="behaviour">Behaviour</h3>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Effect on the container access</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The container does not refresh before the refresh token expires</td>
+<td>Access is lost. The container keeps running; disable and enable the instance, change its configuration or restart Kura to get new credentials.</td>
+</tr>
+<tr>
+<td>Docker restarts the container (<strong>Restart Container On Failure</strong>, or <code>docker restart</code>)</td>
+<td>The container gets the same file again. If it had already refreshed, the refresh token in the file is used up and access is lost. To survive this, the container can keep its latest pair in a writable volume of its own and prefer it to the file.</td>
+</tr>
+<tr>
+<td>Kura restarts or container instance configuration changes</td>
+<td>The container is recreated with a new temporary identity and a new token pair. The previous tokens are rejected. The previous identity is deleted.</td>
+</tr>
+<tr>
+<td>Only Token Issuing Service Target changes</td>
+<td>The running container is not affected; the new issuing service is used at the next start.</td>
+</tr>
+<tr>
+<td>The instance is disabled or deleted, or Kura stops</td>
+<td>The temporary identity is deleted, so every token issued for it is rejected immediately, and the file is deleted.</td>
+</tr>
+<tr>
+<td>The container runs for one year without being recreated</td>
+<td>The temporary identity expires and access is lost.</td>
+</tr>
+<tr>
+<td>JWT Authentication Enabled is set to <code>false</code> in the REST Service</td>
+<td>Bearer tokens and the refresh endpoint are rejected; access is lost while JWT authentication is disabled.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="network-considerations">Network considerations</h3>
+<p>The REST base URL is computed by Kura:</p>
+<ul>
+<li><strong>Protocol and port</strong>: HTTPS and the first HTTPS port if HTTPS is enabled in the HTTP Service configuration, HTTP and the first HTTP port otherwise.</li>
+<li><strong>bridge mode</strong> (default): the address of the Docker bridge (<code>docker0</code>, typically <code>172.17.0.1</code>).</li>
+<li><strong>host mode</strong>: <code>localhost</code>.</li>
+</ul>
+<p>If the Kura firewall is enabled, allow traffic from the container networks (for example <code>docker0</code> or user-defined Docker bridges) to the REST API port. If the REST Service <strong>Allowed Ports</strong> parameter is set, it must include the port of the REST base URL.</p>
 <h2 id="stopping-the-container">Stopping the container</h2>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>

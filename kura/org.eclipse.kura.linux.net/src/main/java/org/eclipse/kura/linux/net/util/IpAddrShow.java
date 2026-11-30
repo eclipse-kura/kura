@@ -75,61 +75,64 @@ public class IpAddrShow {
 
     private void parseExecLink(String commandOutput) {
         for (String rawLine : commandOutput.split("\n")) {
-            String line = rawLine.trim();
-            if (line.isEmpty()) {
-                continue;
-            }
-
-            logger.debug(line);
-
-            String ifname = findIfname(line);
-            logger.debug("ifname: '{}'", ifname);
-            if (ifname == null) {
-                continue;
-            }
-            LinuxIfconfig config = new LinuxIfconfig(ifname);
-
-            String[] flags = findFlags(line);
-            boolean multicast = isMulticast(flags);
-            logger.debug("multicast: '{}'", multicast);
-            config.setMulticast(multicast);
-
-            boolean up = isUp(flags);
-            logger.debug("up: '{}'", up);
-            config.setUp(up);
-
-            String smtu = findValue(line, "mtu", " ");
-            logger.debug("mtu: '{}'", smtu);
-            if (smtu != null) {
-                int mtu = Integer.parseInt(smtu);
-                config.setMtu(mtu);
-            }
-
-            String linkState = findValue(line, "state", " ");
-            logger.debug("link state: '{}'", linkState);
-
-            // Some interfaces, like ppp0 report the link state as UNKNOWN.
-            // In this case we consider the link up.
-            config.setLinkUp(!"DOWN".equals(linkState));
-
-            String link = findValue(line, "link", "/| ");
-            logger.debug("link: '{}'", link);
-            if ("loopback".equals(link)) {
-                config.setType(NetInterfaceType.LOOPBACK);
-            } else if ("ether".equals(link)) {
-                config.setType(NetInterfaceType.ETHERNET);
-            } else if ("ppp".equals(link)) {
-                config.setType(NetInterfaceType.MODEM);
-            } else {
-                config.setType(NetInterfaceType.UNKNOWN);
-            }
-
-            String hwaddr = findValue(line, "link/" + link, " ");
-            logger.debug("hwaddr: '{}'", hwaddr);
-            config.setMacAddress(hwaddr); // can be null
-
-            this.configs.add(config);
+            parseLinkLine(rawLine.trim());
         }
+    }
+
+    private void parseLinkLine(String line) {
+        if (line.isEmpty()) {
+            return;
+        }
+
+        logger.debug(line);
+
+        String ifname = findIfname(line);
+        logger.debug("ifname: '{}'", ifname);
+        if (ifname == null) {
+            return;
+        }
+        LinuxIfconfig config = new LinuxIfconfig(ifname);
+
+        String[] flags = findFlags(line);
+        boolean multicast = isMulticast(flags);
+        logger.debug("multicast: '{}'", multicast);
+        config.setMulticast(multicast);
+
+        boolean up = isUp(flags);
+        logger.debug("up: '{}'", up);
+        config.setUp(up);
+
+        String smtu = findValue(line, "mtu", " ");
+        logger.debug("mtu: '{}'", smtu);
+        if (smtu != null) {
+            int mtu = Integer.parseInt(smtu);
+            config.setMtu(mtu);
+        }
+
+        String linkState = findValue(line, "state", " ");
+        logger.debug("link state: '{}'", linkState);
+
+        // Some interfaces, like ppp0 report the link state as UNKNOWN.
+        // In this case we consider the link up.
+        config.setLinkUp(!"DOWN".equals(linkState));
+
+        String link = findValue(line, "link", "/| ");
+        logger.debug("link: '{}'", link);
+        if ("loopback".equals(link)) {
+            config.setType(NetInterfaceType.LOOPBACK);
+        } else if ("ether".equals(link)) {
+            config.setType(NetInterfaceType.ETHERNET);
+        } else if ("ppp".equals(link)) {
+            config.setType(NetInterfaceType.MODEM);
+        } else {
+            config.setType(NetInterfaceType.UNKNOWN);
+        }
+
+        String hwaddr = findValue(line, "link/" + link, " ");
+        logger.debug("hwaddr: '{}'", hwaddr);
+        config.setMacAddress(hwaddr); // can be null
+
+        this.configs.add(config);
     }
 
     private void execInet() throws KuraException {
@@ -154,51 +157,54 @@ public class IpAddrShow {
         // while this implementation assumes a single inet address.
         try {
             for (String rawLine : commandOutput.split("\n")) {
-                String line = rawLine.trim();
-                if (line.isEmpty()) {
-                    continue;
-                }
-
-                logger.debug(line);
-
-                String ifname = findIfname(line);
-                logger.debug("ifname: '{}'", ifname);
-                if (ifname == null) {
-                    logger.warn("Interface name not found");
-                    continue;
-                }
-
-                LinuxIfconfig config = null;
-                for (LinuxIfconfig conf : this.configs) {
-                    if (conf.getName().equals(ifname)) {
-                        config = conf;
-                        break;
-                    }
-                }
-
-                if (config == null) {
-                    logger.warn("Config for interface {} not found", ifname);
-                    continue;
-                }
-
-                String inet = findValue(line, "inet", " ");
-                logger.debug("inet: '{}'", inet);
-
-                if (inet != null) {
-                    parseInet(config, inet);
-                }
-
-                String bcast = findValue(line, "brd", " ");
-                logger.debug("bcast: '{}'", bcast);
-                config.setInetBcast(bcast);
-
-                String peer = findValue(line, "peer", " ");
-                logger.debug("peer: '{}'", peer);
-                config.setPeerInetAddr(peer);
+                parseInetLine(rawLine.trim());
             }
         } catch (Exception e) {
             throw new KuraException(KuraErrorCode.PROCESS_EXECUTION_ERROR, e);
         }
+    }
+
+    private void parseInetLine(String line) throws UnknownHostException {
+        if (line.isEmpty()) {
+            return;
+        }
+
+        logger.debug(line);
+
+        String ifname = findIfname(line);
+        logger.debug("ifname: '{}'", ifname);
+        if (ifname == null) {
+            logger.warn("Interface name not found");
+            return;
+        }
+
+        LinuxIfconfig config = null;
+        for (LinuxIfconfig conf : this.configs) {
+            if (conf.getName().equals(ifname)) {
+                config = conf;
+                break;
+            }
+        }
+
+        if (config == null) {
+            logger.warn("Config for interface {} not found", ifname);
+            return;
+        }
+
+        String inet = findValue(line, "inet", " ");
+        logger.debug("inet: '{}'", inet);
+
+        if (inet != null) {
+            parseInet(config, inet);
+        }
+
+        String bcast = findValue(line, "brd", " ");
+        logger.debug("bcast: '{}'", bcast);
+        config.setInetBcast(bcast);
+
+        String peer = findValue(line, "peer", " ");
+        logger.debug("peer: '{}'", peer);
+        config.setPeerInetAddr(peer);
     }
 
     private void parseInet(LinuxIfconfig config, String inet) throws UnknownHostException {

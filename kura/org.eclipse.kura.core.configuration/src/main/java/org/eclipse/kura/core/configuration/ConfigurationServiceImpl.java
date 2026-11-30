@@ -1547,7 +1547,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             String pid, OCD ocd, Map<String, Object> mergedProperties, Map<String, Object> requestedProperties)
             throws KuraException {
         final List<KuraException> violations = this.activatedSelfConfigComponents.contains(pid)
-                ? MetatypeValidator.findValueViolations(ocd, mergedProperties)
+                ? MetatypeValidator.findValueViolations(ocd, getChangedSelfConfiguringProperties(pid, mergedProperties))
                 : MetatypeValidator.findViolations(ocd, mergedProperties, requestedProperties);
 
         if (violations.isEmpty()) {
@@ -1559,6 +1559,25 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         logValidationWarnings(pid, violations);
+    }
+
+    Map<String, Object> getChangedSelfConfiguringProperties(final String pid, final Map<String, Object> properties) {
+        final ComponentConfiguration current = getSelfConfiguringComponentConfiguration(pid);
+
+        if (current == null || current.getConfigurationProperties() == null) {
+            return properties;
+        }
+
+        final Map<String, Object> currentProperties = current.getConfigurationProperties();
+        final Map<String, Object> changed = new HashMap<>();
+
+        for (final Entry<String, Object> property : properties.entrySet()) {
+            if (!Objects.deepEquals(property.getValue(), currentProperties.get(property.getKey()))) {
+                changed.put(property.getKey(), property.getValue());
+            }
+        }
+
+        return changed;
     }
 
     private void logValidationWarnings(final String pid, final List<KuraException> violations) {

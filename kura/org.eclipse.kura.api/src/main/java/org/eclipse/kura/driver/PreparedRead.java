@@ -1,4 +1,4 @@
-/**
+/*******************************************************************************
  * Copyright (c) 2017, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
@@ -9,7 +9,7 @@
  *
  * Contributors:
  *  Eurotech
- */
+ *******************************************************************************/
 package org.eclipse.kura.driver;
 
 import java.util.List;

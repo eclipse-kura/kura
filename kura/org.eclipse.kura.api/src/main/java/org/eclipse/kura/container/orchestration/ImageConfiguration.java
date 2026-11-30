@@ -1,4 +1,4 @@
-/***************************************************************************
+/*******************************************************************************
  * Copyright (c) 2022, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made

@@ -43,6 +43,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -74,11 +75,13 @@ import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.system.SystemService;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.BundleEvent;
 import org.osgi.framework.BundleException;
 import org.osgi.framework.Constants;
 import org.osgi.framework.Filter;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceReference;
+import org.osgi.framework.SynchronousBundleListener;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.ComponentContext;
@@ -100,9 +103,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private static final String GETTING_CONFIGURATION_ERROR = "Error getting Configuration for component: {}. Ignoring it.";
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
-    private static final AtomicBoolean LATEST_SNAPSHOT_LOADED = new AtomicBoolean();
+    static final String LATEST_SNAPSHOT_LOADED_PROPERTY = "org.eclipse.kura.core.configuration.latest.snapshot.loaded";
 
     private final AtomicBoolean latestSnapshotLoaded;
+    private final Set<String> rejectedPids = ConcurrentHashMap.newKeySet();
+    private final Set<String> reportedInvalidDefaults = ConcurrentHashMap.newKeySet();
+    private SynchronousBundleListener resolvedBundleListener;
 
     private ComponentContext ctx;
     private BundleContext bundleContext;
@@ -216,7 +222,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     public ConfigurationServiceImpl() {
-        this(LATEST_SNAPSHOT_LOADED);
+        this(null);
     }
 
     ConfigurationServiceImpl(final AtomicBoolean latestSnapshotLoaded) {
@@ -256,6 +262,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         } catch (Exception e) {
             throw new ComponentException("Error loading latest snapshot", e);
         }
+
+        this.resolvedBundleListener = this::onBundleEvent;
+        this.bundleContext.addBundleListener(this.resolvedBundleListener);
 
         this.bundleTracker = new ComponentMetaTypeBundleTracker(this.ctx.getBundleContext(), this);
         this.bundleTracker.open();
@@ -317,6 +326,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     protected void deactivate(ComponentContext componentContext) {
         logger.info("deactivate...");
+
+        if (this.resolvedBundleListener != null) {
+            this.bundleContext.removeBundleListener(this.resolvedBundleListener);
+            this.resolvedBundleListener = null;
+        }
 
         if (this.bundleTracker != null) {
             this.bundleTracker.close();
@@ -824,8 +838,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             try {
                 MetatypeValidator.validateValue(ad, defaultValue);
             } catch (final KuraException e) {
-                logger.error("Ignoring the default value of attribute {} of {}: {}", ad.getId(), ocd.getId(),
-                        e.getMessage());
+                if (this.reportedInvalidDefaults.add(ocd.getId() + "/" + ad.getId())) {
+                    logger.error("Ignoring the default value of attribute {} of {}: {}", ad.getId(), ocd.getId(),
+                            e.getMessage());
+                }
                 defaults.remove(ad.getId());
             }
         }
@@ -1046,6 +1062,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             servicePid = pid;
         }
         Configuration config = this.configurationAdmin.getConfiguration(servicePid, "?");
+        if (config != null && config.getProperties() == null && this.rejectedPids.contains(pid)) {
+            logger.error("Component {} is not configured because its invalid configuration was removed", pid);
+            return;
+        }
         if (config != null) {
             // get the properties from ConfigurationAdmin if any are present
             Map<String, Object> props = new HashMap<>();
@@ -1076,8 +1096,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             if (entry.getValue().equals(metatypePid) && this.servicePidByPid.get(entry.getKey()) != null) {
                 try {
                     updateWithDefaultConfiguration(entry.getKey(), ocd);
-                } catch (IOException e) {
-                    throw new KuraException(KuraErrorCode.INTERNAL_ERROR, e);
+                } catch (IOException | KuraException e) {
+                    logger.error("Error seeding updated configuration for pid: {}", entry.getKey(), e);
                 }
             }
         }
@@ -1547,7 +1567,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // save away initial configuration
         List<ComponentConfiguration> configs = buildCurrentConfiguration(null);
         if (configs == null) {
-            this.latestSnapshotLoaded.set(true);
+            markLatestSnapshotLoaded();
             return;
         }
         final Map<String, OCD> installedOCDs = findInstalledOCDs(configs);
@@ -1561,7 +1581,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 Map<String, Object> props = new HashMap<>(config.getConfigurationProperties());
                 String factoryPid = (String) props.get(ConfigurationAdmin.SERVICE_FACTORYPID);
 
-                if (factoryPid != null) {
+                if (factoryPid != null && this.servicePidByPid.containsKey(config.getPid())) {
+                    logger.info("Factory configuration {} is already tracked, not recreating it", config.getPid());
+                } else if (factoryPid != null) {
                     String pid = config.getPid();
                     logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
                     try {
@@ -1576,7 +1598,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             }
         }
 
-        this.latestSnapshotLoaded.set(true);
+        markLatestSnapshotLoaded();
+    }
+
+    private boolean isLatestSnapshotLoaded() {
+        if (this.latestSnapshotLoaded != null) {
+            return this.latestSnapshotLoaded.get();
+        }
+
+        final String frameworkUuid = this.bundleContext.getProperty(Constants.FRAMEWORK_UUID);
+
+        return frameworkUuid != null && frameworkUuid.equals(System.getProperty(LATEST_SNAPSHOT_LOADED_PROPERTY));
+    }
+
+    private void markLatestSnapshotLoaded() {
+        if (this.latestSnapshotLoaded != null) {
+            this.latestSnapshotLoaded.set(true);
+            return;
+        }
+
+        final String frameworkUuid = this.bundleContext.getProperty(Constants.FRAMEWORK_UUID);
+
+        if (frameworkUuid != null) {
+            System.setProperty(LATEST_SNAPSHOT_LOADED_PROPERTY, frameworkUuid);
+        }
     }
 
     private static String getMetatypePid(final ComponentConfiguration config) {
@@ -1596,16 +1641,19 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return result;
         }
 
+        final Map<String, Bundle> providers = new HashMap<>();
+
         for (final Bundle bundle : bundles) {
             if ((bundle.getState() & (Bundle.RESOLVED | Bundle.STARTING | Bundle.ACTIVE)) != 0) {
-                addInstalledOCDs(bundle, metatypePids, result);
+                addInstalledOCDs(bundle, metatypePids, result, providers);
             }
         }
 
         return result;
     }
 
-    private void addInstalledOCDs(final Bundle bundle, final Set<String> metatypePids, final Map<String, OCD> result) {
+    private void addInstalledOCDs(final Bundle bundle, final Set<String> metatypePids, final Map<String, OCD> result,
+            final Map<String, Bundle> providers) {
         final MetaTypeInformation information;
 
         try {
@@ -1624,10 +1672,36 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         addAll(bundlePids, information.getFactoryPids());
 
         for (final String metatypePid : bundlePids) {
-            if (metatypePids.contains(metatypePid)) {
-                addInstalledOCD(bundle, metatypePid, result);
+            if ((metatypePids == null || metatypePids.contains(metatypePid))
+                    && isPreferredProvider(bundle, providers.get(metatypePid))
+                    && addInstalledOCD(bundle, metatypePid, result)) {
+                providers.put(metatypePid, bundle);
             }
         }
+    }
+
+    private static boolean isPreferredProvider(final Bundle candidate, final Bundle current) {
+        if (current == null) {
+            return true;
+        }
+
+        final int stateComparison = Integer.compare(getProviderRank(candidate), getProviderRank(current));
+
+        if (stateComparison != 0) {
+            return stateComparison > 0;
+        }
+
+        return candidate.getVersion().compareTo(current.getVersion()) > 0;
+    }
+
+    private static int getProviderRank(final Bundle bundle) {
+        final int state = bundle.getState();
+
+        if (state == Bundle.ACTIVE) {
+            return 2;
+        }
+
+        return state == Bundle.STARTING ? 1 : 0;
     }
 
     private static void addAll(final List<String> target, final String[] values) {
@@ -1636,16 +1710,86 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void addInstalledOCD(final Bundle bundle, final String metatypePid, final Map<String, OCD> result) {
+    private boolean addInstalledOCD(final Bundle bundle, final String metatypePid, final Map<String, OCD> result) {
         try {
             final Tmetadata metadata = ComponentUtil.readMetadata(bundle, metatypePid);
             final OCD ocd = metadata != null ? ComponentUtil.getOCD(metadata, metatypePid) : null;
 
             if (ocd != null) {
                 result.put(metatypePid, ocd);
+                return true;
             }
         } catch (final Exception e) {
             logger.warn("Error reading the metatype {} of bundle {}", metatypePid, bundle.getSymbolicName(), e);
+        }
+
+        return false;
+    }
+
+    private void onBundleEvent(final BundleEvent event) {
+        if (event.getType() == BundleEvent.RESOLVED && isConfigurationValidationEnabled()) {
+            rejectInvalidConfigurations(event.getBundle());
+        }
+    }
+
+    private void rejectInvalidConfigurations(final Bundle bundle) {
+        final Map<String, OCD> bundleOCDs = new HashMap<>();
+
+        if (this.metaTypeService == null || this.configurationAdmin == null) {
+            return;
+        }
+
+        addInstalledOCDs(bundle, null, bundleOCDs, new HashMap<>());
+
+        if (bundleOCDs.isEmpty()) {
+            return;
+        }
+
+        final Configuration[] configurations;
+
+        try {
+            configurations = this.configurationAdmin.listConfigurations(null);
+        } catch (final IOException | InvalidSyntaxException e) {
+            logger.warn("Cannot check the configurations of bundle {}", bundle.getSymbolicName(), e);
+            return;
+        }
+
+        if (configurations == null) {
+            return;
+        }
+
+        for (final Configuration configuration : configurations) {
+            final String metatypePid = configuration.getFactoryPid() != null ? configuration.getFactoryPid()
+                    : configuration.getPid();
+            final OCD ocd = bundleOCDs.get(metatypePid);
+
+            if (ocd != null && configuration.getProperties() != null) {
+                rejectIfInvalid(configuration, ocd, bundle);
+            }
+        }
+    }
+
+    private void rejectIfInvalid(final Configuration configuration, final OCD ocd, final Bundle bundle) {
+        final Map<String, Object> properties = CollectionsUtil.dictionaryToMap(configuration.getProperties(), ocd);
+        final Object kuraServicePid = properties.get(ConfigurationService.KURA_SERVICE_PID);
+        final String pid = kuraServicePid instanceof String ? (String) kuraServicePid : configuration.getPid();
+
+        MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
+        final List<KuraException> violations = MetatypeValidator.findValueViolations(ocd, properties);
+
+        if (violations.isEmpty()) {
+            return;
+        }
+
+        logValidationErrors(pid, violations);
+        logger.error("The configuration of component {} is removed before bundle {} starts: the component stays "
+                + "unconfigured until a valid configuration is restored", pid, bundle.getSymbolicName());
+        this.rejectedPids.add(pid);
+
+        try {
+            configuration.delete();
+        } catch (final IOException e) {
+            logger.error("Failed to remove the invalid configuration of component {}", pid, e);
         }
     }
 
@@ -1667,7 +1811,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return true;
         }
 
-        if (this.latestSnapshotLoaded.get()) {
+        if (isLatestSnapshotLoaded()) {
             logger.error("The latest configuration snapshot failed strict validation while the Configuration Service "
                     + "was reactivated at runtime: the snapshot is not applied and the current configurations are kept");
             return false;

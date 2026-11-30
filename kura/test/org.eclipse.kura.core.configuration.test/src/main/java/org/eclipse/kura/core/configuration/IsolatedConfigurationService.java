@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
@@ -46,6 +47,7 @@ import org.eclipse.kura.system.SystemService;
 import org.mockito.AdditionalAnswers;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.Constants;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.ComponentContext;
@@ -58,6 +60,7 @@ final class IsolatedConfigurationService {
     private final SystemService systemService = mock(SystemService.class);
     private final AtomicBoolean latestSnapshotLoaded = new AtomicBoolean();
     private final Object running;
+    private final String frameworkUuid;
     private ConfigurationServiceImpl service;
     private final ConfigurationAdmin configurationAdmin = mock(ConfigurationAdmin.class);
     private final Map<String, Configuration> configurations = new ConcurrentHashMap<>();
@@ -66,8 +69,16 @@ final class IsolatedConfigurationService {
     private final Path snapshotDirectory;
 
     IsolatedConfigurationService(final BundleContext bundleContext) throws Throwable {
+        this(bundleContext, null);
+    }
+
+    IsolatedConfigurationService(final BundleContext bundleContext, final String frameworkUuid) throws Throwable {
+        this.frameworkUuid = frameworkUuid;
         this.bundleContext = mock(BundleContext.class, AdditionalAnswers.delegatesTo(bundleContext));
         doReturn(this.systemBundle).when(this.bundleContext).getBundle(0L);
+        if (frameworkUuid != null) {
+            doReturn(frameworkUuid).when(this.bundleContext).getProperty(Constants.FRAMEWORK_UUID);
+        }
         this.snapshotDirectory = Files.createTempDirectory("isolated-snapshots");
 
         ExternalMetatypeBundle.install(bundleContext);
@@ -111,9 +122,38 @@ final class IsolatedConfigurationService {
     }
 
     void reactivate() throws Exception {
+        reactivate(newService -> {
+        });
+    }
+
+    void reactivate(final Consumer<ConfigurationServiceImpl> beforeActivation) throws Exception {
         this.service.deactivate(mock(ComponentContext.class));
         this.service = newService();
+        beforeActivation.accept(this.service);
         activate();
+    }
+
+    boolean hasConfiguration(final String kuraServicePid) {
+        return findServicePid(kuraServicePid) != null;
+    }
+
+    String findServicePid(final String kuraServicePid) {
+        for (final Configuration configuration : this.configurations.values()) {
+            final Dictionary<String, Object> properties = getStoredProperties(configuration);
+
+            if (properties != null && kuraServicePid.equals(properties.get(ConfigurationService.KURA_SERVICE_PID))) {
+                return configuration.getPid();
+            }
+        }
+
+        return null;
+    }
+
+    long countFactoryConfigurations(final String factoryPid) {
+        return this.configurations.values().stream()
+                .filter(configuration -> factoryPid.equals(configuration.getFactoryPid())
+                        && getStoredProperties(configuration) != null)
+                .count();
     }
 
     void close() throws IOException {
@@ -133,7 +173,8 @@ final class IsolatedConfigurationService {
     }
 
     private ConfigurationServiceImpl newService() throws NoSuchFieldException {
-        final ConfigurationServiceImpl newService = new ConfigurationServiceImpl(this.latestSnapshotLoaded);
+        final ConfigurationServiceImpl newService = new ConfigurationServiceImpl(
+                this.frameworkUuid == null ? this.latestSnapshotLoaded : null);
 
         newService.setMetaTypeService((MetaTypeService) TestUtil.getFieldValue(this.running, "metaTypeService"));
         newService.setCryptoService((CryptoService) TestUtil.getFieldValue(this.running, "cryptoService"));
@@ -143,6 +184,10 @@ final class IsolatedConfigurationService {
         newService.setConfigurationAdmin(this.configurationAdmin);
 
         return newService;
+    }
+
+    private static Dictionary<String, Object> getStoredProperties(final Configuration configuration) {
+        return configuration.getProperties();
     }
 
     private void mockConfigurationAdmin() throws Exception {

@@ -68,6 +68,8 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     private static final Logger logger = LoggerFactory.getLogger(SystemServiceImpl.class);
     private static final String PROPERTY_PROVIDER_SUFFIX = ".provider";
+    private static final int DEFAULT_KURA_SNAPSHOTS_COUNT = 10;
+    private static final int MIN_KURA_SNAPSHOTS_COUNT = 2;
     private static final String DMIDECODE_COMMAND = "dmidecode -t system";
     private static final String SPACES_REGEX = ":\\s+";
     private static final String BIN_SH = "/bin/sh";
@@ -925,16 +927,15 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     @Override
     public int getKuraSnapshotsCount() {
-        int iMaxCount = 10;
-        final Optional<String> maxCount = getProperty(KEY_KURA_SNAPSHOTS_COUNT);
-        if (maxCount.isPresent() && maxCount.get().trim().length() > 0) {
-            try {
-                iMaxCount = Integer.parseInt(maxCount.get());
-            } catch (NumberFormatException nfe) {
-                logger.error("Error - Invalid kura.snapshots.count setting. Using default.", nfe);
-            }
+        final int snapshotsCount = getIntegerPropertyValue(KEY_KURA_SNAPSHOTS_COUNT, DEFAULT_KURA_SNAPSHOTS_COUNT);
+
+        if (snapshotsCount < MIN_KURA_SNAPSHOTS_COUNT) {
+            logger.error("Invalid value for property {}: {}. The minimum is {}. Using the minimum.",
+                    KEY_KURA_SNAPSHOTS_COUNT, snapshotsCount, MIN_KURA_SNAPSHOTS_COUNT);
+            return MIN_KURA_SNAPSHOTS_COUNT;
         }
-        return iMaxCount;
+
+        return snapshotsCount;
     }
 
     @Override
@@ -1519,6 +1520,19 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     @Override
     public Optional<String> getDefaultLogManager() {
         return getProperty(KEY_DEFAULT_LOG_MANAGER);
+    }
+
+    private int getIntegerPropertyValue(String propertyName, int defaultValue) {
+        final Optional<String> propertyValue = getProperty(propertyName);
+        if (propertyValue.isPresent() && !propertyValue.get().trim().isEmpty()) {
+            try {
+                return Integer.parseInt(propertyValue.get().trim());
+            } catch (NumberFormatException e) {
+                logger.error("Cannot parse integer value for property {}: {}. Set it to default {}.", propertyName,
+                        propertyValue.get(), defaultValue, e);
+            }
+        }
+        return defaultValue;
     }
 
 }

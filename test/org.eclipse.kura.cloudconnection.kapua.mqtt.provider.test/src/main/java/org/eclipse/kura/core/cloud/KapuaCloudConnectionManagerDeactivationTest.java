@@ -21,7 +21,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Hashtable;
@@ -35,6 +34,7 @@ import org.eclipse.kura.cloudconnection.request.RequestHandler;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerContext;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.data.DataServiceImpl;
+import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.message.KuraPayload;
 import org.eclipse.kura.system.SystemAdminService;
 import org.eclipse.kura.system.SystemService;
@@ -181,9 +181,7 @@ public class KapuaCloudConnectionManagerDeactivationTest {
 
     private static ExecutorService getExecutor(KapuaCloudConnectionManager instance, String fieldName)
             throws Exception {
-        Field field = KapuaCloudConnectionManager.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        return (ExecutorService) field.get(instance);
+        return (ExecutorService) TestUtil.getFieldValue(instance, fieldName);
     }
 
     private Map<String, Object> getDefaultProperties() {

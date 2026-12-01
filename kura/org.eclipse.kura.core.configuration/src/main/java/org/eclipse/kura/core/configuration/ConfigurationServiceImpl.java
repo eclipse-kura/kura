@@ -385,12 +385,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     @Override
     public synchronized void updateConfiguration(String pidToUpdate, Map<String, Object> propertiesToUpdate)
             throws KuraException { // don't call this method internally
-        if (pidToUpdate == null) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid cannot be null");
-        }
-        if (propertiesToUpdate == null) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "properties cannot be null");
-        }
         updateConfiguration(pidToUpdate, propertiesToUpdate, true);
     }
 
@@ -426,9 +420,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     // Don't perform internal calls to this method
     @Override
     public synchronized void updateConfigurations(List<ComponentConfiguration> configsToUpdate) throws KuraException {
-        if (configsToUpdate == null) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "configsToUpdate cannot be null");
-        }
         updateConfigurations(configsToUpdate, true);
     }
 
@@ -1020,9 +1011,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private boolean applyUntrackedComponentUpdate(ComponentConfiguration configToUpdate,
             List<ComponentConfiguration> configs, int configIndex, List<Throwable> causes) {
         final String pid = configToUpdate.getPid();
-        final Map<String, Object> properties = configToUpdate.getConfigurationProperties();
-        final Object rawFactoryPid = properties != null ? properties.get(ConfigurationAdmin.SERVICE_FACTORYPID) : null;
-        final String factoryPid = rawFactoryPid instanceof String ? (String) rawFactoryPid : null;
+        final String factoryPid = getFactoryPid(configToUpdate.getConfigurationProperties());
 
         if (factoryPid == null) {
             logger.warn("Cannot update configuration: ConfigurableComponent {} is NOT tracked.", pid);
@@ -1703,6 +1692,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
+    private static String getFactoryPid(final Map<String, Object> properties) {
+        final Object factoryPid = properties != null ? properties.get(ConfigurationAdmin.SERVICE_FACTORYPID) : null;
+
+        return factoryPid instanceof String ? (String) factoryPid : null;
+    }
+
     private Map<String, Object> getDefaultPropertiesOrEmpty(final OCD ocd) {
         try {
             return getDefaultProperties(ocd);
@@ -1751,29 +1746,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Map<String, Object> checkedProperties = this.activatedSelfConfigComponents.contains(config.getPid())
                 ? getChangedSelfConfiguringProperties(config.getPid(), config.getConfigurationProperties())
                 : config.getConfigurationProperties();
-        final List<KuraException> violations = MetatypeValidator.findValueViolations(ocd, checkedProperties);
-
-        if (violations.isEmpty()) {
-            return null;
-        }
-
-        if (strictValidation) {
-            logValidationErrors(config.getPid(), violations);
-            return violations.get(0);
-        }
-
-        logValidationWarnings(config.getPid(), violations);
-        return null;
+        return enforceValidation(config.getPid(), MetatypeValidator.findValueViolations(ocd, checkedProperties),
+                strictValidation);
     }
 
     private OCD getSnapshotOCD(final String pid, final Map<String, Object> properties) {
-        final Object factoryPid = properties.get(ConfigurationAdmin.SERVICE_FACTORYPID);
+        final String factoryPid = getFactoryPid(properties);
 
-        if (factoryPid instanceof String) {
-            return this.ocds.get(factoryPid);
-        }
-
-        return getRegisteredOCD(pid);
+        return factoryPid != null ? this.ocds.get(factoryPid) : getRegisteredOCD(pid);
     }
 
     private void loadConfiguration(ComponentConfiguration config, Map<String, Object> props) {
@@ -1882,15 +1862,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throws KuraException {
         logger.debug("Attempting update configuration for {}", pid);
 
-        if (pid == null) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid cannot be null");
-        }
         if (properties == null) {
             throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "properties cannot be null");
-        }
-        if (!this.allActivatedPids.contains(pid)) {
-            logger.warn("Cannot update configuration: ConfigurableComponent {} is NOT tracked.", pid);
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
         }
 
         // get the OCD from the registered ConfigurableComponents
@@ -1928,21 +1901,19 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
 
-        final Object factoryPid = properties.get(ConfigurationAdmin.SERVICE_FACTORYPID);
+        if (this.allActivatedPids.contains(pid)) {
+            final OCD ocd = getRegisteredOCD(pid);
 
-        if (factoryPid instanceof String && !this.allActivatedPids.contains(pid)) {
-            mergeWithFactoryDefaults((String) factoryPid, pid, properties);
+            if (ocd != null) {
+                validateConfiguration(pid, ocd, mergeWithCurrentProperties(pid, ocd, properties), properties);
+            }
             return;
         }
 
-        if (!this.allActivatedPids.contains(pid)) {
-            return;
-        }
+        final String factoryPid = getFactoryPid(properties);
 
-        final OCD ocd = getRegisteredOCD(pid);
-
-        if (ocd != null) {
-            validateConfiguration(pid, ocd, mergeWithCurrentProperties(pid, ocd, properties), properties);
+        if (factoryPid != null) {
+            mergeWithFactoryDefaults(factoryPid, pid, properties);
         }
     }
 
@@ -2047,17 +2018,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final List<KuraException> violations = this.activatedSelfConfigComponents.contains(pid)
                 ? MetatypeValidator.findValueViolations(ocd, getChangedSelfConfiguringProperties(pid, mergedProperties))
                 : MetatypeValidator.findViolations(ocd, mergedProperties, requestedProperties);
+        final KuraException violation = enforceValidation(pid, violations, isConfigurationValidationEnabled());
 
-        if (violations.isEmpty()) {
-            return;
+        if (violation != null) {
+            throw violation;
         }
-
-        if (isConfigurationValidationEnabled()) {
-            logValidationErrors(pid, violations);
-            throw violations.get(0);
-        }
-
-        logValidationWarnings(pid, violations);
     }
 
     Map<String, Object> getChangedSelfConfiguringProperties(final String pid, final Map<String, Object> properties) {
@@ -2081,18 +2046,27 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private void validateComponentValues(final String pid, final OCD ocd, final Map<String, Object> properties)
             throws KuraException {
-        final List<KuraException> violations = MetatypeValidator.findValueViolations(ocd, properties);
+        final KuraException violation = enforceValidation(pid, MetatypeValidator.findValueViolations(ocd, properties),
+                isConfigurationValidationEnabled());
 
+        if (violation != null) {
+            throw violation;
+        }
+    }
+
+    private KuraException enforceValidation(final String pid, final List<KuraException> violations,
+            final boolean strictValidation) {
         if (violations.isEmpty()) {
-            return;
+            return null;
         }
 
-        if (isConfigurationValidationEnabled()) {
+        if (strictValidation) {
             logValidationErrors(pid, violations);
-            throw violations.get(0);
+            return violations.get(0);
         }
 
         logValidationWarnings(pid, violations);
+        return null;
     }
 
     private void logValidationErrors(final String pid, final List<KuraException> violations) {

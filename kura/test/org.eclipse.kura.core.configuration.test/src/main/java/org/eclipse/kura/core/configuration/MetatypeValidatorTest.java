@@ -21,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.eclipse.kura.KuraErrorCode;
@@ -807,19 +808,15 @@ public class MetatypeValidatorTest {
     }
 
     private void whenPropertiesAreValidated() {
-        try {
-            MetatypeValidator.validate(ocd(), this.properties, this.properties);
-        } catch (final KuraException e) {
-            this.occurredException = e;
-        }
+        this.occurredException = firstOrNull(MetatypeValidator.findViolations(ocd(), this.properties, this.properties));
     }
 
     private void whenOnlyValuesAreValidated() {
-        try {
-            MetatypeValidator.validateValues(ocd(), this.properties);
-        } catch (final KuraException e) {
-            this.occurredException = e;
-        }
+        this.occurredException = firstOrNull(MetatypeValidator.findValueViolations(ocd(), this.properties));
+    }
+
+    private static KuraException firstOrNull(final List<KuraException> violations) {
+        return violations.isEmpty() ? null : violations.get(0);
     }
 
     private void thenValueIsAccepted() {

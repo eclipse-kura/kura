@@ -61,11 +61,13 @@ final class MetatypeValueConverter {
 
             final Optional<Object> converted = convert(ad.getType(), value);
 
-            if (converted.isPresent()) {
-                properties.put(ad.getId(), converted.get());
+            if (!converted.isPresent()) {
+                continue;
             }
 
-            if (converted.isPresent() && logConversions) {
+            properties.put(ad.getId(), converted.get());
+
+            if (logConversions) {
                 logger.warn("Attribute {} of component {} converted from {} to {} to match its metatype", ad.getId(),
                         pid, value.getClass().getSimpleName(), converted.get().getClass().getSimpleName());
             }
@@ -156,7 +158,7 @@ final class MetatypeValueConverter {
             return toFloatingPoint(target, number);
         }
 
-        if (value instanceof Float || value instanceof Double) {
+        if (MetatypeValidator.isFloatingPoint(value)) {
             return Optional.empty();
         }
 
@@ -184,7 +186,7 @@ final class MetatypeValueConverter {
     }
 
     private static Optional<Object> toFloatingPoint(final Class<?> target, final Number value) {
-        if (value instanceof Float || value instanceof Double) {
+        if (MetatypeValidator.isFloatingPoint(value)) {
             final double source = value.doubleValue();
 
             if (target == Double.class) {
@@ -209,25 +211,8 @@ final class MetatypeValueConverter {
     }
 
     private static Class<?> getNumericClass(final Scalar type) {
-        if (type == null) {
-            return null;
-        }
+        final Class<?> expected = MetatypeValidator.getExpectedClass(type);
 
-        switch (type) {
-        case BYTE:
-            return Byte.class;
-        case SHORT:
-            return Short.class;
-        case INTEGER:
-            return Integer.class;
-        case LONG:
-            return Long.class;
-        case FLOAT:
-            return Float.class;
-        case DOUBLE:
-            return Double.class;
-        default:
-            return null;
-        }
+        return expected != null && Number.class.isAssignableFrom(expected) ? expected : null;
     }
 }

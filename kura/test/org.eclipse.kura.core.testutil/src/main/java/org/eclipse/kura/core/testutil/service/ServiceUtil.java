@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ConfigurationService;
@@ -191,14 +192,15 @@ public class ServiceUtil {
     }
 
     private static void waitForTrackedComponent(final ConfigurationService configurationService, final String pid) {
-        if (configurationService == null || pid == null) {
-            return;
+        if (configurationService != null && pid != null) {
+            waitUntil(() -> configurationService.getConfigurableComponentPids().contains(pid), 30, TimeUnit.SECONDS);
         }
+    }
 
-        final long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(30);
+    public static boolean waitUntil(final BooleanSupplier condition, final long timeout, final TimeUnit unit) {
+        final long deadline = System.currentTimeMillis() + unit.toMillis(timeout);
 
-        while (!configurationService.getConfigurableComponentPids().contains(pid)
-                && System.currentTimeMillis() < deadline) {
+        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
             try {
                 Thread.sleep(100);
             } catch (final InterruptedException e) {
@@ -206,6 +208,8 @@ public class ServiceUtil {
                 break;
             }
         }
+
+        return condition.getAsBoolean();
     }
 
     public static CompletableFuture<Void> modified(final String filter) throws InvalidSyntaxException {

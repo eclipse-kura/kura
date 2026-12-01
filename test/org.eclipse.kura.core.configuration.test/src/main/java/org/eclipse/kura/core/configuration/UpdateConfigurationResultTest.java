@@ -21,6 +21,7 @@ import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.REQUIRE
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.VALIDATED_PID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -199,6 +200,73 @@ public class UpdateConfigurationResultTest {
         thenFrameworkShutdownWasNotRequested();
     }
 
+    @Test
+    public void preliminaryValidationRejectsUntrackedPid() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+
+        whenConfigurationsArePreValidated(configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
+
+        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+    }
+
+    @Test
+    public void preliminaryValidationRejectsTrackedComponentWithoutOcd() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenTrackedComponentWithoutOcd(NO_OCD_PID);
+
+        whenConfigurationsArePreValidated(configuration(NO_OCD_PID, Collections.singletonMap("key", "value")));
+
+        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+    }
+
+    @Test
+    public void preliminaryValidationRejectsTheWholeRequestWhenOneComponentIsUntracked() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+
+        whenConfigurationsArePreValidated(
+                configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 6)),
+                configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
+
+        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+    }
+
+    @Test
+    public void preliminaryValidationRejectsNullPropertiesWithInvalidParameter() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+
+        whenConfigurationsArePreValidated(configuration(VALIDATED_PID, null));
+
+        thenKuraExceptionWasThrownWith(KuraErrorCode.INVALID_PARAMETER);
+    }
+
+    @Test
+    public void preliminaryValidationRejectsNullElementWithInvalidParameter() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+
+        whenConfigurationsArePreValidated((ComponentConfiguration) null);
+
+        thenKuraExceptionWasThrownWith(KuraErrorCode.INVALID_PARAMETER);
+    }
+
+    @Test
+    public void preliminaryValidationAcceptsATrackedComponent() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+
+        whenConfigurationsArePreValidated(configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 6)));
+
+        thenNoExceptionWasThrown();
+    }
+
+    @Test
+    public void preliminaryValidationStillRejectsUntrackedPidWhenValidationIsDisabled() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenConfigurationValidationDisabled();
+
+        whenConfigurationsArePreValidated(configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
+
+        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+    }
+
     @After
     public void tearDown() throws Exception {
         if (this.isolated != null) {
@@ -255,6 +323,18 @@ public class UpdateConfigurationResultTest {
         } catch (final Throwable t) {
             this.caught = t;
         }
+    }
+
+    private void whenConfigurationsArePreValidated(final ComponentConfiguration... configurations) {
+        try {
+            this.isolated.getService().validateConfigurations(Arrays.asList(configurations));
+        } catch (final Throwable t) {
+            this.caught = t;
+        }
+    }
+
+    private void thenNoExceptionWasThrown() {
+        assertNull(this.caught);
     }
 
     private void thenKuraExceptionWasThrownWith(final KuraErrorCode expectedCode) {

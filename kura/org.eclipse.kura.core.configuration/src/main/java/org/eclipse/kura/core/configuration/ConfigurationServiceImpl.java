@@ -1890,31 +1890,36 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private void validateConfigurationEntry(final ComponentConfiguration config) throws KuraException {
-        if (config == null) {
-            return;
+        if (config == null || config.getPid() == null || config.getConfigurationProperties() == null) {
+            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "invalid configuration in the request");
         }
 
         final String pid = config.getPid();
-        final Map<String, Object> properties = config.getConfigurationProperties();
+        final String factoryPid = getFactoryPid(config.getConfigurationProperties());
+        final Map<String, Object> properties = getUpgradedProperties(config);
 
-        if (properties == null) {
-            return;
-        }
-
-        if (this.allActivatedPids.contains(pid)) {
+        if (this.allActivatedPids.contains(pid) || isRestorableRejectedPid(pid)) {
             final OCD ocd = getRegisteredOCD(pid);
 
-            if (ocd != null) {
-                validateConfiguration(pid, ocd, mergeWithCurrentProperties(pid, ocd, properties), properties);
+            if (ocd == null) {
+                throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
             }
-            return;
-        }
 
-        final String factoryPid = getFactoryPid(properties);
-
-        if (factoryPid != null) {
+            validateConfiguration(pid, ocd, mergeWithCurrentProperties(pid, ocd, properties), properties);
+        } else if (factoryPid != null) {
             mergeWithFactoryDefaults(factoryPid, pid, properties);
+        } else {
+            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
         }
+    }
+
+    private Map<String, Object> getUpgradedProperties(final ComponentConfiguration config) {
+        final ComponentConfiguration copy = new ComponentConfigurationImpl(config.getPid(), null,
+                new HashMap<>(config.getConfigurationProperties()));
+
+        ConfigurationUpgrade.upgrade(copy, this.bundleContext);
+
+        return copy.getConfigurationProperties();
     }
 
     private Map<String, Object> mergeWithFactoryDefaults(String factoryPid, String pid, Map<String, Object> properties)

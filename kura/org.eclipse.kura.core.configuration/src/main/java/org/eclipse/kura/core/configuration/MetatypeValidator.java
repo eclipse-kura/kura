@@ -15,6 +15,7 @@ package org.eclipse.kura.core.configuration;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -35,21 +36,6 @@ final class MetatypeValidator {
     private static final Logger logger = LoggerFactory.getLogger(MetatypeValidator.class);
 
     private MetatypeValidator() {}
-
-    static void validate(
-            final OCD ocd, final Map<String, Object> properties, final Map<String, Object> requestedProperties)
-            throws KuraException {
-        throwFirstViolation(findViolations(ocd, properties, requestedProperties));
-    }
-
-    static void validateValues(final OCD ocd, final Map<String, Object> properties) throws KuraException {
-        throwFirstViolation(findValueViolations(ocd, properties));
-    }
-
-    static void validateRequiredAttributes(final OCD ocd, final Map<String, Object> requestedProperties)
-            throws KuraException {
-        throwFirstViolation(findRequiredAttributeViolations(ocd, requestedProperties));
-    }
 
     static List<KuraException> findViolations(
             final OCD ocd, final Map<String, Object> properties, final Map<String, Object> requestedProperties) {
@@ -81,7 +67,7 @@ final class MetatypeValidator {
         return violations;
     }
 
-    static List<KuraException> findRequiredAttributeViolations(
+    private static List<KuraException> findRequiredAttributeViolations(
             final OCD ocd, final Map<String, Object> requestedProperties) {
         if (requestedProperties == null) {
             return Collections.emptyList();
@@ -108,10 +94,9 @@ final class MetatypeValidator {
         }
     }
 
-    private static void throwFirstViolation(final List<KuraException> violations) throws KuraException {
-        if (!violations.isEmpty()) {
-            throw violations.get(0);
-        }
+    private static KuraException invalidAttribute(final AD ad, final Object value, final String violation) {
+        return new KuraException(
+                KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, ad.getId(), describe(ad, value), violation);
     }
 
     private static List<AD> getAttributeDefinitions(final OCD ocd) {
@@ -177,25 +162,29 @@ final class MetatypeValidator {
     }
 
     private static List<Object> extractElements(final Object value) {
+        final Collection<?> values = asCollection(value);
         final List<Object> elements = new ArrayList<>();
 
-        if (value instanceof Collection<?>) {
-            for (final Object element : (Collection<?>) value) {
-                if (element != null) {
-                    elements.add(element);
-                }
-            }
-        } else if (value instanceof Object[]) {
-            for (final Object element : (Object[]) value) {
-                if (element != null) {
-                    elements.add(element);
-                }
-            }
-        } else {
+        if (values == null) {
             elements.add(value);
+            return elements;
+        }
+
+        for (final Object element : values) {
+            if (element != null) {
+                elements.add(element);
+            }
         }
 
         return elements;
+    }
+
+    private static Collection<?> asCollection(final Object value) {
+        if (value instanceof Collection<?>) {
+            return (Collection<?>) value;
+        }
+
+        return value instanceof Object[] ? Arrays.asList((Object[]) value) : null;
     }
 
     private static String findElementsViolation(final AD ad, final List<Object> elements) {
@@ -223,11 +212,6 @@ final class MetatypeValidator {
         }
 
         return rules.findViolation(element);
-    }
-
-    private static KuraException invalidAttribute(final AD ad, final Object value, final String violation) {
-        return new KuraException(
-                KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, ad.getId(), describe(ad, value), violation);
     }
 
     private static String describe(final AD ad, final Object value) {
@@ -280,7 +264,7 @@ final class MetatypeValidator {
         return expected == null || clazz == expected;
     }
 
-    private static Class<?> getExpectedClass(final Scalar type) {
+    static Class<?> getExpectedClass(final Scalar type) {
         if (type == null) {
             return null;
         }
@@ -315,7 +299,6 @@ final class MetatypeValidator {
         private final Function<String, Object> parser;
         private final Object min;
         private final Object max;
-        private final boolean hasOptions;
         private final List<Object> optionValues = new ArrayList<>();
 
         AttributeRules(final AD ad) {
@@ -329,9 +312,8 @@ final class MetatypeValidator {
             this.max = parseBound("max", ad.getMax(), boundParser);
 
             final List<Option> options = ad.getOption();
-            this.hasOptions = options != null && !options.isEmpty();
 
-            if (this.hasOptions) {
+            if (options != null) {
                 for (final Option option : options) {
                     this.optionValues.add(parseOption(option));
                 }
@@ -351,7 +333,7 @@ final class MetatypeValidator {
         }
 
         private boolean isAmongTheOptions(final Object value) {
-            if (!this.hasOptions) {
+            if (this.optionValues.isEmpty()) {
                 return true;
             }
 
@@ -499,7 +481,7 @@ final class MetatypeValidator {
         return value instanceof Number || value instanceof Character;
     }
 
-    private static boolean isFloatingPoint(final Object value) {
+    static boolean isFloatingPoint(final Object value) {
         return value instanceof Float || value instanceof Double;
     }
 

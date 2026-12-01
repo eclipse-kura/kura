@@ -115,7 +115,8 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
         givenExecutedQuery("INSERT INTO FOO VALUES (2);");
         givenExecutedQuery("INSERT INTO FOO VALUES (3);");
 
-        whenTimePasses(10, TimeUnit.SECONDS);
+        final String path = temporaryDirectory() + "/test.sqlite-wal";
+        whenTimePassesUntil(10, TimeUnit.SECONDS, () -> fileSizeIs(path, 0));
 
         thenFileExists(temporaryDirectory() + "/test.sqlite-wal");
         thenFileSizeIs(temporaryDirectory() + "/test.sqlite-wal", 0);
@@ -172,7 +173,8 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
         givenInitialFileSize(temporaryDirectory() + "/test.sqlite");
         givenExecutedQuery("DELETE FROM FOO;");
 
-        whenTimePasses(10, TimeUnit.SECONDS);
+        final String path = temporaryDirectory() + "/test.sqlite";
+        whenTimePassesUntil(10, TimeUnit.SECONDS, () -> fileSizeDecreased(path));
 
         thenFileSizeDecreased(temporaryDirectory() + "/test.sqlite");
     }
@@ -264,7 +266,8 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
         givenExecutedQuery("DELETE FROM FOO;");
         givenExecutedQuery("PRAGMA wal_checkpoint(TRUNCATE);");
 
-        whenTimePasses(10, TimeUnit.SECONDS);
+        final String path = temporaryDirectory() + "/waldefrag.sqlite";
+        whenTimePassesUntil(10, TimeUnit.SECONDS, () -> fileSizeDecreased(path));
 
         thenFileSizeDecreased(temporaryDirectory() + "/waldefrag.sqlite");
     }

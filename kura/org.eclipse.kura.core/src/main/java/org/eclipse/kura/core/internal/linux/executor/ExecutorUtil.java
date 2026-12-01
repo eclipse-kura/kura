@@ -220,9 +220,9 @@ public class ExecutorUtil {
             st.nextElement();
 
             // get the remainder of the line showing the command that was issued
-            line = line.substring(line.indexOf(st.nextToken()));
-            if (checkLine(line, commandLine)) {
-                pids.put(line, Integer.parseInt(pid));
+            final String command = line.substring(line.indexOf(st.nextToken()));
+            if (checkLine(command, commandLine)) {
+                pids.put(command, Integer.parseInt(pid));
             }
         }
         // Sort pids in reverse order (useful when stop processes...)

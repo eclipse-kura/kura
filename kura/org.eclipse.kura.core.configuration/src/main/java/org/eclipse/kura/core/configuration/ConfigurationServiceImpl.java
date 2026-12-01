@@ -119,6 +119,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private final AtomicBoolean latestSnapshotLoaded;
     private final Set<String> rejectedPids = ConcurrentHashMap.newKeySet();
+    private final Set<String> unregisteredSnapshotPids = ConcurrentHashMap.newKeySet();
     private final Set<String> reportedInvalidDefaults = ConcurrentHashMap.newKeySet();
     private SynchronousBundleListener resolvedBundleListener;
 
@@ -690,6 +691,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
 
+        this.unregisteredSnapshotPids.remove(pid);
+
         if (!this.allActivatedPids.contains(pid)) {
             // register the component instance
             logger.info("Registering ConfigurableComponent - {}....", pid);
@@ -716,6 +719,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
         logger.info("Registering SelfConfiguringComponent - {}....", pid);
+        this.unregisteredSnapshotPids.remove(pid);
         if (!this.allActivatedPids.contains(pid)) {
             this.allActivatedPids.add(pid);
         }
@@ -1426,13 +1430,21 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     logger.info("Factory configuration {} is already tracked, not recreating it", config.getPid());
                 } else if (factoryPid != null) {
                     createFactoryConfigurationInternal(factoryPid, config.getPid(), props, false);
+                    trackUnregisteredSnapshotPid(config.getPid());
                 } else {
                     loadConfiguration(config, props);
+                    trackUnregisteredSnapshotPid(config.getPid());
                 }
             }
         }
 
         markLatestSnapshotLoaded();
+    }
+
+    private synchronized void trackUnregisteredSnapshotPid(final String pid) {
+        if (!this.allActivatedPids.contains(pid)) {
+            this.unregisteredSnapshotPids.add(pid);
+        }
     }
 
     private boolean isLatestSnapshotLoaded() {
@@ -1620,6 +1632,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         logValidationErrors(pid, violations);
+
+        if (!this.unregisteredSnapshotPids.remove(pid)) {
+            logger.error(
+                    "The configuration of component {} does not match the metatype of bundle {}: it is kept because "
+                            + "the component has already been configured, update it with valid values",
+                    pid,
+                    bundle.getSymbolicName());
+            return;
+        }
+
         logger.error(
                 "The configuration of component {} is removed before bundle {} starts: the component stays "
                         + "unconfigured until a valid configuration is restored",
@@ -1825,7 +1847,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throws KuraException {
         logger.debug("Attempting update configuration for {}", pid);
 
-        if (!this.allActivatedPids.contains(pid)) {
+        if (!this.allActivatedPids.contains(pid) && !isRestorableRejectedPid(pid)) {
             logger.info("UpdatingConfiguration ignored as ConfigurableComponent {} is NOT tracked.", pid);
             return;
         }
@@ -1905,12 +1927,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         if (!this.activatedSelfConfigComponents.contains(pid)) {
             try {
                 // get the current running configuration for the selected component
-                Configuration config = this.configurationAdmin.getConfiguration(this.servicePidByPid.get(pid), "?");
+                Configuration config = this.configurationAdmin.getConfiguration(getServicePid(pid), "?");
                 Map<String, Object> runningProps =
                         CollectionsUtil.dictionaryToMap(config.getProperties(), ocd, getPasswordPropertiesForPid(pid));
-                MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, runningProps);
 
-                mergedProperties.putAll(runningProps);
+                if (runningProps != null) {
+                    MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, runningProps);
+                    mergedProperties.putAll(runningProps);
+                }
             } catch (IOException e) {
                 logger.info("merge with running failed!");
                 throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
@@ -2012,8 +2036,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // use ConfigurationAdmin to do the update
         trackPasswordProperties(pid, mergedProperties);
 
-        Configuration config = this.configurationAdmin.getConfiguration(this.servicePidByPid.get(pid), "?");
+        Configuration config = this.configurationAdmin.getConfiguration(getServicePid(pid), "?");
         config.update(CollectionsUtil.mapToDictionary(mergedProperties));
+        this.rejectedPids.remove(pid);
 
         if (snapshotOnConfirmation) {
             snapshot();
@@ -2105,6 +2130,36 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             }
             result.add(cc);
         }
+
+        addRejectedConfigurations(configsToUpdate, result);
+    }
+
+    private void addRejectedConfigurations(
+            List<ComponentConfiguration> configsToUpdate, List<ComponentConfiguration> result) {
+        for (final ComponentConfiguration configToUpdate : configsToUpdate) {
+            final String pid = configToUpdate.getPid();
+
+            if (isRestorableRejectedPid(pid) && result.stream().noneMatch(config -> pid.equals(config.getPid()))) {
+                final Tocd ocd = getOCDForPid(pid);
+                final Map<String, Object> props = getDefaultProperties(ocd);
+
+                if (configToUpdate.getConfigurationProperties() != null) {
+                    props.putAll(configToUpdate.getConfigurationProperties());
+                }
+
+                result.add(new ComponentConfigurationImpl(pid, ocd, props));
+            }
+        }
+    }
+
+    private boolean isRestorableRejectedPid(final String pid) {
+        return this.rejectedPids.contains(pid) && getOCDForPid(pid) != null;
+    }
+
+    private String getServicePid(final String pid) {
+        final String servicePid = this.servicePidByPid.get(pid);
+
+        return servicePid != null ? servicePid : pid;
     }
 
     private Map<String, Object> getAllProperties(
@@ -2428,6 +2483,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         if (!CollectionsUtil.equals(resultAsDictionary, currentProperties)) {
             logger.info("Updating configuration for pid {}", snapshotConfig.getPid());
             target.update(resultAsDictionary);
+            this.rejectedPids.remove(snapshotConfig.getPid());
             if (factoryPid.isPresent()) {
                 registerComponentConfiguration(snapshotConfig.getPid(), target.getPid(), factoryPid.get());
             }

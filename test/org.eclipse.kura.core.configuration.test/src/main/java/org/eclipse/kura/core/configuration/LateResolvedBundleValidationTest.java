@@ -28,6 +28,8 @@ import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.eclipse.kura.KuraErrorCode;
+import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.configuration.metatype.Tad;
@@ -103,6 +105,63 @@ public class LateResolvedBundleValidationTest {
         thenConfigurationHolds(11);
     }
 
+    @Test
+    public void configurationOfARegisteredComponentIsKeptWhenItsBundleIsResolvedAgain() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(11);
+        givenServiceIsActivated();
+        givenComponentIsRegistered();
+
+        whenLateBundleIsResolved();
+
+        thenNoExceptionOccurred();
+        thenConfigurationHolds(11);
+        thenFrameworkShutdownWasNotRequested();
+    }
+
+    @Test
+    public void removedConfigurationIsRestoredByAValidUpdate() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(11);
+        givenServiceIsActivated();
+        givenLateBundleIsResolved();
+        givenLateMetatypeIsRegistered();
+
+        whenComponentIsUpdated(7);
+
+        thenNoExceptionOccurred();
+        thenConfigurationHolds(7);
+    }
+
+    @Test
+    public void removedConfigurationRejectsAnInvalidUpdate() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(11);
+        givenServiceIsActivated();
+        givenLateBundleIsResolved();
+        givenLateMetatypeIsRegistered();
+
+        whenComponentIsUpdated(12);
+
+        thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenConfigurationIsRemoved();
+    }
+
+    @Test
+    public void restoredConfigurationIsSeededAgainWhenTheMetatypeIsRegistered() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(11);
+        givenServiceIsActivated();
+        givenLateBundleIsResolved();
+        givenLateMetatypeIsRegistered();
+        givenComponentIsUpdated(7);
+
+        whenLateMetatypeIsRegistered();
+
+        thenNoExceptionOccurred();
+        thenConfigurationHolds(7);
+    }
+
     @After
     public void cleanUp() throws Exception {
         if (this.lateBundle != null) {
@@ -156,6 +215,31 @@ public class LateResolvedBundleValidationTest {
         }
     }
 
+    private void givenComponentIsRegistered() {
+        this.isolated.getService().registerComponentConfiguration(LATE_PID, LATE_PID, null);
+    }
+
+    private void givenLateMetatypeIsRegistered() {
+        whenLateMetatypeIsRegistered();
+        thenNoExceptionOccurred();
+    }
+
+    private void givenComponentIsUpdated(final int value) {
+        whenComponentIsUpdated(value);
+        thenNoExceptionOccurred();
+    }
+
+    private void whenComponentIsUpdated(final int value) {
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put(INT_ATTR, value);
+
+        try {
+            this.isolated.getService().updateConfiguration(LATE_PID, properties, false);
+        } catch (final Exception e) {
+            this.occurredException = e;
+        }
+    }
+
     private void whenLateMetatypeIsRegistered() {
         final Tad attribute = new Tad();
         attribute.setId(INT_ATTR);
@@ -180,6 +264,11 @@ public class LateResolvedBundleValidationTest {
 
     private void thenNoExceptionOccurred() {
         assertNull(this.occurredException);
+    }
+
+    private void thenFailedWith(final KuraErrorCode code) {
+        assertTrue(this.occurredException instanceof KuraException);
+        assertEquals(code, ((KuraException) this.occurredException).getCode());
     }
 
     private void thenConfigurationIsRemoved() {

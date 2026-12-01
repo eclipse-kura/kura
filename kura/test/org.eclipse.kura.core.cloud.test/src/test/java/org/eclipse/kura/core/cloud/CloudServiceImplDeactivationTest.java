@@ -21,7 +21,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Hashtable;
@@ -38,6 +37,7 @@ import org.eclipse.kura.core.data.DataServiceImpl;
 import org.eclipse.kura.message.KuraPayload;
 import org.eclipse.kura.system.SystemAdminService;
 import org.eclipse.kura.system.SystemService;
+import org.eclipse.kura.core.testutil.TestUtil;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentMatchers;
@@ -179,11 +179,8 @@ public class CloudServiceImplDeactivationTest {
         this.cloudService.setEventAdmin(mock(EventAdmin.class));
     }
 
-    private static ExecutorService getExecutor(CloudServiceImpl instance, String fieldName)
-            throws Exception {
-        Field field = CloudServiceImpl.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        return (ExecutorService) field.get(instance);
+    private static ExecutorService getExecutor(CloudServiceImpl instance, String fieldName) throws Exception {
+        return (ExecutorService) TestUtil.getFieldValue(instance, fieldName);
     }
 
     private Map<String, Object> getDefaultProperties() {

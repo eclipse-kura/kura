@@ -17,7 +17,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -27,12 +26,13 @@ import org.eclipse.kura.configuration.change.manager.ComponentsServiceTracker;
 import org.eclipse.kura.configuration.change.manager.ConfigurationChangeManager;
 import org.eclipse.kura.configuration.change.manager.ConfigurationChangeManagerOptions;
 import org.eclipse.kura.configuration.change.manager.test.mocks.MockCloudPublisher;
+import org.eclipse.kura.core.testutil.TestUtil;
 import org.junit.Before;
 import org.junit.Test;
 
 public class ConfigurationChangeManagerDeactivationTest {
 
-    private static final long SEND_DELAY_SEC = 2L;
+    private static final long SEND_DELAY_SEC = 1L;
 
     private final MockCloudPublisher mockPublisher = new MockCloudPublisher();
     private final ConfigurationChangeManager configurationChangeManager = new ConfigurationChangeManager();
@@ -76,9 +76,7 @@ public class ConfigurationChangeManagerDeactivationTest {
      */
 
     private void givenEnabledConfigurationChangeManager() throws Exception {
-        Field trackerField = ConfigurationChangeManager.class.getDeclaredField("serviceTracker");
-        trackerField.setAccessible(true);
-        trackerField.set(this.configurationChangeManager, mock(ComponentsServiceTracker.class));
+        TestUtil.setFieldValue(this.configurationChangeManager, "serviceTracker", mock(ComponentsServiceTracker.class));
 
         Map<String, Object> properties = new HashMap<>();
         properties.put(ConfigurationChangeManagerOptions.KEY_ENABLED, true);
@@ -108,10 +106,8 @@ public class ConfigurationChangeManagerDeactivationTest {
      */
 
     private void thenTheSendQueueExecutorIsTerminated() throws Exception {
-        Field executorField = ConfigurationChangeManager.class.getDeclaredField("scheduledSendQueueExecutor");
-        executorField.setAccessible(true);
-        ScheduledExecutorService executor =
-                (ScheduledExecutorService) executorField.get(this.configurationChangeManager);
+        ScheduledExecutorService executor = (ScheduledExecutorService) TestUtil
+                .getFieldValue(this.configurationChangeManager, "scheduledSendQueueExecutor");
 
         assertTrue(
                 "the send queue executor must not keep its thread alive after deactivate",

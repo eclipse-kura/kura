@@ -542,7 +542,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         List<ComponentConfiguration> configs = buildCurrentConfiguration(null);
 
-        return saveSnapshot(configs);
+        return createSnapshot(configs);
     }
 
     @Override
@@ -581,7 +581,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         if (!isLatestSnapshot(id)) {
-            saveSnapshot(snapshotConfigs.values());
+            createSnapshot(snapshotConfigs.values());
         }
     }
 
@@ -799,7 +799,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         if (takeSnapshot && configs != null && !configs.isEmpty()) {
-            saveSnapshot(configs);
+            createSnapshot(configs);
         }
 
         if (!causes.isEmpty()) {
@@ -1020,35 +1020,34 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private long saveSnapshot(Collection<? extends ComponentConfiguration> configs) throws KuraException {
-        List<ComponentConfiguration> configsToSave = configs.stream()
+    private long createSnapshot(Collection<? extends ComponentConfiguration> configs) throws KuraException {
+        final long sid = nextSnapshotId();
+        writeSnapshot(sid, toSnapshotContent(configs));
+        garbageCollectionOldSnapshots();
+        return sid;
+    }
+
+    private long nextSnapshotId() throws KuraException {
+        final long now = new Date().getTime();
+        final SortedSet<Long> snapshotIds = (SortedSet<Long>) getSnapshots();
+
+        if (snapshotIds == null || snapshotIds.isEmpty() || now > snapshotIds.last()) {
+            return now;
+        }
+
+        final long latestId = snapshotIds.last();
+        logger.warn("Snapshot ID: {} is in the past. Adjusting ID to: {} + 1", now, latestId);
+        return latestId + 1;
+    }
+
+    private static XmlComponentConfigurations toSnapshotContent(Collection<? extends ComponentConfiguration> configs) {
+        final List<ComponentConfiguration> configsToSave = configs.stream()
                 .map(cc -> new ComponentConfigurationImpl(cc.getPid(), null, cc.getConfigurationProperties()))
                 .collect(Collectors.toList());
 
-        // Build the XML structure
-        XmlComponentConfigurations conf = new XmlComponentConfigurations();
-        conf.setConfigurations(configsToSave);
-
-        // Write it to disk: marshall
-        long sid = new Date().getTime();
-
-        // Do not save the snapshot in the past
-        SortedSet<Long> snapshotIDs = (SortedSet<Long>) getSnapshots();
-        if (snapshotIDs != null && !snapshotIDs.isEmpty()) {
-            Long lastestID = snapshotIDs.last();
-
-            if (lastestID != null && sid <= lastestID) {
-                logger.warn("Snapshot ID: {} is in the past. Adjusting ID to: {} + 1", sid, lastestID);
-                sid = lastestID + 1;
-            }
-        }
-
-        // Write snapshot
-        writeSnapshot(sid, conf);
-
-        // Garbage Collector for number of Snapshots Saved
-        garbageCollectionOldSnapshots();
-        return sid;
+        final XmlComponentConfigurations content = new XmlComponentConfigurations();
+        content.setConfigurations(configsToSave);
+        return content;
     }
 
     private void writeSnapshot(long sid, XmlComponentConfigurations conf) throws KuraException {

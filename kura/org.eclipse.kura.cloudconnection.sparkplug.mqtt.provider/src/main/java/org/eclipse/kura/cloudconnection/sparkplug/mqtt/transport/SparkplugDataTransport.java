@@ -122,6 +122,7 @@ public class SparkplugDataTransport implements ConfigurableComponent, DataTransp
         logger.info("{} - Deactivating", this.kuraServicePid);
 
         disconnect(0);
+        closeClient();
 
         logger.info("{} - Deactivated", this.kuraServicePid);
     }

@@ -572,10 +572,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         deleteFactoryInstancesNotInSnapshot(causes, snapshotConfigs, currentConfigs);
         resetSingletonsNotInSnapshotToDefaults(causes, snapshotConfigs, currentConfigs);
-
-        for (final ComponentConfiguration snapshotConfig : snapshotConfigs.values()) {
-            manageSnapshotConfigs(causes, currentConfigs, snapshotConfig);
-        }
+        applySnapshotConfigs(causes, snapshotConfigs, currentConfigs);
 
         this.pendingDeletePids.clear();
 
@@ -1847,19 +1844,21 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void manageSnapshotConfigs(
+    private void applySnapshotConfigs(
             List<Throwable> causes,
-            final Map<String, Configuration> currentConfigs,
-            final ComponentConfiguration snapshotConfig) {
-        final Optional<Configuration> optionalCurrentConfig =
-                Optional.ofNullable(currentConfigs.get(snapshotConfig.getPid()));
+            final Map<String, ComponentConfiguration> snapshotConfigs,
+            final Map<String, Configuration> currentConfigs) {
+        for (final ComponentConfiguration snapshotConfig : snapshotConfigs.values()) {
+            final Optional<Configuration> optionalCurrentConfig =
+                    Optional.ofNullable(currentConfigs.get(snapshotConfig.getPid()));
 
-        try {
-            logger.info("Processing configuration rollback for component with pid {}...", snapshotConfig.getPid());
-            rollbackConfigurationInternal(snapshotConfig, optionalCurrentConfig);
-        } catch (IOException e) {
-            logger.warn("Failed to rollback configuration for pid {}", snapshotConfig.getPid(), e);
-            causes.add(e);
+            try {
+                logger.info("Processing configuration rollback for component with pid {}...", snapshotConfig.getPid());
+                rollbackConfigurationInternal(snapshotConfig, optionalCurrentConfig);
+            } catch (IOException e) {
+                logger.warn("Failed to rollback configuration for pid {}", snapshotConfig.getPid(), e);
+                causes.add(e);
+            }
         }
     }
 

@@ -230,7 +230,7 @@ We currently support two setups for Eclipse Kura™ development:
 Contributing
 ------------
 
-Contributing to Eclipse Kura™ is fun and easy! To start contributing you can follow our guide [here](CONTRIBUTING.md).
+Contributing to Eclipse Kura™ is fun and easy! To start contributing you can follow our guide [here](https://github.com/eclipse-kura/.github/blob/main/CONTRIBUTING.md).
 
 ### Acknowledgments
 

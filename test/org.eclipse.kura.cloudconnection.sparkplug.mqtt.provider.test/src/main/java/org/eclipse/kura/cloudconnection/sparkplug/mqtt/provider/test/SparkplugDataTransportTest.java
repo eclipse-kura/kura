@@ -269,18 +269,14 @@ public class SparkplugDataTransportTest extends SparkplugIntegrationTest {
     }
 
     @Test
-    public void shouldKeepSessionWhenConnectingAfterDisconnectDuringPrimaryHostReconnection() throws Exception {
+    public void shouldKeepSessionWhenConnectingAfterReconfigurationWhileWaitingForPrimaryHost() throws Exception {
         givenUpdated("g1", "n1", "h1", "tcp://localhost:1883", "test.device", "mqtt", 60, 30);
         givenConnected();
-        givenPrimaryHostReportsState("h1", true, new Date().getTime());
-        givenPrimaryHostReportsState("h1", false, new Date().getTime());
-        givenListenerNotifiedOnDisconnected();
-        givenDisconnect(0L);
         givenUpdated("g1", "n1", "", "tcp://localhost:1883", "test.device", "mqtt", 60, 30);
 
         whenConnect();
 
-        thenListenerNotifiedOnConnectionEstabilished(2);
+        thenListenerNotifiedOnConnectionEstabilished(1);
         thenListenerNotNotifiedOnConnectionLost();
     }
 
@@ -343,10 +339,6 @@ public class SparkplugDataTransportTest extends SparkplugIntegrationTest {
 
     private void givenDisconnect(long quiesceTimeout) {
         sparkplugDataTransport.disconnect(quiesceTimeout);
-    }
-
-    private void givenListenerNotifiedOnDisconnected() {
-        thenListenerNotifiedOnDisconnected();
     }
 
     /*

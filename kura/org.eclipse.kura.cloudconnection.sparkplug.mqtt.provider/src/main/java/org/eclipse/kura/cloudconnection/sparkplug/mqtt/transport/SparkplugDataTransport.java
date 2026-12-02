@@ -93,6 +93,7 @@ public class SparkplugDataTransport implements ConfigurableComponent, DataTransp
         logger.info("{} - Deactivating", this.kuraServicePid);
 
         disconnect(0);
+        closeClient();
 
         logger.info("{} - Deactivated", this.kuraServicePid);
     }
@@ -120,6 +121,7 @@ public class SparkplugDataTransport implements ConfigurableComponent, DataTransp
         }
 
         this.sessionId = getBrokerUrl() + "-" + getClientId();
+        closeClient();
         this.client = new SparkplugMqttClient(this.options, this, this.dataTransportListeners, this.sslManagerService);
 
         if (wasConnected) {
@@ -231,7 +233,6 @@ public class SparkplugDataTransport implements ConfigurableComponent, DataTransp
     @Override
     public void connectionLost(Throwable arg0) {
         logger.info("{} - Connection lost", this.kuraServicePid);
-        this.client.handleConnectionLost();
         this.dataTransportListeners.forEach(listener -> InvocationUtils.callSafely(listener::onConnectionLost, arg0));
     }
 
@@ -267,6 +268,13 @@ public class SparkplugDataTransport implements ConfigurableComponent, DataTransp
     private void checkConnected() throws KuraNotConnectedException {
         if (!isConnected()) {
             throw new KuraNotConnectedException("MQTT client is not connected");
+        }
+    }
+
+    private void closeClient() {
+        if (Objects.nonNull(this.client)) {
+            stopExecutorService();
+            this.client.close();
         }
     }
 

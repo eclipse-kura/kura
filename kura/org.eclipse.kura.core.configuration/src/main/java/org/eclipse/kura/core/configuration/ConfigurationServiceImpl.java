@@ -51,6 +51,7 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -115,6 +116,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
+    private static final AtomicReference<Bundle> FRAMEWORK_STOP_REQUESTED = new AtomicReference<>();
     static final String LATEST_SNAPSHOT_LOADED_PROPERTY = "org.eclipse.kura.core.configuration.latest.snapshot.loaded";
 
     private final AtomicBoolean latestSnapshotLoaded;
@@ -1738,14 +1740,23 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
 
-        try {
-            final Bundle systemBundle = this.bundleContext.getBundle(0);
-            if (systemBundle != null) {
-                systemBundle.stop();
-            }
-        } catch (final BundleException e) {
-            logger.error("Failed to stop OSGi framework after configuration validation failure", e);
+        final Bundle systemBundle = this.bundleContext.getBundle(0);
+
+        if (systemBundle == null || FRAMEWORK_STOP_REQUESTED.getAndSet(systemBundle) == systemBundle) {
+            return;
         }
+
+        final Thread stopThread = new Thread(
+                () -> {
+                    try {
+                        systemBundle.stop();
+                    } catch (final BundleException e) {
+                        logger.error("Failed to stop OSGi framework after configuration validation failure", e);
+                    }
+                },
+                "ConfigurationService framework stop");
+        stopThread.setDaemon(true);
+        stopThread.start();
     }
 
     private OCD getSnapshotOCD(final String pid, final Map<String, Object> properties) {

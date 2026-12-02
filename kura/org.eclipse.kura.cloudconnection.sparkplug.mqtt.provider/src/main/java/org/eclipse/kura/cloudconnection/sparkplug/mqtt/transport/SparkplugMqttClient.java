@@ -246,7 +246,8 @@ public class SparkplugMqttClient {
 
         private boolean awaitCompletion(IMqttToken token) {
             boolean wasInterrupted = false;
-            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(this.connectionTimeoutMs);
+            long deadline =
+                    System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SparkplugMqttClient.this.connectionTimeoutMs);
 
             while (!token.isComplete() && System.nanoTime() - deadline < 0) {
                 LockSupport.parkNanos(COMPLETION_POLL_INTERVAL_NANOS);
@@ -462,7 +463,7 @@ public class SparkplugMqttClient {
                 return false;
             }
 
-            synchronized (this) {
+            synchronized (SparkplugMqttClient.this) {
                 if (!isActiveClient(mqttClient)) {
                     return false;
                 }
@@ -473,7 +474,7 @@ public class SparkplugMqttClient {
         }
 
         private boolean isActiveClient(MqttAsyncClient mqttClient) {
-            boolean isActive = !this.closed && mqttClient == this.client;
+            boolean isActive = !SparkplugMqttClient.this.closed && mqttClient == SparkplugMqttClient.this.client;
 
             if (!isActive) {
                 logger.debug("Ignoring callback from inactive MQTT client {}", mqttClient.getClientId());

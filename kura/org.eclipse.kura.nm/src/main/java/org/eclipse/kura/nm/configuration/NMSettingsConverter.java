@@ -584,6 +584,8 @@ public class NMSettingsConverter {
         Optional<Integer> mtu = props.getOpt(Integer.class, KURA_PROPS_IPV4_MTU, deviceId);
         mtu.ifPresent(value -> settings.put("mtu", new Variant<>(new UInt32(value))));
 
+        settings.put("auto-config", new Variant<>(true));
+        
         return settings;
     }
 

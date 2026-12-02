@@ -1190,6 +1190,27 @@ public class NMSettingsConverterTest {
     }
 
     @Test
+    public void buildGsmSettingsShouldAlwaysEnableAutoConfig() {
+        givenMapWith("net.interface.ttyACM0.config.apn", "mobile.provider.com");
+        givenNetworkPropsCreatedWithTheMap(this.internetNetworkPropertiesInstanciationMap);
+
+        whenBuildGsmSettingsIsRunWith(this.networkProperties, "ttyACM0");
+
+        thenNoExceptionOccurred();
+        thenResultingMapContains("auto-config", true);
+    }
+
+    @Test
+    public void buildGsmSettingsShouldEnableAutoConfigWithNoArgument() {
+        givenNetworkPropsCreatedWithTheMap(this.internetNetworkPropertiesInstanciationMap);
+
+        whenBuildGsmSettingsIsRunWith(this.networkProperties, "ttyACM0");
+
+        thenNoExceptionOccurred();
+        thenResultingMapContains("auto-config", true);
+    }    
+    
+    @Test
     public void buildPPPSettingsShouldWorkWhenGivenOptionalLcpParameters() {
         givenMapWith("net.interface.ttyACM0.config.lcpEchoInterval", 30);
         givenMapWith("net.interface.ttyACM0.config.lcpEchoFailure", 5);

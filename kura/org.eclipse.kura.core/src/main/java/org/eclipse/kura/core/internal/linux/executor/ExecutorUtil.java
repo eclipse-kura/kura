@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -263,7 +262,6 @@ public class ExecutorUtil {
         int exitStatus = 0;
         logger.debug("Executing: {}", commandLine);
         try {
-            checkExecutable(command, executor, privileged);
             Map<String, String> environment = command.getEnvironment();
             if (environment != null && !environment.isEmpty()) {
                 Map<String, String> currentEnv = EnvironmentUtils.getProcEnvironment();
@@ -348,44 +346,6 @@ public class ExecutorUtil {
         return setsid;
     }
 
-    private void checkExecutable(Command command, Executor executor, boolean privileged) throws IOException {
-        if (!privileged
-                || command.isExecutedInAShell()
-                || !getProcessGroupLauncher().isPresent()) {
-            return;
-        }
-        String program = command.getCommandLine()[0];
-        List<Path> candidates = new ArrayList<>();
-        if (program.contains("/")) {
-            Path programPath = Paths.get(program);
-            File workingDir = executor.getWorkingDirectory();
-            candidates.add(
-                    programPath.isAbsolute() || workingDir == null
-                            ? programPath
-                            : workingDir.toPath().resolve(programPath));
-        } else {
-            String searchPath = getSearchPath(command);
-            for (String directory : searchPath.split(File.pathSeparator, -1)) {
-                candidates.add(Paths.get(directory.isEmpty() ? "." : directory, program));
-            }
-        }
-        if (candidates.stream().anyMatch(path -> Files.isRegularFile(path) && Files.isExecutable(path))) {
-            return;
-        }
-        boolean exists = candidates.stream().anyMatch(Files::exists);
-        throw new IOException("Cannot run program \"" + program + "\": "
-                + (exists ? "Permission denied" : "No such file or directory"));
-    }
-
-    private static String getSearchPath(Command command) {
-        Map<String, String> environment = command.getEnvironment();
-        String searchPath = environment != null ? environment.get("PATH") : null;
-        if (searchPath == null) {
-            searchPath = System.getenv("PATH");
-        }
-        return searchPath == null ? "" : searchPath;
-    }
-
     private void executeAsync(
             Command command,
             CommandLine commandLine,
@@ -404,7 +364,6 @@ public class ExecutorUtil {
 
         logger.debug("Executing: {}", commandLine);
         try {
-            checkExecutable(command, executor, privileged);
             Map<String, String> environment = command.getEnvironment();
             if (environment != null && !environment.isEmpty()) {
                 Map<String, String> currentEnv = EnvironmentUtils.getProcEnvironment();

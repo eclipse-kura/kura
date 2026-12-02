@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,11 +39,13 @@ import org.apache.commons.exec.ExecuteResultHandler;
 import org.apache.commons.exec.Executor;
 import org.eclipse.kura.executor.Command;
 import org.eclipse.kura.executor.CommandStatus;
+import org.junit.Assume;
 import org.junit.Test;
 
 public class ExecutorUtilFailureReportingTest {
 
     private static final int START_FAILURE_EXIT_VALUE = 1;
+    private static final int COMMAND_NOT_FOUND_EXIT_VALUE = 127;
     private static final String START_FAILURE = "Failed to start command: ";
     private static final String MISSING_EXECUTABLE = "/nonexistent/kura-missing-command";
     private static final String CALL_SITE_FAILURE_MESSAGE = "Working directory does not exist";
@@ -61,8 +64,33 @@ public class ExecutorUtilFailureReportingTest {
     private CommandStatus status;
 
     @Test
-    public void commandNotFoundSyncReportsCause() {
-        givenRealExecutor();
+    public void commandNotFoundThroughSetsidSyncReturnsCommandNotFound() {
+        givenRealExecutorWithSetsid();
+        givenCommand(MISSING_EXECUTABLE);
+        givenCallerErrorStream("");
+
+        whenExecutedSync();
+
+        thenExitCodeIs(COMMAND_NOT_FOUND_EXIT_VALUE);
+        thenErrorStreamContains(MISSING_EXECUTABLE);
+    }
+
+    @Test
+    public void commandNotFoundThroughSetsidAsyncCallsCallbackOnceWithCommandNotFound() {
+        givenRealExecutorWithSetsid();
+        givenCommand(MISSING_EXECUTABLE);
+        givenCallerErrorStream("");
+
+        whenExecutedAsync();
+
+        thenCallbackIsCalledOnce();
+        thenExitCodeIs(COMMAND_NOT_FOUND_EXIT_VALUE);
+        thenErrorStreamContains(MISSING_EXECUTABLE);
+    }
+
+    @Test
+    public void commandNotFoundWithoutSetsidSyncReportsCause() {
+        givenRealExecutorWithoutSetsid();
         givenCommand(MISSING_EXECUTABLE);
 
         whenExecutedSync();
@@ -73,8 +101,8 @@ public class ExecutorUtilFailureReportingTest {
     }
 
     @Test
-    public void commandNotFoundAsyncCallsCallbackOnceWithCause() {
-        givenRealExecutor();
+    public void commandNotFoundWithoutSetsidAsyncCallsCallbackOnceWithCause() {
+        givenRealExecutorWithoutSetsid();
         givenCommand(MISSING_EXECUTABLE);
 
         whenExecutedAsync();
@@ -190,6 +218,21 @@ public class ExecutorUtilFailureReportingTest {
 
     private void givenRealExecutor() {
         this.executorUtil = new ExecutorUtil();
+    }
+
+    private void givenRealExecutorWithSetsid() {
+        givenRealExecutor();
+        Assume.assumeTrue(this.executorUtil.getProcessGroupLauncher().isPresent());
+    }
+
+    private void givenRealExecutorWithoutSetsid() {
+        this.executorUtil = new ExecutorUtil() {
+
+            @Override
+            protected Optional<String> getProcessGroupLauncher() {
+                return Optional.empty();
+            }
+        };
     }
 
     private void givenMockedExecutor() {

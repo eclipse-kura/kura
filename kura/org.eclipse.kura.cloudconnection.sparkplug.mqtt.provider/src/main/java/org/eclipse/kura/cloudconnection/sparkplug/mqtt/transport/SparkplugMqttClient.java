@@ -25,8 +25,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
 import javax.net.SocketFactory;
 import org.eclipse.kura.KuraConnectException;
 import org.eclipse.kura.cloudconnection.sparkplug.mqtt.message.SparkplugPayloads;
@@ -48,7 +46,6 @@ import org.slf4j.LoggerFactory;
 public class SparkplugMqttClient {
 
     private static final Logger logger = LoggerFactory.getLogger(SparkplugMqttClient.class);
-    private static final long COMPLETION_POLL_INTERVAL_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
 
     private List<String> servers;
     private Iterator<String> serversIterator;
@@ -156,20 +153,22 @@ public class SparkplugMqttClient {
                 throw new KuraConnectException(e, "Reconnection aborted: interrupted while waiting to reconnect");
             }
 
+            MqttAsyncClient previousClient = SparkplugMqttClient.this.client;
             MqttAsyncClient newClient =
                     new MqttAsyncClient(getNextServer(), SparkplugMqttClient.this.clientId, new MemoryPersistence());
             newClient.setCallback(new ClientCallback(newClient));
+            SparkplugMqttClient.this.client = newClient;
 
-            IMqttToken token = null;
             try {
-                token = newClient.connect(SparkplugMqttClient.this.options);
-                token.waitForCompletion(SparkplugMqttClient.this.connectionTimeoutMs);
+                newClient
+                        .connect(SparkplugMqttClient.this.options)
+                        .waitForCompletion(SparkplugMqttClient.this.connectionTimeoutMs);
             } catch (MqttException e) {
-                discardClient(newClient, token);
+                SparkplugMqttClient.this.client = previousClient;
+                closeClient(newClient);
                 throw e;
             }
 
-            SparkplugMqttClient.this.client = newClient;
             logger.debug("Client connected");
         }
 
@@ -180,20 +179,6 @@ public class SparkplugMqttClient {
             }
 
             logger.debug("Client disconnected");
-        }
-
-        private void discardClient(MqttAsyncClient mqttClient, IMqttToken connectToken) {
-            boolean wasInterrupted = Thread.interrupted();
-
-            if (Objects.nonNull(connectToken)) {
-                wasInterrupted |= awaitCompletion(connectToken);
-            }
-
-            closeClient(mqttClient);
-
-            if (wasInterrupted) {
-                Thread.currentThread().interrupt();
-            }
         }
 
         private void setWillMessage() {
@@ -242,19 +227,6 @@ public class SparkplugMqttClient {
             } else {
                 SparkplugMqttClient.this.options.setSocketFactory(SocketFactory.getDefault());
             }
-        }
-
-        private boolean awaitCompletion(IMqttToken token) {
-            boolean wasInterrupted = false;
-            long deadline =
-                    System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SparkplugMqttClient.this.connectionTimeoutMs);
-
-            while (!token.isComplete() && System.nanoTime() - deadline < 0) {
-                LockSupport.parkNanos(COMPLETION_POLL_INTERVAL_NANOS);
-                wasInterrupted |= Thread.interrupted();
-            }
-
-            return wasInterrupted;
         }
     }
 
@@ -486,10 +458,12 @@ public class SparkplugMqttClient {
 
     private void closeClient(MqttAsyncClient mqttClient) {
         try {
-            if (mqttClient.isConnected()) {
-                mqttClient.disconnect(0).waitForCompletion(this.connectionTimeoutMs);
-            }
+            mqttClient.disconnectForcibly(0, this.connectionTimeoutMs, mqttClient.isConnected());
+        } catch (MqttException e) {
+            logger.warn("Error disconnecting MQTT client {}", mqttClient.getClientId(), e);
+        }
 
+        try {
             mqttClient.close();
         } catch (MqttException e) {
             logger.warn("Error closing MQTT client {}", mqttClient.getClientId(), e);

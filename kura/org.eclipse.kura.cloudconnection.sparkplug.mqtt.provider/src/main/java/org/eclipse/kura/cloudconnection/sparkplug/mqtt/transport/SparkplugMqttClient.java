@@ -243,6 +243,18 @@ public class SparkplugMqttClient {
                 SparkplugMqttClient.this.options.setSocketFactory(SocketFactory.getDefault());
             }
         }
+
+        private boolean awaitCompletion(IMqttToken token) {
+            boolean wasInterrupted = false;
+            long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(this.connectionTimeoutMs);
+
+            while (!token.isComplete() && System.nanoTime() - deadline < 0) {
+                LockSupport.parkNanos(COMPLETION_POLL_INTERVAL_NANOS);
+                wasInterrupted |= Thread.interrupted();
+            }
+
+            return wasInterrupted;
+        }
     }
 
     private class Terminated extends SessionStatus {
@@ -459,28 +471,16 @@ public class SparkplugMqttClient {
                 return true;
             }
         }
-    }
 
-    private boolean isActiveClient(MqttAsyncClient mqttClient) {
-        boolean isActive = !this.closed && mqttClient == this.client;
+        private boolean isActiveClient(MqttAsyncClient mqttClient) {
+            boolean isActive = !this.closed && mqttClient == this.client;
 
-        if (!isActive) {
-            logger.debug("Ignoring callback from inactive MQTT client {}", mqttClient.getClientId());
+            if (!isActive) {
+                logger.debug("Ignoring callback from inactive MQTT client {}", mqttClient.getClientId());
+            }
+
+            return isActive;
         }
-
-        return isActive;
-    }
-
-    private boolean awaitCompletion(IMqttToken token) {
-        boolean wasInterrupted = false;
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(this.connectionTimeoutMs);
-
-        while (!token.isComplete() && System.nanoTime() - deadline < 0) {
-            LockSupport.parkNanos(COMPLETION_POLL_INTERVAL_NANOS);
-            wasInterrupted |= Thread.interrupted();
-        }
-
-        return wasInterrupted;
     }
 
     private void closeClient(MqttAsyncClient mqttClient) {

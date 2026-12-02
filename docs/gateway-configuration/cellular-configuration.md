@@ -27,9 +27,7 @@ The **Cellular** tab contains the following configuration parameters:
 
 - **APN**: defines the modem access point name.
 
-    This is an optional parameter. If left empty, the value is automatically picked up from the 
-    Mobile Broadband Provider the modem is registered to. If a value is filled, the APN value is explicitly 
-    configured.
+    This is an optional parameter. If a value is filled, the APN value is explicitly configured. If left empty, the APN is automatically retrieved as described in [APN automatic configuration](#apn-automatic-configuration).
 
     To avoid misconfiguration issues, it is strongly recommended to set it manually.
 
@@ -59,6 +57,22 @@ The **Cellular** tab contains the following configuration parameters:
 - **LCP Echo Interval**: when a PPP connection is used, sets the _lcp-echo-interval_ option of the PPP daemon. If set to a positive number, the modem sends LCP echo request to the peer at the specified number of seconds. To disable this option, set it to zero. This option may be used with the _lcp-echo-failure_ option to detect that the peer is no longer connected.
 
 - **LCP Echo Failure**: when a PPP connection is used, sets the _lcp-echo-failure_ option of the PPP daemon. If set to a positive number, the modem presumes the peer to be dead if a specified number of LCP echo-requests are sent without receiving a valid LCP echo-reply. To disable this option, set it to zero.
+
+#### APN automatic configuration
+
+Kura always enables the [NetworkManager `gsm.auto-config` option](https://networkmanager.dev/docs/api/latest/settings-gsm.html) on the cellular connection. When the **APN**, **Username** and **Password** fields are all empty, NetworkManager retrieves the connection parameters as follows:
+
+1. It waits until the modem is registered to the cellular network.
+2. It reads the operator code (MCC + MNC) of the registered network from ModemManager.
+3. It searches the [Mobile Broadband Provider Info](https://gitlab.gnome.org/GNOME/mobile-broadband-provider-info) database for an operator with that code and takes the first APN marked for `internet` usage.
+4. It uses that APN, together with the username and password stored in the database for it, to establish the data connection. If the database entry has a blank APN, the subscription's default APN is used.
+
+If the operator code cannot be determined, or the database has no matching `internet` APN, the connection attempt fails with an *APN not found* error in the NetworkManager logs. In this case, set the APN manually.
+
+If any of the **APN**, **Username** or **Password** fields is filled, NetworkManager disables the automatic configuration and uses only the values set in Kura. For example, if you set only a username, the connection uses that username with an empty APN instead of retrieving the APN from the database. To use the automatic configuration, leave all three fields empty.
+
+!!! note
+    The automatic configuration requires NetworkManager 1.22 or later and the `mobile-broadband-provider-info` package installed on the device. The database may be outdated or may list several APNs for the same operator (for example, for different subscription plans or for M2M/IoT SIMs). Check that the retrieved APN is the right one for your SIM, or set the APN manually.
 
 #### Cellular automatic reconnection
 

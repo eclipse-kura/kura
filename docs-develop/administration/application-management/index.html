@@ -5942,6 +5942,10 @@ You are viewing the documentation relative to the develop branch or to an outdat
 <p><img alt="" src="../images/packageInstall.png" /></p>
 <p>Upon a successful installation, the new component appears in the Services list (shown as the <em>Heater</em> example in these screen captures). Its configuration may be modified according to the defined parameters as shown the <em>Heater</em> display that follows.</p>
 <p><img alt="" src="../images/packageConfig.png" /></p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>When installing a deployment package from a remote URL protected with HTTP Basic Authentication, credentials can be embedded in the URL (e.g. <code>https://username:password@host/path/to/package.dp</code>). Reserved characters inside the username or password (such as <code>@</code>, <code>/</code>, <code>?</code>, <code>#</code>) must be percent-encoded according to RFC 3986 (for example, <code>@</code> as <code>%40</code>). Credentials are not forwarded across HTTP redirects, and HTTPS is recommended (sending credentials over plain HTTP logs a warning).</p>
+</div>
 <h2 id="download-size-limit">Download Size Limit</h2>
 <p>The size of the files transferred to Kura, either downloaded from a remote server (e.g. using HTTP or HTTPS) or uploaded through the Kura Gateway Administration Console, is limited by the <code>file.transfer.size.max</code> Kura property. The limit applies to:</p>
 <ul>

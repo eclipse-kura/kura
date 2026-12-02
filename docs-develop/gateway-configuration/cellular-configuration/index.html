@@ -926,6 +926,17 @@ You are viewing the documentation relative to the develop branch or to an outdat
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#apn-automatic-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        APN automatic configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cellular-automatic-reconnection" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5885,6 +5896,17 @@ You are viewing the documentation relative to the develop branch or to an outdat
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#apn-automatic-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        APN automatic configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cellular-automatic-reconnection" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5963,9 +5985,7 @@ You are viewing the documentation relative to the develop branch or to an outdat
 </li>
 <li>
 <p><strong>APN</strong>: defines the modem access point name.</p>
-<p>This is an optional parameter. If left empty, the value is automatically picked up from the 
-Mobile Broadband Provider the modem is registered to. If a value is filled, the APN value is explicitly 
-configured.</p>
+<p>This is an optional parameter. If a value is filled, the APN value is explicitly configured. If left empty, the APN is automatically retrieved as described in <a href="#apn-automatic-configuration">APN automatic configuration</a>.</p>
 <p>To avoid misconfiguration issues, it is strongly recommended to set it manually.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -6007,6 +6027,20 @@ configured.</p>
 <p><strong>LCP Echo Failure</strong>: when a PPP connection is used, sets the <em>lcp-echo-failure</em> option of the PPP daemon. If set to a positive number, the modem presumes the peer to be dead if a specified number of LCP echo-requests are sent without receiving a valid LCP echo-reply. To disable this option, set it to zero.</p>
 </li>
 </ul>
+<h4 id="apn-automatic-configuration">APN automatic configuration</h4>
+<p>Kura always enables the <a href="https://networkmanager.dev/docs/api/latest/settings-gsm.html">NetworkManager <code>gsm.auto-config</code> option</a> on the cellular connection. When the <strong>APN</strong>, <strong>Username</strong> and <strong>Password</strong> fields are all empty, NetworkManager retrieves the connection parameters as follows:</p>
+<ol>
+<li>It waits until the modem is registered to the cellular network.</li>
+<li>It reads the operator code (MCC + MNC) of the registered network from ModemManager.</li>
+<li>It searches the <a href="https://gitlab.gnome.org/GNOME/mobile-broadband-provider-info">Mobile Broadband Provider Info</a> database for an operator with that code and takes the first APN marked for <code>internet</code> usage.</li>
+<li>It uses that APN, together with the username and password stored in the database for it, to establish the data connection. If the database entry has a blank APN, the subscription's default APN is used.</li>
+</ol>
+<p>If the operator code cannot be determined, or the database has no matching <code>internet</code> APN, the connection attempt fails with an <em>APN not found</em> error in the NetworkManager logs. In this case, set the APN manually.</p>
+<p>If any of the <strong>APN</strong>, <strong>Username</strong> or <strong>Password</strong> fields is filled, NetworkManager disables the automatic configuration and uses only the values set in Kura. For example, if you set only a username, the connection uses that username with an empty APN instead of retrieving the APN from the database. To use the automatic configuration, leave all three fields empty.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The automatic configuration requires NetworkManager 1.22 or later and the <code>mobile-broadband-provider-info</code> package installed on the device. The database may be outdated or may list several APNs for the same operator (for example, for different subscription plans or for M2M/IoT SIMs). Check that the retrieved APN is the right one for your SIM, or set the APN manually.</p>
+</div>
 <h4 id="cellular-automatic-reconnection">Cellular automatic reconnection</h4>
 <p>When the <strong>Reopen Connection On Termination</strong> is enabled, Kura will keep trying to establish a cellular connection if it is unsuccessful or terminated. The <strong>Connection Attempts Retry Delay</strong> option specifies the time interval between consecutive connection attempts, while the <strong>Connection Attempts</strong> specifies the maximum number of attempts before giving up. If the maximum attempts limit is reached, Kura will restart the process after a grace time. The number of attempts and the delay determines the grace time with the following formula:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>"Grace Time" = "Connection Attempts Retry Delay" x "Connection Attempts" [s]

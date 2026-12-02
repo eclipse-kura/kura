@@ -569,12 +569,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<Throwable> causes = new ArrayList<>();
         final Map<String, ComponentConfiguration> snapshotConfigs = getSnapshotConfigs(id);
         final Map<String, Configuration> currentConfigs = getCurrentConfigs();
-        Iterator<Entry<String, Configuration>> currentConfigsIterator =
-                currentConfigs.entrySet().iterator();
 
-        while (currentConfigsIterator.hasNext()) {
-            manageCurrentConfigs(causes, snapshotConfigs, currentConfigsIterator);
-        }
+        deleteFactoryInstancesNotInSnapshot(causes, snapshotConfigs, currentConfigs);
+        resetSingletonsNotInSnapshotToDefaults(causes, snapshotConfigs, currentConfigs);
 
         for (final ComponentConfiguration snapshotConfig : snapshotConfigs.values()) {
             manageSnapshotConfigs(causes, currentConfigs, snapshotConfig);
@@ -1866,40 +1863,57 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void manageCurrentConfigs(
+    private void deleteFactoryInstancesNotInSnapshot(
             List<Throwable> causes,
             final Map<String, ComponentConfiguration> snapshotConfigs,
-            Iterator<Entry<String, Configuration>> currentConfigsIterator) {
-        final Entry<String, Configuration> currentConfigEntry = currentConfigsIterator.next();
-        final Optional<ComponentConfiguration> optionalSnapshotConfig =
-                Optional.ofNullable(snapshotConfigs.get(currentConfigEntry.getKey()));
+            final Map<String, Configuration> currentConfigs) {
+        final Iterator<Entry<String, Configuration>> currentConfigsIterator =
+                currentConfigs.entrySet().iterator();
 
-        if (!isFactoryComponent(currentConfigEntry)) {
+        while (currentConfigsIterator.hasNext()) {
+            final Entry<String, Configuration> currentConfigEntry = currentConfigsIterator.next();
 
-            if (!optionalSnapshotConfig.isPresent() && this.allActivatedPids.contains(currentConfigEntry.getKey())) {
+            if (isFactoryComponent(currentConfigEntry)
+                    && !isSameFactoryInstanceInSnapshot(currentConfigEntry, snapshotConfigs)) {
                 try {
-                    rollbackToDefaultConfig(currentConfigEntry);
+                    deleteFactoryComponent(currentConfigsIterator, currentConfigEntry);
                 } catch (IOException e) {
-                    logger.warn("Failed to revert to factory configuration {}", currentConfigEntry.getKey(), e);
+                    logger.warn("Failed to delete configuration {}", currentConfigEntry.getKey(), e);
                     causes.add(e);
                 }
             }
+        }
+    }
 
-        } else if (!optionalSnapshotConfig.isPresent()
-                || !Objects.equals(
-                        currentConfigEntry.getValue().getFactoryPid(),
-                        optionalSnapshotConfig
-                                .get()
-                                .getConfigurationProperties()
-                                .get(ConfigurationAdmin.SERVICE_FACTORYPID))) {
+    private void resetSingletonsNotInSnapshotToDefaults(
+            List<Throwable> causes,
+            final Map<String, ComponentConfiguration> snapshotConfigs,
+            final Map<String, Configuration> currentConfigs) {
+        for (final Entry<String, Configuration> currentConfigEntry : currentConfigs.entrySet()) {
+            final String pid = currentConfigEntry.getKey();
 
-            try {
-                deleteFactoryComponent(currentConfigsIterator, currentConfigEntry);
-            } catch (IOException e) {
-                logger.warn("Failed to delete configuration {}", currentConfigEntry.getKey(), e);
-                causes.add(e);
+            if (!isFactoryComponent(currentConfigEntry)
+                    && !snapshotConfigs.containsKey(pid)
+                    && this.allActivatedPids.contains(pid)) {
+                try {
+                    rollbackToDefaultConfig(currentConfigEntry);
+                } catch (IOException e) {
+                    logger.warn("Failed to revert to factory configuration {}", pid, e);
+                    causes.add(e);
+                }
             }
         }
+    }
+
+    private boolean isSameFactoryInstanceInSnapshot(
+            final Entry<String, Configuration> currentConfigEntry,
+            final Map<String, ComponentConfiguration> snapshotConfigs) {
+        final ComponentConfiguration snapshotConfig = snapshotConfigs.get(currentConfigEntry.getKey());
+
+        return snapshotConfig != null
+                && Objects.equals(
+                        currentConfigEntry.getValue().getFactoryPid(),
+                        snapshotConfig.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID));
     }
 
     private void rollbackConfigurationInternal(

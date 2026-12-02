@@ -21,6 +21,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
 import java.util.ArrayList;
@@ -184,7 +185,7 @@ public class ConfigurationServiceReactivationTest {
     }
 
     private void thenFrameworkShutdownWasRequested() throws Exception {
-        verify(this.isolated.getSystemBundle()).stop();
+        verify(this.isolated.getSystemBundle(), timeout(5000)).stop();
     }
 
     private void thenFrameworkShutdownWasNotRequested() throws Exception {

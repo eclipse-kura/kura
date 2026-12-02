@@ -25,8 +25,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -36,6 +39,8 @@ import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -61,6 +66,8 @@ public class StartupSnapshotValidationTest {
     private final List<ComponentConfiguration> snapshot = new ArrayList<>();
     private IsolatedConfigurationService isolated;
     private Exception occurredException;
+    private long activationMillis;
+    private final CountDownLatch frameworkStopReleased = new CountDownLatch(1);
 
     @Test
     public void invalidSnapshotStopsFrameworkAndPushesNothingWhenValidationIsEnabled() throws Throwable {
@@ -74,6 +81,33 @@ public class StartupSnapshotValidationTest {
         thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
         thenFrameworkShutdownWasRequested();
         thenNoConfigurationWasPushed();
+    }
+
+    @Test(timeout = 30000)
+    public void frameworkStopDoesNotBlockTheActivation() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenFrameworkStopBlocks();
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 11);
+        givenSnapshotIsSaved();
+
+        whenServiceIsActivated();
+
+        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenActivationTookLessThanMillis(5000);
+        thenFrameworkShutdownWasRequested();
+    }
+
+    @Test
+    public void frameworkStopIsRequestedOnceWhenTheActivationIsRetried() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 11);
+        givenSnapshotIsSaved();
+        givenServiceActivationFailed();
+
+        whenServiceIsActivated();
+
+        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenFrameworkShutdownWasRequestedOnce();
     }
 
     @Test
@@ -267,6 +301,8 @@ public class StartupSnapshotValidationTest {
 
     @After
     public void closeIsolatedConfigurationService() throws Exception {
+        this.frameworkStopReleased.countDown();
+
         if (this.isolated != null) {
             this.isolated.close();
         }
@@ -324,16 +360,33 @@ public class StartupSnapshotValidationTest {
         this.isolated.saveSnapshot(Collections.singletonList(new ComponentConfigurationImpl(pid, null, properties)));
     }
 
+    private void givenFrameworkStopBlocks() throws Exception {
+        doAnswer(invocation -> {
+            this.frameworkStopReleased.await();
+            return null;
+        }).when(this.isolated.getSystemBundle()).stop();
+    }
+
+    private void givenServiceActivationFailed() {
+        whenServiceIsActivated();
+        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        this.occurredException = null;
+    }
+
     private void givenServiceIsActivated() throws Exception {
         this.isolated.activate();
     }
 
     private void whenServiceIsActivated() {
+        final long start = System.nanoTime();
+
         try {
             this.isolated.activate();
         } catch (final Exception e) {
             this.occurredException = e;
         }
+
+        this.activationMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
     }
 
     private void whenServiceIsReactivated() {
@@ -385,7 +438,17 @@ public class StartupSnapshotValidationTest {
     }
 
     private void thenFrameworkShutdownWasRequested() throws Exception {
-        verify(this.isolated.getSystemBundle()).stop();
+        verify(this.isolated.getSystemBundle(), timeout(5000)).stop();
+    }
+
+    private void thenActivationTookLessThanMillis(final long millis) {
+        assertTrue("the activation took " + this.activationMillis + " ms", this.activationMillis < millis);
+    }
+
+    private void thenFrameworkShutdownWasRequestedOnce() throws Exception {
+        verify(this.isolated.getSystemBundle(), timeout(5000)).stop();
+        Thread.sleep(1000);
+        verify(this.isolated.getSystemBundle(), times(1)).stop();
     }
 
     private void thenFrameworkShutdownWasNotRequested() throws Exception {

@@ -353,6 +353,10 @@ public class SparkplugMqttClient {
     }
 
     public synchronized void establishSession(boolean shouldConnectClient) throws KuraConnectException {
+        if (this.closed) {
+            throw new KuraConnectException("Sparkplug MQTT client is closed");
+        }
+
         logger.debug("Requested session establishment");
         doSessionTransition(this.sessionStatus.establishSession(shouldConnectClient));
     }

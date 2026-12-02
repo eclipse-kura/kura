@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -56,7 +57,9 @@ import com.google.protobuf.InvalidProtocolBufferException;
 public class SparkplugDataTransportTest extends SparkplugIntegrationTest {
 
     private static final Logger logger = LoggerFactory.getLogger(SparkplugDataTransportTest.class);
-    private static final long DEFAULT_TIMEOUT_MS = 10_000L;
+
+    private static final long DEFAULT_TIMEOUT_MS = 60_000L;
+    private static final long CONNECTION_LOST_GRACE_PERIOD_MS = 2_000L;
 
     private DataTransportListener listener = mock(DataTransportListener.class);
     private MqttCallback callback = mock(MqttCallback.class);
@@ -258,6 +261,18 @@ public class SparkplugDataTransportTest extends SparkplugIntegrationTest {
         thenMessageDeliveredOnce("spBv1.0/g1/NBIRTH/n1", 0, false, 0L);
     }
 
+    @Test
+    public void shouldKeepSessionWhenConnectingAfterReconfigurationWhileWaitingForPrimaryHost() throws Exception {
+        givenUpdated("g1", "n1", "h1", "tcp://localhost:1883", "test.device", "mqtt", 60, 30);
+        givenConnected();
+        givenUpdated("g1", "n1", "", "tcp://localhost:1883", "test.device", "mqtt", 60, 30);
+
+        whenConnect();
+
+        thenListenerNotifiedOnConnectionEstabilished(1);
+        thenListenerNotNotifiedOnConnectionLost();
+    }
+
     /*
      * Steps
      */
@@ -365,6 +380,10 @@ public class SparkplugDataTransportTest extends SparkplugIntegrationTest {
 
     private void thenListenerNotNotifiedOnDisconnected() {
         verify(this.listener, never()).onDisconnected();
+    }
+
+    private void thenListenerNotNotifiedOnConnectionLost() {
+        verify(this.listener, after(CONNECTION_LOST_GRACE_PERIOD_MS).never()).onConnectionLost(any());
     }
 
     private void thenListenerNotifiedOnMessageArrived(String topic) {

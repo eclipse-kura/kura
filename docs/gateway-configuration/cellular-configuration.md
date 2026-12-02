@@ -60,7 +60,7 @@ The **Cellular** tab contains the following configuration parameters:
 
 #### APN automatic configuration
 
-Kura always enables the NetworkManager `gsm.auto-config` option on the cellular connection. When the **APN**, **Username** and **Password** fields are all empty, NetworkManager retrieves the connection parameters as follows:
+Kura always enables the [NetworkManager `gsm.auto-config` option](https://networkmanager.dev/docs/api/latest/settings-gsm.html) on the cellular connection. When the **APN**, **Username** and **Password** fields are all empty, NetworkManager retrieves the connection parameters as follows:
 
 1. It waits until the modem is registered to the cellular network.
 2. It reads the operator code (MCC + MNC) of the registered network from ModemManager.

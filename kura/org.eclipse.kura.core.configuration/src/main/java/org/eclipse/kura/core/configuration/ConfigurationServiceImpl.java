@@ -2024,6 +2024,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private Map<String, ComponentConfiguration> loadSnapshotConfigsByPid(long id) throws KuraException {
         XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(id);
+        if (xmlConfigs == null) {
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
+        }
         List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
 
         return ComponentUtil.toMap(configs);

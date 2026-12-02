@@ -57,8 +57,7 @@ import com.google.protobuf.InvalidProtocolBufferException;
 public class SparkplugDataTransportTest extends SparkplugIntegrationTest {
 
     private static final Logger logger = LoggerFactory.getLogger(SparkplugDataTransportTest.class);
-
-    private static final long DEFAULT_TIMEOUT_MS = 60_000L;
+    private static final long DEFAULT_TIMEOUT_MS = 10_000L;
     private static final long CONNECTION_LOST_GRACE_PERIOD_MS = 2_000L;
 
     private DataTransportListener listener = mock(DataTransportListener.class);

@@ -580,9 +580,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throw new KuraPartialSuccessException("Rollback", causes);
         }
 
-        final SortedSet<Long> snapshotIds = getSnapshotsInternal();
-
-        if (snapshotIds.isEmpty() || id != snapshotIds.last()) {
+        if (!isLatestSnapshot(id)) {
             saveSnapshot(snapshotConfigs.values());
         }
     }
@@ -1913,6 +1911,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 && Objects.equals(
                         currentConfigEntry.getValue().getFactoryPid(),
                         snapshotConfig.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID));
+    }
+
+    private boolean isLatestSnapshot(long id) {
+        final SortedSet<Long> snapshotIds = getSnapshotsInternal();
+
+        return !snapshotIds.isEmpty() && snapshotIds.last() == id;
     }
 
     private void rollbackConfigurationInternal(

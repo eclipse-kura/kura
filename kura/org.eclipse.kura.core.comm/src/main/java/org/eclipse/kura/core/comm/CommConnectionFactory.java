@@ -17,19 +17,15 @@ package org.eclipse.kura.core.comm;
 import static org.eclipse.kura.comm.CommURI.parseString;
 
 import java.io.IOException;
-
 import javax.microedition.io.Connection;
-
+import org.osgi.service.component.annotations.Component;
 import org.osgi.service.io.ConnectionFactory;
 
-import org.osgi.service.component.annotations.Component;
 @Component(
-    name = "org.eclipse.kura.core.comm.CommConnectionFactory",
-    xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
-    service = { org.osgi.service.io.ConnectionFactory.class },
-    property = {
-        "service.pid=org.eclipse.kura.core.comm.CommConnectionFactory",
-        "io.scheme=comm"})
+        name = "org.eclipse.kura.core.comm.CommConnectionFactory",
+        xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
+        service = {org.osgi.service.io.ConnectionFactory.class},
+        property = {"service.pid=org.eclipse.kura.core.comm.CommConnectionFactory", "io.scheme=comm"})
 public class CommConnectionFactory implements ConnectionFactory {
 
     @Override

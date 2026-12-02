@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
@@ -174,7 +173,8 @@ public class ExpiredCrlTest extends CrlKeystoreServiceTestBase {
     }
 
     private static Set<String> issuersOf(final Collection<? extends CRL> crls) {
-        return crls.stream().map(c -> ((X509CRL) c).getIssuerX500Principal().getName())
+        return crls.stream()
+                .map(c -> ((X509CRL) c).getIssuerX500Principal().getName())
                 .collect(Collectors.toSet());
     }
 }

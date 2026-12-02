@@ -21,7 +21,6 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-
 import org.apache.commons.exec.CommandLine;
 import org.apache.commons.exec.DefaultExecutor;
 import org.apache.commons.exec.ExecuteException;
@@ -49,7 +48,7 @@ public class ExecutorUtilTimeoutTest {
             return ExecutorUtilTimeoutTest.this.executor;
         }
     };
-    private final Command command = new Command(new String[] { "sleep", "10" });
+    private final Command command = new Command(new String[] {"sleep", "10"});
     private CommandStatus status;
 
     @Test
@@ -169,9 +168,11 @@ public class ExecutorUtilTimeoutTest {
         try {
             when(this.executor.execute(any(CommandLine.class))).thenThrow(failure);
             doAnswer(invocation -> {
-                invocation.<ExecuteResultHandler> getArgument(1).onProcessFailed(failure);
-                return null;
-            }).when(this.executor).execute(any(CommandLine.class), any(ExecuteResultHandler.class));
+                        invocation.<ExecuteResultHandler>getArgument(1).onProcessFailed(failure);
+                        return null;
+                    })
+                    .when(this.executor)
+                    .execute(any(CommandLine.class), any(ExecuteResultHandler.class));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

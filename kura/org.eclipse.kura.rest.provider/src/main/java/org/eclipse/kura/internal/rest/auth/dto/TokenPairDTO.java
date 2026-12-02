@@ -12,7 +12,9 @@
  *******************************************************************************/
 package org.eclipse.kura.internal.rest.auth.dto;
 
-public record TokenPairDTO(String tokenType, String accessToken, long accessTokenExpiresInSeconds,
-        String refreshToken, long refreshTokenExpiresInSeconds) {
-
-}
+public record TokenPairDTO(
+        String tokenType,
+        String accessToken,
+        long accessTokenExpiresInSeconds,
+        String refreshToken,
+        long refreshTokenExpiresInSeconds) {}

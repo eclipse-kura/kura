@@ -14,7 +14,6 @@
 package org.eclipse.kura.rest.provider.test.jwt;
 
 import java.util.Map;
-
 import org.eclipse.kura.rest.provider.test.util.AbstractJwtRestScenario;
 import org.junit.Test;
 

@@ -14,7 +14,6 @@
 package org.eclipse.kura.container.orchestration.provider.impl.enforcement;
 
 import java.util.Set;
-
 import org.eclipse.kura.audit.AuditContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,34 +26,34 @@ final class EnforcementAudit {
     private static final String FAILURE = "{} ContainerOrchestrationService - Failure - ";
 
     private static final String ENFORCEMENT_STARTED = SUCCESS + "Enforcement started with {} allowlist entries";
-    private static final String ENFORCEMENT_START_FAILED = FAILURE
-            + "Enforcement failed to start, containers are not checked against the allowlist";
+    private static final String ENFORCEMENT_START_FAILED =
+            FAILURE + "Enforcement failed to start, containers are not checked against the allowlist";
     private static final String ENFORCEMENT_STOPPED = SUCCESS + "Enforcement stopped";
 
-    private static final String MONITOR_CONNECTION_FAILED = FAILURE
-            + "Enforcement monitor failed to connect, retrying in {} seconds";
+    private static final String MONITOR_CONNECTION_FAILED =
+            FAILURE + "Enforcement monitor failed to connect, retrying in {} seconds";
     private static final String MONITOR_CONNECTED = SUCCESS + "Enforcement monitor connected";
-    private static final String MONITOR_TERMINATED = FAILURE
-            + "Enforcement monitor terminated unexpectedly, restarting it in {} seconds";
+    private static final String MONITOR_TERMINATED =
+            FAILURE + "Enforcement monitor terminated unexpectedly, restarting it in {} seconds";
     private static final String MONITOR_RESTARTED = SUCCESS + "Enforcement monitor restarted";
 
-    private static final String SWEEP_FAILED = FAILURE
-            + "Enforcement check on running containers failed, retrying in {} seconds";
+    private static final String SWEEP_FAILED =
+            FAILURE + "Enforcement check on running containers failed, retrying in {} seconds";
 
-    private static final String CONTAINER_ALLOWED = SUCCESS + "Enforcement allowed container {} with allowed digests {}";
-    private static final String CONTAINER_REJECTED = FAILURE
-            + "Enforcement rejected container {} with image digests {}, removing it";
+    private static final String CONTAINER_ALLOWED =
+            SUCCESS + "Enforcement allowed container {} with allowed digests {}";
+    private static final String CONTAINER_REJECTED =
+            FAILURE + "Enforcement rejected container {} with image digests {}, removing it";
     private static final String CONTAINER_REMOVED = SUCCESS + "Enforcement removed rejected container {}";
-    private static final String CONTAINER_REMOVAL_FAILED = FAILURE
-            + "Enforcement failed to delete rejected container {}, retrying in {} seconds";
-    private static final String CONTAINER_CHECK_FAILED = FAILURE
-            + "Enforcement could not check container {}, retrying in {} seconds";
+    private static final String CONTAINER_REMOVAL_FAILED =
+            FAILURE + "Enforcement failed to delete rejected container {}, retrying in {} seconds";
+    private static final String CONTAINER_CHECK_FAILED =
+            FAILURE + "Enforcement could not check container {}, retrying in {} seconds";
 
     private static final String DIGEST_REGISTERED = SUCCESS + "Enforcement digest {} registered for container {}";
     private static final String DIGEST_UNREGISTERED = SUCCESS + "Enforcement digest {} unregistered for container {}";
 
-    private EnforcementAudit() {
-    }
+    private EnforcementAudit() {}
 
     static void enforcementStarted(int allowlistSize) {
         auditLogger.info(ENFORCEMENT_STARTED, AuditContext.currentOrInternal(), allowlistSize);

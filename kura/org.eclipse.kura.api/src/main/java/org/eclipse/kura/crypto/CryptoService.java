@@ -17,7 +17,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.security.NoSuchAlgorithmException;
-
 import org.eclipse.kura.KuraException;
 import org.osgi.annotation.versioning.ProviderType;
 
@@ -43,7 +42,7 @@ public interface CryptoService {
     /**
      * Returns an OutputStream that encrypts provided data using AES in the same way as the encryptAes(char[]) method,
      * and then writes it to the supplied OutputStream lazily. *
-     * 
+     *
      * @param streamToEncrypt
      *            The OutputStream on which the encrypted data will be written.
      * @return The OutputStream able to encrypt data.

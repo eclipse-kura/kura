@@ -18,7 +18,6 @@ import static org.junit.Assert.assertNull;
 
 import java.time.Duration;
 import java.time.Instant;
-
 import org.eclipse.kura.KuraAuthenticationFailedException;
 import org.junit.Test;
 

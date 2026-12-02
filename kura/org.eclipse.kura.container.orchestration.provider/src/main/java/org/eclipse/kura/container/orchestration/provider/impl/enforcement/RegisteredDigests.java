@@ -19,7 +19,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,8 +36,9 @@ final class RegisteredDigests {
             this.digestByContainerId.put(containerId, digest.get());
             EnforcementAudit.digestRegistered(digest.get(), containerId);
         } else {
-            logger.debug("Container {} doesn't contain the enforcement digest. "
-                    + "If enforcement is enabled, be sure that the digest is included in the Orchestration Service allowlist",
+            logger.debug(
+                    "Container {} doesn't contain the enforcement digest. "
+                            + "If enforcement is enabled, be sure that the digest is included in the Orchestration Service allowlist",
                     containerId);
         }
     }
@@ -62,6 +62,8 @@ final class RegisteredDigests {
     }
 
     Set<String> digestsAllowing(Set<String> imageDigests) {
-        return this.digestByContainerId.values().stream().filter(imageDigests::contains).collect(Collectors.toSet());
+        return this.digestByContainerId.values().stream()
+                .filter(imageDigests::contains)
+                .collect(Collectors.toSet());
     }
 }

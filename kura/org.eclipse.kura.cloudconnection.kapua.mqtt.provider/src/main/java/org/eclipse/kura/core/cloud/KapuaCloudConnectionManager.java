@@ -57,7 +57,6 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
-
 import org.eclipse.kura.KuraConnectException;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -121,17 +120,29 @@ import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Component(name = "org.eclipse.kura.cloud.CloudService", immediate = false, configurationPolicy = ConfigurationPolicy.REQUIRE, service = {
-        org.eclipse.kura.configuration.ConfigurableComponent.class,
-        org.eclipse.kura.cloud.CloudPayloadProtoBufEncoder.class,
-        org.eclipse.kura.cloud.CloudPayloadProtoBufDecoder.class,
-        org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry.class,
-        org.eclipse.kura.cloudconnection.CloudConnectionManager.class,
-        org.eclipse.kura.cloudconnection.CloudEndpoint.class }, property = { "kura.ui.service.hide:Boolean=true" })
+@Component(
+        name = "org.eclipse.kura.cloud.CloudService",
+        immediate = false,
+        configurationPolicy = ConfigurationPolicy.REQUIRE,
+        service = {
+            org.eclipse.kura.configuration.ConfigurableComponent.class,
+            org.eclipse.kura.cloud.CloudPayloadProtoBufEncoder.class,
+            org.eclipse.kura.cloud.CloudPayloadProtoBufDecoder.class,
+            org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry.class,
+            org.eclipse.kura.cloudconnection.CloudConnectionManager.class,
+            org.eclipse.kura.cloudconnection.CloudEndpoint.class
+        },
+        property = {"kura.ui.service.hide:Boolean=true"})
 @Designate(ocd = KapuaCloudConnectionManagerMetatype.class, factory = true)
 public class KapuaCloudConnectionManager
-        implements DataServiceListener, ConfigurableComponent, EventHandler, CloudPayloadProtoBufEncoder,
-        CloudPayloadProtoBufDecoder, RequestHandlerRegistry, CloudConnectionManager, CloudEndpoint {
+        implements DataServiceListener,
+                ConfigurableComponent,
+                EventHandler,
+                CloudPayloadProtoBufEncoder,
+                CloudPayloadProtoBufDecoder,
+                RequestHandlerRegistry,
+                CloudConnectionManager,
+                CloudEndpoint {
 
     private static final Logger logger = LoggerFactory.getLogger(KapuaCloudConnectionManager.class);
 
@@ -139,7 +150,8 @@ public class KapuaCloudConnectionManager
     private static final String TOPIC_MQTT_APP = "MQTT";
     private static final String CONNECTION_EVENT_PID_PROPERTY_KEY = "cloud.service.pid";
     private static final String SETUP_CLOUD_SERVICE_CONNECTION_ERROR_MESSAGE = "Cannot setup cloud service connection";
-    private static final String NOTIFICATION_PUBLISHER_PID = "org.eclipse.kura.cloud.publisher.CloudNotificationPublisher";
+    private static final String NOTIFICATION_PUBLISHER_PID =
+            "org.eclipse.kura.cloud.publisher.CloudNotificationPublisher";
     private static final String KURA_PAYLOAD = "KuraPayload";
     static final String EVENT_TOPIC_DEPLOYMENT_ADMIN_INSTALL = "org/osgi/service/deployment/INSTALL";
     static final String EVENT_TOPIC_DEPLOYMENT_ADMIN_UNINSTALL = "org/osgi/service/deployment/UNINSTALL";
@@ -229,7 +241,10 @@ public class KapuaCloudConnectionManager
         return this.dataService;
     }
 
-    @Reference(name = "SystemAdminService", service = org.eclipse.kura.system.SystemAdminService.class, unbind = "unsetSystemAdminService")
+    @Reference(
+            name = "SystemAdminService",
+            service = org.eclipse.kura.system.SystemAdminService.class,
+            unbind = "unsetSystemAdminService")
     public void setSystemAdminService(SystemAdminService systemAdminService) {
         this.systemAdminService = systemAdminService;
     }
@@ -244,7 +259,10 @@ public class KapuaCloudConnectionManager
         return this.systemAdminService;
     }
 
-    @Reference(name = "SystemService", service = org.eclipse.kura.system.SystemService.class, unbind = "unsetSystemService")
+    @Reference(
+            name = "SystemService",
+            service = org.eclipse.kura.system.SystemService.class,
+            unbind = "unsetSystemService")
     public void setSystemService(SystemService systemService) {
         this.systemService = systemService;
     }
@@ -259,7 +277,12 @@ public class KapuaCloudConnectionManager
         return this.systemService;
     }
 
-    @Reference(name = "NetworkService", service = org.eclipse.kura.net.NetworkService.class, cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC, unbind = "unsetNetworkService")
+    @Reference(
+            name = "NetworkService",
+            service = org.eclipse.kura.net.NetworkService.class,
+            cardinality = ReferenceCardinality.OPTIONAL,
+            policy = ReferencePolicy.DYNAMIC,
+            unbind = "unsetNetworkService")
     public void setNetworkService(NetworkService networkService) {
         this.networkService = Optional.of(networkService);
     }
@@ -274,7 +297,12 @@ public class KapuaCloudConnectionManager
         return this.networkService;
     }
 
-    @Reference(name = "PositionService", service = org.eclipse.kura.position.PositionService.class, cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC, unbind = "unsetPositionService")
+    @Reference(
+            name = "PositionService",
+            service = org.eclipse.kura.position.PositionService.class,
+            cardinality = ReferenceCardinality.OPTIONAL,
+            policy = ReferencePolicy.DYNAMIC,
+            unbind = "unsetPositionService")
     public void setPositionService(PositionService positionService) {
         this.positionService = Optional.of(positionService);
     }
@@ -300,7 +328,11 @@ public class KapuaCloudConnectionManager
         }
     }
 
-    @Reference(name = "Unmarshaller", service = org.eclipse.kura.marshalling.Unmarshaller.class, target = "(kura.service.pid=org.eclipse.kura.json.marshaller.unmarshaller.provider)", unbind = "unsetJsonUnmarshaller")
+    @Reference(
+            name = "Unmarshaller",
+            service = org.eclipse.kura.marshalling.Unmarshaller.class,
+            target = "(kura.service.pid=org.eclipse.kura.json.marshaller.unmarshaller.provider)",
+            unbind = "unsetJsonUnmarshaller")
     public void setJsonUnmarshaller(Unmarshaller jsonUnmarshaller) {
         this.jsonUnmarshaller = jsonUnmarshaller;
     }
@@ -311,7 +343,11 @@ public class KapuaCloudConnectionManager
         }
     }
 
-    @Reference(name = "Marshaller", service = org.eclipse.kura.marshalling.Marshaller.class, target = "(kura.service.pid=org.eclipse.kura.json.marshaller.unmarshaller.provider)", unbind = "unsetJsonMarshaller")
+    @Reference(
+            name = "Marshaller",
+            service = org.eclipse.kura.marshalling.Marshaller.class,
+            target = "(kura.service.pid=org.eclipse.kura.json.marshaller.unmarshaller.provider)",
+            unbind = "unsetJsonMarshaller")
     public void setJsonMarshaller(Marshaller jsonMarshaller) {
         this.jsonMarshaller = jsonMarshaller;
     }
@@ -322,7 +358,12 @@ public class KapuaCloudConnectionManager
         }
     }
 
-    @Reference(name = "TamperDetectionService", service = org.eclipse.kura.security.tamper.detection.TamperDetectionService.class, cardinality = ReferenceCardinality.MULTIPLE, policy = ReferencePolicy.DYNAMIC, unbind = "unsetTamperDetectionService")
+    @Reference(
+            name = "TamperDetectionService",
+            service = org.eclipse.kura.security.tamper.detection.TamperDetectionService.class,
+            cardinality = ReferenceCardinality.MULTIPLE,
+            policy = ReferencePolicy.DYNAMIC,
+            unbind = "unsetTamperDetectionService")
     public void setTamperDetectionService(final TamperDetectionService tamperDetectionService) {
         synchronized (this.tamperDetectionServices) {
             this.tamperDetectionServices.add(tamperDetectionService);
@@ -337,13 +378,19 @@ public class KapuaCloudConnectionManager
         }
     }
 
-    @Reference(name = "NetworkStatusService", service = org.eclipse.kura.net.status.NetworkStatusService.class, cardinality = ReferenceCardinality.OPTIONAL, policy = ReferencePolicy.DYNAMIC, unbind = "unsetNetworkStatusService")
+    @Reference(
+            name = "NetworkStatusService",
+            service = org.eclipse.kura.net.status.NetworkStatusService.class,
+            cardinality = ReferenceCardinality.OPTIONAL,
+            policy = ReferencePolicy.DYNAMIC,
+            unbind = "unsetNetworkStatusService")
     public void setNetworkStatusService(NetworkStatusService networkStatusService) {
         this.networkStatusService = Optional.of(networkStatusService);
     }
 
     public void unsetNetworkStatusService(NetworkStatusService networkStatusService) {
-        if (this.networkStatusService.isPresent() && this.networkStatusService.get().equals(networkStatusService)) {
+        if (this.networkStatusService.isPresent()
+                && this.networkStatusService.get().equals(networkStatusService)) {
             this.networkStatusService = Optional.empty();
         }
     }
@@ -370,19 +417,27 @@ public class KapuaCloudConnectionManager
         //
         // install event listener for GPS locked event
         Dictionary<String, Object> props = new Hashtable<>();
-        String[] eventTopics = { PositionLockedEvent.POSITION_LOCKED_EVENT_TOPIC, TamperEvent.TAMPER_EVENT_TOPIC,
-                EVENT_TOPIC_DEPLOYMENT_ADMIN_INSTALL, EVENT_TOPIC_DEPLOYMENT_ADMIN_UNINSTALL };
+        String[] eventTopics = {
+            PositionLockedEvent.POSITION_LOCKED_EVENT_TOPIC,
+            TamperEvent.TAMPER_EVENT_TOPIC,
+            EVENT_TOPIC_DEPLOYMENT_ADMIN_INSTALL,
+            EVENT_TOPIC_DEPLOYMENT_ADMIN_UNINSTALL
+        };
         props.put(EventConstants.EVENT_TOPIC, eventTopics);
-        this.cloudServiceRegistration = this.ctx.getBundleContext().registerService(EventHandler.class.getName(), this,
-                props);
+        this.cloudServiceRegistration =
+                this.ctx.getBundleContext().registerService(EventHandler.class.getName(), this, props);
 
         this.dataService.addDataServiceListener(this);
 
         Dictionary<String, Object> notificationPublisherProps = new Hashtable<>();
         notificationPublisherProps.put(KURA_SERVICE_PID, NOTIFICATION_PUBLISHER_PID);
         notificationPublisherProps.put(SERVICE_PID, NOTIFICATION_PUBLISHER_PID);
-        this.notificationPublisherRegistration = this.ctx.getBundleContext().registerService(
-                CloudNotificationPublisher.class.getName(), this.notificationPublisher, notificationPublisherProps);
+        this.notificationPublisherRegistration = this.ctx
+                .getBundleContext()
+                .registerService(
+                        CloudNotificationPublisher.class.getName(),
+                        this.notificationPublisher,
+                        notificationPublisherProps);
 
         //
         // Usually the cloud connection is setup in the
@@ -450,7 +505,8 @@ public class KapuaCloudConnectionManager
             return;
         }
 
-        if (TamperEvent.TAMPER_EVENT_TOPIC.equals(topic) && this.dataService.isConnected()
+        if (TamperEvent.TAMPER_EVENT_TOPIC.equals(topic)
+                && this.dataService.isConnected()
                 && this.options.getRepubBirthCertOnTamperEvent()) {
             logger.debug("KapuaCloudConnectionManager: received tamper event, publishing BIRTH.");
             tryPublishBirthCertificate(false);
@@ -550,7 +606,8 @@ public class KapuaCloudConnectionManager
 
     private void setupDeviceSubscriptions(boolean subscribe) throws KuraException {
         StringBuilder sbDeviceSubscription = new StringBuilder();
-        sbDeviceSubscription.append(this.options.getTopicControlPrefix())
+        sbDeviceSubscription
+                .append(this.options.getTopicControlPrefix())
                 .append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
                 .append(KapuaCloudConnectionManagerOptions.getTopicAccountToken())
                 .append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
@@ -619,7 +676,6 @@ public class KapuaCloudConnectionManager
                 logger.error("Error during message dispatch.", e);
             }
         }
-
     }
 
     private KuraPayload encodeKuraPayload(String topic, byte[] payload) {
@@ -648,8 +704,8 @@ public class KapuaCloudConnectionManager
                 return;
             }
 
-            callbackExecutor.submit(new MessageHandlerCallable(cloudlet, applicationId, kuraTopic.getApplicationTopic(),
-                    kuraPayload, this));
+            callbackExecutor.submit(new MessageHandlerCallable(
+                    cloudlet, applicationId, kuraTopic.getApplicationTopic(), kuraPayload, this));
         }
 
         Map<String, Object> properties = new HashMap<>();
@@ -687,8 +743,8 @@ public class KapuaCloudConnectionManager
 
     private boolean isValidMessage(KuraApplicationTopic kuraTopic, KuraPayload kuraPayload) {
         if (this.certificatesService == null) {
-            ServiceReference<CertificatesService> sr = this.ctx.getBundleContext()
-                    .getServiceReference(CertificatesService.class);
+            ServiceReference<CertificatesService> sr =
+                    this.ctx.getBundleContext().getServiceReference(CertificatesService.class);
             if (sr != null) {
                 this.certificatesService = this.ctx.getBundleContext().getService(sr);
             }
@@ -724,11 +780,11 @@ public class KapuaCloudConnectionManager
             this.messageIdLock.unlock();
         }
 
-        this.registeredCloudPublisherDeliveryListeners
-                .forEach(deliveryListener -> deliveryListener.onMessageConfirmed(String.valueOf(messageId), topic));
+        this.registeredCloudPublisherDeliveryListeners.forEach(
+                deliveryListener -> deliveryListener.onMessageConfirmed(String.valueOf(messageId), topic));
 
-        this.registeredCloudDeliveryListeners
-                .forEach(deliveryListener -> deliveryListener.onMessageConfirmed(String.valueOf(messageId)));
+        this.registeredCloudDeliveryListeners.forEach(
+                deliveryListener -> deliveryListener.onMessageConfirmed(String.valueOf(messageId)));
     }
 
     // ----------------------------------------------------------------
@@ -842,8 +898,8 @@ public class KapuaCloudConnectionManager
 
             logger.debug("KapuaCloudConnectionManager: BIRTH message cached for 30s.");
 
-            this.scheduledBirthPublisherFuture = this.scheduledBirthPublisher.schedule(this::publishDelayedMessage, 30L,
-                    TimeUnit.SECONDS);
+            this.scheduledBirthPublisherFuture =
+                    this.scheduledBirthPublisher.schedule(this::publishDelayedMessage, 30L, TimeUnit.SECONDS);
         } finally {
             this.delayedBirthLock.unlock();
         }
@@ -859,7 +915,10 @@ public class KapuaCloudConnectionManager
             KuraPayload payload = message.getPayload();
             payload.setTimestamp(new Date());
             byte[] encodedPayload = encodePayload(payload);
-            int id = this.dataService.publish(message.getTopic(), encodedPayload, message.getQos(),
+            int id = this.dataService.publish(
+                    message.getTopic(),
+                    encodedPayload,
+                    message.getQos(),
                     KapuaCloudConnectionManagerOptions.getLifeCycleMessageRetain(),
                     KapuaCloudConnectionManagerOptions.getLifeCycleMessagePriority());
             this.messageId.set(id);
@@ -925,8 +984,8 @@ public class KapuaCloudConnectionManager
             kuraPayload = new CloudPayloadProtoBufDecoderImpl(payload).buildFromByteArray();
         } catch (Exception e) {
             // Wrap the received bytes payload into an KuraPayload
-            logger.debug("Received message on topic {} that could not be decoded. Wrapping it into an KuraPayload.",
-                    topic);
+            logger.debug(
+                    "Received message on topic {} that could not be decoded. Wrapping it into an KuraPayload.", topic);
             kuraPayload = new KuraPayload();
             kuraPayload.setBody(payload);
         }
@@ -935,10 +994,11 @@ public class KapuaCloudConnectionManager
 
     private void postConnectionStateChangeEvent(final boolean isConnected) {
 
-        final Map<String, Object> eventProperties = Collections.singletonMap(CONNECTION_EVENT_PID_PROPERTY_KEY,
-                (String) this.ctx.getProperties().get(ConfigurationService.KURA_SERVICE_PID));
+        final Map<String, Object> eventProperties = Collections.singletonMap(CONNECTION_EVENT_PID_PROPERTY_KEY, (String)
+                this.ctx.getProperties().get(ConfigurationService.KURA_SERVICE_PID));
 
-        final Event event = isConnected ? new CloudConnectionEstablishedEvent(eventProperties)
+        final Event event = isConnected
+                ? new CloudConnectionEstablishedEvent(eventProperties)
                 : new CloudConnectionLostEvent(eventProperties);
         this.eventAdmin.postEvent(event);
     }
@@ -1048,8 +1108,8 @@ public class KapuaCloudConnectionManager
             return;
         }
 
-        String fullTopic = encodeTopic(appId, KapuaCloudConnectionManagerOptions.getTopicClientIdToken(), appTopic,
-                isControl);
+        String fullTopic =
+                encodeTopic(appId, KapuaCloudConnectionManagerOptions.getTopicClientIdToken(), appTopic, isControl);
 
         CloudSubscriptionRecord subscriptionRecord = new CloudSubscriptionRecord(fullTopic, qos);
 
@@ -1126,7 +1186,9 @@ public class KapuaCloudConnectionManager
 
         sb.append(KapuaCloudConnectionManagerOptions.getTopicAccountToken())
                 .append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
-                .append(deviceId).append(KapuaCloudConnectionManagerOptions.getTopicSeparator()).append(appId);
+                .append(deviceId)
+                .append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
+                .append(appId);
 
         if (appTopic != null && !appTopic.isEmpty()) {
             sb.append(KapuaCloudConnectionManagerOptions.getTopicSeparator()).append(appTopic);
@@ -1138,7 +1200,6 @@ public class KapuaCloudConnectionManager
     @Override
     public void registerCloudDeliveryListener(CloudDeliveryListener cloudDeliveryListener) {
         this.registeredCloudDeliveryListeners.add(cloudDeliveryListener);
-
     }
 
     @Override
@@ -1187,8 +1248,8 @@ public class KapuaCloudConnectionManager
         try {
             List<String> interfaceIds = networkStatusService.getInterfaceIds();
             for (String interfaceId : interfaceIds) {
-                Optional<NetworkInterfaceStatus> networkInterfaceStatus = networkStatusService
-                        .getNetworkStatus(interfaceId);
+                Optional<NetworkInterfaceStatus> networkInterfaceStatus =
+                        networkStatusService.getNetworkStatus(interfaceId);
                 networkInterfaceStatus.ifPresent(state -> {
                     NetworkInterfaceType type = state.getType();
                     if (NetworkInterfaceType.MODEM.equals(type)) {
@@ -1223,7 +1284,6 @@ public class KapuaCloudConnectionManager
         this.imei = modemStatus.getSerialNumber();
         this.rssi = String.valueOf(modemStatus.getSignalStrength());
         this.modemFwVer = modemStatus.getFirmwareVersion();
-
     }
 
     private void clearModemInfo() {

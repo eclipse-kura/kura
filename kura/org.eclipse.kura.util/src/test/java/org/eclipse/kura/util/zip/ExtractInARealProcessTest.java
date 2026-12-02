@@ -33,7 +33,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-
 import org.apache.commons.io.FileUtils;
 import org.eclipse.kura.executor.Command;
 import org.eclipse.kura.executor.CommandExecutorService;
@@ -60,7 +59,8 @@ public class ExtractInARealProcessTest {
 
     @Before
     public void checkAShellIsAvailable() {
-        assumeFalse("the extraction process is spawned through a POSIX shell",
+        assumeFalse(
+                "the extraction process is spawned through a POSIX shell",
                 System.getProperty("os.name").toLowerCase().contains("win"));
     }
 
@@ -131,7 +131,7 @@ public class ExtractInARealProcessTest {
     }
 
     private void thenFolderContainsTheArchiveFile(String folder) throws IOException {
-        assertArrayEquals(new String[] { FILE_NAME }, new File(folder).list());
+        assertArrayEquals(new String[] {FILE_NAME}, new File(folder).list());
         assertEquals(FILE_CONTENT, FileUtils.readFileToString(new File(folder, FILE_NAME), StandardCharsets.UTF_8));
     }
 

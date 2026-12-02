@@ -35,7 +35,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-
 import org.junit.Test;
 
 public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
@@ -267,8 +266,8 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
 
             @Override
             void syncDirectory(final Path synced) throws IOException {
-                AtomicFileWriteTest.this.operations
-                        .add(directory.equals(synced.toRealPath()) ? "sync directory" : "sync " + synced);
+                AtomicFileWriteTest.this.operations.add(
+                        directory.equals(synced.toRealPath()) ? "sync directory" : "sync " + synced);
                 super.syncDirectory(synced);
             }
         };
@@ -377,7 +376,9 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
         final File expected = new File(this.folder.getRoot(), name);
         final File actual = new File(((FileSystemException) this.exception).getFile());
         assertEquals(expected.getName(), actual.getName());
-        assertEquals(expected.getParentFile().getCanonicalPath(), actual.getParentFile().getCanonicalPath());
+        assertEquals(
+                expected.getParentFile().getCanonicalPath(),
+                actual.getParentFile().getCanonicalPath());
     }
 
     private void thenIsSymlinkTo(final String name, final String linkTarget) throws IOException {
@@ -395,8 +396,8 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
 
     private void thenFileHasPermissions(final String name, final String expected) throws Exception {
         final Path file = new File(this.folder.getRoot(), name).toPath();
-        assertEquals(name + " permissions", expected,
-                PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
+        assertEquals(
+                name + " permissions", expected, PosixFilePermissions.toString(Files.getPosixFilePermissions(file)));
     }
 
     private void thenTargetIsDirectoryContainingOnly(final String... expectedNames) {

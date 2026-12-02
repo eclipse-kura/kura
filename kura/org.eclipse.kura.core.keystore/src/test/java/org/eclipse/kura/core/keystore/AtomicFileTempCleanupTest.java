@@ -14,7 +14,6 @@
 package org.eclipse.kura.core.keystore;
 
 import java.nio.charset.StandardCharsets;
-
 import org.junit.Test;
 
 public class AtomicFileTempCleanupTest extends AbstractAtomicFileWriterTest {

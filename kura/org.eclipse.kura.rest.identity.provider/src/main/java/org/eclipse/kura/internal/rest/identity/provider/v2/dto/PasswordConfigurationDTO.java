@@ -12,16 +12,17 @@
  *******************************************************************************/
 package org.eclipse.kura.internal.rest.identity.provider.v2.dto;
 
-import org.eclipse.kura.internal.rest.identity.provider.util.StrictBooleanAdapter;
-
 import com.google.gson.annotations.JsonAdapter;
+import org.eclipse.kura.internal.rest.identity.provider.util.StrictBooleanAdapter;
 
 public class PasswordConfigurationDTO {
 
     @JsonAdapter(StrictBooleanAdapter.class)
     private Boolean passwordChangeNeeded;
+
     @JsonAdapter(StrictBooleanAdapter.class)
     private Boolean passwordAuthEnabled;
+
     private String password;
 
     public Boolean isPasswordChangeNeeded() {
@@ -53,5 +54,4 @@ public class PasswordConfigurationDTO {
         return "PasswordConfigurationDTO [passwordChangeNeeded=" + this.passwordChangeNeeded + ", passwordAuthEnabled="
                 + this.passwordAuthEnabled + "]";
     }
-
 }

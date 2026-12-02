@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.gpio.GPIOService;
 import org.eclipse.kura.gpio.KuraGPIODirection;
 import org.eclipse.kura.gpio.KuraGPIOMode;
@@ -93,13 +92,16 @@ public class BlinkingLedNotificationTest {
         KuraGPIOPin pin = mock(KuraGPIOPin.class);
         when(pin.isOpen()).thenReturn(true);
         doAnswer(invocation -> {
-            recordLedWrite(invocation.getArgument(0));
-            return null;
-        }).when(pin).setValue(anyBoolean());
+                    recordLedWrite(invocation.getArgument(0));
+                    return null;
+                })
+                .when(pin)
+                .setValue(anyBoolean());
 
         GPIOService gpioService = mock(GPIOService.class);
-        when(gpioService.getPinByTerminal(GPIO_TERMINAL, KuraGPIODirection.OUTPUT, KuraGPIOMode.OUTPUT_OPEN_DRAIN,
-                KuraGPIOTrigger.NONE)).thenReturn(pin);
+        when(gpioService.getPinByTerminal(
+                        GPIO_TERMINAL, KuraGPIODirection.OUTPUT, KuraGPIOMode.OUTPUT_OPEN_DRAIN, KuraGPIOTrigger.NONE))
+                .thenReturn(pin);
 
         this.service = new CloudConnectionStatusServiceImpl();
         this.service.setSystemService(systemService);
@@ -112,12 +114,14 @@ public class BlinkingLedNotificationTest {
     }
 
     private void thenBlinkPhasesAreObserved() throws InterruptedException {
-        assertTrue("LED did not blink in time", this.blinkPhasesObserved.await(AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        assertTrue(
+                "LED did not blink in time", this.blinkPhasesObserved.await(AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS));
 
         synchronized (this.ledValues) {
             int firstOn = this.ledValues.indexOf(true);
             for (int i = firstOn + 1; i < this.ledValues.size(); i++) {
-                long phaseMillis = TimeUnit.NANOSECONDS.toMillis(this.ledTimestamps.get(i) - this.ledTimestamps.get(i - 1));
+                long phaseMillis =
+                        TimeUnit.NANOSECONDS.toMillis(this.ledTimestamps.get(i) - this.ledTimestamps.get(i - 1));
                 (this.ledValues.get(i - 1) ? this.onPhasesMillis : this.offPhasesMillis).add(phaseMillis);
             }
         }
@@ -135,7 +139,8 @@ public class BlinkingLedNotificationTest {
         Collections.sort(phasesMillis);
         long median = phasesMillis.get(phasesMillis.size() / 2);
 
-        assertTrue("median " + phase + " phase was " + median + " ms, phases " + phasesMillis,
+        assertTrue(
+                "median " + phase + " phase was " + median + " ms, phases " + phasesMillis,
                 median >= minMillis && median < maxMillis);
     }
 

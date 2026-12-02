@@ -20,7 +20,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.HashMap;
 import java.util.Map;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
 import org.eclipse.kura.core.cloud.KapuaCloudConnectionManager;
@@ -71,7 +70,8 @@ public class NotificationPublisherImplTest {
         DataService dataService = mock(DataService.class);
 
         Map<String, Object> optionsProps = new HashMap<>();
-        KapuaCloudConnectionManagerOptions options = new KapuaCloudConnectionManagerOptions(optionsProps, systemService);
+        KapuaCloudConnectionManagerOptions options =
+                new KapuaCloudConnectionManagerOptions(optionsProps, systemService);
 
         when(cloudConnectionManager.getCloudConnectionManagerOptions()).thenReturn(options);
         when(cloudConnectionManager.encodePayload(ArgumentMatchers.any())).thenReturn(new byte[0]);
@@ -91,5 +91,4 @@ public class NotificationPublisherImplTest {
         assertNotNull(messageId);
         assertEquals("1", messageId);
     }
-
 }

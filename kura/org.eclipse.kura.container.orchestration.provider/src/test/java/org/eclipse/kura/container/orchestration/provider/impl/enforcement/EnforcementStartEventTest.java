@@ -16,11 +16,10 @@ package org.eclipse.kura.container.orchestration.provider.impl.enforcement;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import org.eclipse.kura.KuraException;
-import org.junit.Test;
-
 import com.github.dockerjava.api.model.Event;
 import com.github.dockerjava.api.model.EventActor;
+import org.eclipse.kura.KuraException;
+import org.junit.Test;
 
 public class EnforcementStartEventTest extends AbstractEnforcementTest {
 

@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.function.Consumer;
-
 import org.apache.commons.exec.StreamPumper;
 import org.apache.commons.exec.util.DebugUtils;
 
@@ -33,8 +32,12 @@ public class FlushStreamPumper extends StreamPumper {
     private final Consumer<Exception> readFailureListener;
     private final Consumer<Exception> writeFailureListener;
 
-    public FlushStreamPumper(InputStream is, OutputStream os, boolean closeWhenExhausted,
-            boolean drainAfterWriteFailure, Consumer<Exception> readFailureListener,
+    public FlushStreamPumper(
+            InputStream is,
+            OutputStream os,
+            boolean closeWhenExhausted,
+            boolean drainAfterWriteFailure,
+            Consumer<Exception> readFailureListener,
             Consumer<Exception> writeFailureListener) {
         super(is, os, closeWhenExhausted);
         this.is = is;
@@ -102,5 +105,4 @@ public class FlushStreamPumper extends StreamPumper {
             return false;
         }
     }
-
 }

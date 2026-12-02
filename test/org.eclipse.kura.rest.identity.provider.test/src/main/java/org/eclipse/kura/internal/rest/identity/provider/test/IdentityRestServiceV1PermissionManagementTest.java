@@ -22,12 +22,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import java.util.Arrays;
-import java.util.HashSet;
-
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.container.ContainerRequestContext;
-
+import java.util.Arrays;
+import java.util.HashSet;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.internal.rest.identity.provider.IdentityRestServiceV1;
 import org.eclipse.kura.internal.rest.identity.provider.LegacyIdentityService;
@@ -290,8 +288,8 @@ public class IdentityRestServiceV1PermissionManagementTest {
     }
 
     private void thenUserIsCreated(final String name) throws KuraException {
-        verify(this.legacyIdentityService).createUser(org.mockito.ArgumentMatchers
-                .argThat(u -> u != null && name.equals(u.getUserName())));
+        verify(this.legacyIdentityService)
+                .createUser(org.mockito.ArgumentMatchers.argThat(u -> u != null && name.equals(u.getUserName())));
     }
 
     private void thenUserIsNotCreated() throws KuraException {

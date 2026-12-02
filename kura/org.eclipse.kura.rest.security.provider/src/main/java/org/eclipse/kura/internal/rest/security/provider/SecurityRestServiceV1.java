@@ -14,18 +14,19 @@
 package org.eclipse.kura.internal.rest.security.provider;
 
 import jakarta.ws.rs.Path;
-
 import org.osgi.service.component.annotations.Component;
+
 @Path("security/v1")
 @Component(
-    name = "org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1",
-    xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
-    immediate = true,
-    service = { org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1.class },
-    property = {
-        "service.pid=org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1",
-        "kura.service.pid=org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1",
-        "osgi.jakartars.resource=true" })
+        name = "org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1",
+        xmlns = "http://www.osgi.org/xmlns/scr/v1.1.0",
+        immediate = true,
+        service = {org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1.class},
+        property = {
+            "service.pid=org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1",
+            "kura.service.pid=org.eclipse.kura.internal.rest.security.provider.SecurityRestServiceV1",
+            "osgi.jakartars.resource=true"
+        })
 public class SecurityRestServiceV1 extends AbstractRestSecurityService {
 
     private static final String MQTT_APP_ID = "SEC-V1";

@@ -21,7 +21,6 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
-
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.testutil.TestUtil;
@@ -59,7 +58,7 @@ public class MultiValuedServicePidTest {
     @Test
     public void factoryInstanceWithArrayServicePidIsTrackedUnderItsConfigurationPid() throws Throwable {
         givenConfigurationService();
-        givenConfigurableComponentReference(INSTANCE_PID, new String[] { GENERATED_PID, FACTORY_PID }, FACTORY_PID);
+        givenConfigurableComponentReference(INSTANCE_PID, new String[] {GENERATED_PID, FACTORY_PID}, FACTORY_PID);
 
         whenTheComponentIsAdded();
 
@@ -106,8 +105,8 @@ public class MultiValuedServicePidTest {
     public void severalConfigurationPidsAreRejected() throws Throwable {
         givenConfigurationService();
         givenConfigurations(GENERATED_PID, OTHER_CONFIGURATION_PID);
-        givenConfigurableComponentReference(INSTANCE_PID,
-                Arrays.asList(FACTORY_PID, GENERATED_PID, OTHER_CONFIGURATION_PID), FACTORY_PID);
+        givenConfigurableComponentReference(
+                INSTANCE_PID, Arrays.asList(FACTORY_PID, GENERATED_PID, OTHER_CONFIGURATION_PID), FACTORY_PID);
 
         whenTheComponentIsAdded();
 
@@ -226,16 +225,16 @@ public class MultiValuedServicePidTest {
 
     @SuppressWarnings("unchecked")
     private void thenServicePidOf(String pid, String expectedServicePid) throws Throwable {
-        Map<String, String> servicePidByPid = (Map<String, String>) TestUtil.getFieldValue(this.configurationService,
-                "servicePidByPid");
+        Map<String, String> servicePidByPid =
+                (Map<String, String>) TestUtil.getFieldValue(this.configurationService, "servicePidByPid");
 
         assertEquals(expectedServicePid, servicePidByPid.get(pid));
     }
 
     @SuppressWarnings("unchecked")
     private void thenFactoryPidOf(String pid, String expectedFactoryPid) throws Throwable {
-        Map<String, String> factoryPidByPid = (Map<String, String>) TestUtil.getFieldValue(this.configurationService,
-                "factoryPidByPid");
+        Map<String, String> factoryPidByPid =
+                (Map<String, String>) TestUtil.getFieldValue(this.configurationService, "factoryPidByPid");
 
         assertEquals(expectedFactoryPid, factoryPidByPid.get(pid));
     }

@@ -29,10 +29,8 @@ import java.security.cert.CertificateException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.security.keystore.KeystoreChangedEvent;
@@ -135,8 +133,8 @@ public class SslManagerServiceImplTest {
 
         SSLSocketFactory factory = svc.getSSLSocketFactory();
 
-        Map<ConnectionSslOptions, SSLContext> sslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> sslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertNotNull(factory);
         assertEquals(1, sslContexts.size());
@@ -144,8 +142,8 @@ public class SslManagerServiceImplTest {
 
         svc.updated(properties);
 
-        Map<ConnectionSslOptions, SSLContext> updatedSslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> updatedSslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
         assertNotNull(updatedSslContexts);
         assertEquals(0, updatedSslContexts.size());
     }
@@ -157,8 +155,7 @@ public class SslManagerServiceImplTest {
         // test preparation of an SslSocketFactory
         setupDefaultKeystore();
 
-        SslServiceListener listener = () -> {
-        };
+        SslServiceListener listener = () -> {};
 
         ComponentContext ccMock = mock(ComponentContext.class);
 
@@ -179,8 +176,8 @@ public class SslManagerServiceImplTest {
 
         SSLSocketFactory factory = svc.getSSLSocketFactory();
 
-        Map<ConnectionSslOptions, SSLContext> sslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> sslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertNotNull(factory);
         assertEquals(1, sslContexts.size());
@@ -188,8 +185,8 @@ public class SslManagerServiceImplTest {
 
         svc.setKeystoreService(keystoreService, Collections.singletonMap("kura.service.pid", "foo"));
 
-        Map<ConnectionSslOptions, SSLContext> updatedSslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> updatedSslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertEquals(0, updatedSslContexts.size());
     }
@@ -201,8 +198,7 @@ public class SslManagerServiceImplTest {
         // test preparation of an SslSocketFactory
         setupDefaultKeystore();
 
-        SslServiceListener listener = () -> {
-        };
+        SslServiceListener listener = () -> {};
 
         ComponentContext ccMock = mock(ComponentContext.class);
 
@@ -223,8 +219,8 @@ public class SslManagerServiceImplTest {
 
         SSLSocketFactory factory = svc.getSSLSocketFactory();
 
-        Map<ConnectionSslOptions, SSLContext> sslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> sslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertNotNull(factory);
         assertEquals(1, sslContexts.size());
@@ -232,8 +228,8 @@ public class SslManagerServiceImplTest {
 
         svc.unsetKeystoreService(keystoreService);
 
-        Map<ConnectionSslOptions, SSLContext> updatedSslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> updatedSslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertEquals(0, updatedSslContexts.size());
     }
@@ -245,8 +241,7 @@ public class SslManagerServiceImplTest {
         // test preparation of an SslSocketFactory
         setupDefaultKeystore();
 
-        SslServiceListener listener = () -> {
-        };
+        SslServiceListener listener = () -> {};
 
         ComponentContext ccMock = mock(ComponentContext.class);
 
@@ -267,8 +262,8 @@ public class SslManagerServiceImplTest {
 
         SSLSocketFactory factory = svc.getSSLSocketFactory();
 
-        Map<ConnectionSslOptions, SSLContext> sslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> sslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertNotNull(factory);
         assertEquals(1, sslContexts.size());
@@ -276,8 +271,8 @@ public class SslManagerServiceImplTest {
 
         svc.handleEvent(new KeystoreChangedEvent("foo"));
 
-        Map<ConnectionSslOptions, SSLContext> updatedSslContexts = (Map<ConnectionSslOptions, SSLContext>) TestUtil
-                .getFieldValue(svc, "sslContexts");
+        Map<ConnectionSslOptions, SSLContext> updatedSslContexts =
+                (Map<ConnectionSslOptions, SSLContext>) TestUtil.getFieldValue(svc, "sslContexts");
 
         assertEquals(0, updatedSslContexts.size());
     }

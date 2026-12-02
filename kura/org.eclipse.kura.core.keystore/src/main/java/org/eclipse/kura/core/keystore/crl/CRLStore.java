@@ -13,6 +13,9 @@
  *******************************************************************************/
 package org.eclipse.kura.core.keystore.crl;
 
+import com.eclipsesource.json.Json;
+import com.eclipsesource.json.JsonArray;
+import com.eclipsesource.json.JsonValue;
 import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
@@ -41,13 +44,8 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.eclipsesource.json.Json;
-import com.eclipsesource.json.JsonArray;
-import com.eclipsesource.json.JsonValue;
 
 public class CRLStore implements Closeable {
 
@@ -55,8 +53,8 @@ public class CRLStore implements Closeable {
 
     private final File storeFile;
     private final Map<Set<URI>, StoredCRL> crls = new HashMap<>();
-    private final ScheduledExecutorService executor = Executors
-            .newSingleThreadScheduledExecutor(r -> new Thread(r, "CRLStore"));
+    private final ScheduledExecutorService executor =
+            Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "CRLStore"));
     private final Object ioLock = new Object();
     private final long storeDelayMs;
     private Optional<ScheduledFuture<?>> storeTask = Optional.empty();
@@ -176,7 +174,10 @@ public class CRLStore implements Closeable {
             try (final Writer out = new FileWriter(tmpFile)) {
                 array.writeTo(out);
             }
-            Files.move(tmpFile.toPath(), this.storeFile.toPath(), StandardCopyOption.REPLACE_EXISTING,
+            Files.move(
+                    tmpFile.toPath(),
+                    this.storeFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.ATOMIC_MOVE);
             pruneBodies(bodyDirectory, referencedBodies);
             logger.info("storing CRLs...done");
@@ -211,7 +212,8 @@ public class CRLStore implements Closeable {
 
     private static void pruneBodies(final Path bodyDirectory, final Set<Path> referencedBodies) throws IOException {
         try (final Stream<Path> files = Files.list(bodyDirectory)) {
-            for (final Path file : files.filter(f -> f.toString().endsWith(".crl")).toList()) {
+            for (final Path file :
+                    files.filter(f -> f.toString().endsWith(".crl")).toList()) {
                 if (!referencedBodies.contains(file)) {
                     logger.info("removing unreferenced CRL body {}", file.getFileName());
                     Files.deleteIfExists(file);
@@ -239,5 +241,4 @@ public class CRLStore implements Closeable {
             store();
         }
     }
-
 }

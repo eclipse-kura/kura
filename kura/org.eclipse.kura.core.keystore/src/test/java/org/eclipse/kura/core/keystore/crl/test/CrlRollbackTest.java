@@ -22,7 +22,6 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.core.testutil.pki.TestCA;
 import org.eclipse.kura.core.testutil.pki.TestCA.CRLCreationOptions;
@@ -77,11 +76,12 @@ public class CrlRollbackTest extends CrlKeystoreServiceTestBase {
 
     private void givenTrustedCaPublishingCrls() throws Exception {
         this.server = new CrlDistributionServer();
-        this.ca = new TestCA(CertificateCreationOptions.builder(new X500Name("CN=Test CA")).build());
+        this.ca = new TestCA(
+                CertificateCreationOptions.builder(new X500Name("CN=Test CA")).build());
 
         givenTrustedCertificate(this.ca.getCertificate());
 
-        this.crlOptions.put("crl.urls", new String[] { this.server.url(CRL_PATH) });
+        this.crlOptions.put("crl.urls", new String[] {this.server.url(CRL_PATH)});
         this.crlOptions.put("verify.crl", true);
         this.crlOptions.put("crl.check.interval", 1L);
         this.crlOptions.put("crl.check.interval.time.unit", "SECONDS");
@@ -101,8 +101,10 @@ public class CrlRollbackTest extends CrlKeystoreServiceTestBase {
     }
 
     private void whenCrlIsPublished(final Instant thisUpdate) throws Exception {
-        this.publishedCrl = this.ca.generateCRL(CRLCreationOptions.builder().withStartDate(Date.from(thisUpdate))
-                .withEndDate(Date.from(Instant.now().plusSeconds(3600))).build());
+        this.publishedCrl = this.ca.generateCRL(CRLCreationOptions.builder()
+                .withStartDate(Date.from(thisUpdate))
+                .withEndDate(Date.from(Instant.now().plusSeconds(3600)))
+                .build());
         this.server.publish(CRL_PATH, this.publishedCrl);
     }
 

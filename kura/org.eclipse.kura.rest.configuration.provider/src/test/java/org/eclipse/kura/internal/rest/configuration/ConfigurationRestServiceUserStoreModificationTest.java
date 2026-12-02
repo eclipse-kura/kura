@@ -28,10 +28,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.SecurityContext;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ConfigurationService;
@@ -43,10 +45,6 @@ import org.eclipse.kura.rest.configuration.api.SnapshotId;
 import org.eclipse.kura.rest.configuration.api.UpdateComponentConfigurationRequest;
 import org.junit.Test;
 import org.osgi.service.useradmin.UserAdmin;
-
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.core.SecurityContext;
 
 /**
  * Feature: the UserAdmin store configuration can be updated, and snapshots that restore it can be rolled back,
@@ -258,12 +256,16 @@ public class ConfigurationRestServiceUserStoreModificationTest {
     private void createService() {
         try {
             doAnswer(i -> {
-                if (!this.admins.contains(i.getArgument(0, String.class))
-                        || !"kura.admin".equals(i.getArgument(1, Permission.class).getName())) {
-                    throw new KuraException(KuraErrorCode.SECURITY_EXCEPTION);
-                }
-                return null;
-            }).when(this.identityService).checkPermission(anyString(), any());
+                        if (!this.admins.contains(i.getArgument(0, String.class))
+                                || !"kura.admin"
+                                        .equals(i.getArgument(1, Permission.class)
+                                                .getName())) {
+                            throw new KuraException(KuraErrorCode.SECURITY_EXCEPTION);
+                        }
+                        return null;
+                    })
+                    .when(this.identityService)
+                    .checkPermission(anyString(), any());
 
             when(this.configurationService.rollback()).thenReturn(LATEST_SNAPSHOT_ID);
         } catch (final KuraException e) {

@@ -23,7 +23,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.junit.After;
@@ -121,10 +120,9 @@ public class LateDeviceRefreshIntervalTest {
     }
 
     private void awaitPendingUpdate() throws Exception {
-        final ScheduledExecutorService pollExecutor = (ScheduledExecutorService) TestUtil.getFieldValue(this.svc,
-                "pollExecutor");
-        pollExecutor.submit(() -> {
-        }).get(10, TimeUnit.SECONDS);
+        final ScheduledExecutorService pollExecutor =
+                (ScheduledExecutorService) TestUtil.getFieldValue(this.svc, "pollExecutor");
+        pollExecutor.submit(() -> {}).get(10, TimeUnit.SECONDS);
     }
 
     private class LateDeviceWatchdogServiceImpl extends HookedWatchdogServiceImpl {

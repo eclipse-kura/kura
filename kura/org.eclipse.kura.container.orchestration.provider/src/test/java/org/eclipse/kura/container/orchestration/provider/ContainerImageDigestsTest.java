@@ -17,20 +17,18 @@ import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
-
-import org.eclipse.kura.container.orchestration.provider.impl.ContainerOrchestrationServiceImpl;
-import org.junit.Test;
-import org.mockito.Mockito;
-
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.ContainerPort;
 import com.github.dockerjava.api.model.Image;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+import org.eclipse.kura.container.orchestration.provider.impl.ContainerOrchestrationServiceImpl;
+import org.junit.Test;
+import org.mockito.Mockito;
 
 public class ContainerImageDigestsTest {
 
@@ -38,7 +36,8 @@ public class ContainerImageDigestsTest {
     private static final String IMAGE_ID = "sha256:2d2fb2cabc8fa6b894bd7d82158dd7a9dd5815d240f75a93db0853a008a0cf2b";
     private static final String DIGEST = "sha256:c26ae7472d624ba1fafd296e73cecc4f93f853088e6a9c13c0d52f6ca5865107";
     private static final String ALLOWED_IMAGE_NAME = "nginx";
-    private static final String OTHER_DIGEST = "sha256:f9d633ff6640178c2d0525017174a688e2c1aef28f0a0130b26bd5554491f0da";
+    private static final String OTHER_DIGEST =
+            "sha256:f9d633ff6640178c2d0525017174a688e2c1aef28f0a0130b26bd5554491f0da";
 
     private final DockerClient dockerClient = mock(DockerClient.class, Mockito.RETURNS_DEEP_STUBS);
     private final ContainerOrchestrationServiceImpl service = new ContainerOrchestrationServiceImpl();
@@ -109,7 +108,7 @@ public class ContainerImageDigestsTest {
     private void givenContainerNamed(String containerId, String containerName) {
         Container container = mock(Container.class);
         when(container.getId()).thenReturn(containerId);
-        when(container.getNames()).thenReturn(new String[] { "/" + containerName });
+        when(container.getNames()).thenReturn(new String[] {"/" + containerName});
         when(container.getImage()).thenReturn("image:latest");
         when(container.getPorts()).thenReturn(new ContainerPort[0]);
         when(container.getState()).thenReturn("running");
@@ -130,7 +129,8 @@ public class ContainerImageDigestsTest {
     }
 
     private void givenContainerRunningImage(String containerId, String imageId) {
-        when(this.dockerClient.inspectContainerCmd(containerId).exec().getImageId()).thenReturn(imageId);
+        when(this.dockerClient.inspectContainerCmd(containerId).exec().getImageId())
+                .thenReturn(imageId);
     }
 
     private void givenImageWithRepoDigests(String imageId, String... repoDigests) {

@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.core.testutil.pki.TestCA;
 import org.eclipse.kura.core.testutil.pki.TestCA.CRLCreationOptions;
@@ -128,9 +127,10 @@ public class CrlIssuerBindingTest extends CrlKeystoreServiceTestBase {
 
     private void givenIntermediateCertificateIssuedBy(final String issuer) throws Exception {
         this.parentCa = new TestCA(caOptions(issuer));
-        this.intermediateCertificate = this.parentCa.createAndSignCertificate(CertificateCreationOptions
-                .builder(new X500Name("CN=Intermediate CA")).withCRLDownloadURI(new URI(this.server.url(CRL_PATH)))
-                .build());
+        this.intermediateCertificate = this.parentCa.createAndSignCertificate(
+                CertificateCreationOptions.builder(new X500Name("CN=Intermediate CA"))
+                        .withCRLDownloadURI(new URI(this.server.url(CRL_PATH)))
+                        .build());
     }
 
     private void givenCrlPublishedBy(final TestCA ca) throws Exception {
@@ -146,7 +146,7 @@ public class CrlIssuerBindingTest extends CrlKeystoreServiceTestBase {
     }
 
     private void givenCrlUrlConfigured() {
-        this.crlOptions.put("crl.urls", new String[] { this.server.url(CRL_PATH) });
+        this.crlOptions.put("crl.urls", new String[] {this.server.url(CRL_PATH)});
     }
 
     private void givenCrlCacheServing(final String issuer) throws Exception {
@@ -159,9 +159,12 @@ public class CrlIssuerBindingTest extends CrlKeystoreServiceTestBase {
     }
 
     private void whenCrlIsPublishedBy(final TestCA ca) throws Exception {
-        this.server.publish(CRL_PATH, ca.generateCRL(CRLCreationOptions.builder()
-                .withStartDate(Date.from(Instant.now().minusSeconds(60)))
-                .withEndDate(Date.from(Instant.now().plusSeconds(3600))).build()));
+        this.server.publish(
+                CRL_PATH,
+                ca.generateCRL(CRLCreationOptions.builder()
+                        .withStartDate(Date.from(Instant.now().minusSeconds(60)))
+                        .withEndDate(Date.from(Instant.now().plusSeconds(3600)))
+                        .build()));
     }
 
     private void whenCrlIsDownloadedRepeatedly() throws Exception {
@@ -180,6 +183,8 @@ public class CrlIssuerBindingTest extends CrlKeystoreServiceTestBase {
     }
 
     private static Set<String> issuersOf(final Collection<? extends CRL> crls) {
-        return crls.stream().map(c -> ((X509CRL) c).getIssuerX500Principal().getName()).collect(Collectors.toSet());
+        return crls.stream()
+                .map(c -> ((X509CRL) c).getIssuerX500Principal().getName())
+                .collect(Collectors.toSet());
     }
 }

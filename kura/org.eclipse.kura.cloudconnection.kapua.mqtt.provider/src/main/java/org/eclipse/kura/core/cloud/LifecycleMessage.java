@@ -16,7 +16,7 @@ package org.eclipse.kura.core.cloud;
 import org.eclipse.kura.message.KuraPayload;
 
 public class LifecycleMessage {
-    
+
     private StringBuilder topicBuilder;
     private LifeCyclePayloadBuilder payloadBuilder;
     private KuraPayload payload;
@@ -24,9 +24,11 @@ public class LifecycleMessage {
     private boolean isBirthCertificateMessage = false;
     private int qos = 0;
 
-    public LifecycleMessage(KapuaCloudConnectionManagerOptions options, KapuaCloudConnectionManager cloudConnectionManager) {
+    public LifecycleMessage(
+            KapuaCloudConnectionManagerOptions options, KapuaCloudConnectionManager cloudConnectionManager) {
         this.topicBuilder = new StringBuilder(options.getTopicControlPrefix());
-        this.topicBuilder.append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
+        this.topicBuilder
+                .append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
                 .append(KapuaCloudConnectionManagerOptions.getTopicAccountToken())
                 .append(KapuaCloudConnectionManagerOptions.getTopicSeparator())
                 .append(KapuaCloudConnectionManagerOptions.getTopicClientIdToken())
@@ -72,9 +74,8 @@ public class LifecycleMessage {
     public boolean isBirthCertificateMessage() {
         return this.isBirthCertificateMessage;
     }
-    
+
     public int getQos() {
         return this.qos;
     }
-
 }

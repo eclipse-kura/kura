@@ -20,9 +20,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import java.security.Principal;
 import java.util.Optional;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.internal.rest.auth.RestIdentityHelper;
@@ -30,9 +31,6 @@ import org.eclipse.kura.security.token.TokenVerificationService;
 import org.eclipse.kura.security.token.VerificationProof;
 import org.junit.Before;
 import org.junit.Test;
-
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.ws.rs.container.ContainerRequestContext;
 
 public class JwtAuthenticationProviderTest {
 

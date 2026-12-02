@@ -10,20 +10,17 @@
  * Contributors:
  *  Eurotech
  *******************************************************************************/
-
 package org.eclipse.kura.internal.rest.provider;
-
-import java.io.IOException;
-
-import org.eclipse.kura.audit.AuditContext;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerResponseContext;
 import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.core.Context;
+import java.io.IOException;
+import org.eclipse.kura.audit.AuditContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class AuditFilter implements ContainerResponseFilter {
 
@@ -46,8 +43,8 @@ public class AuditFilter implements ContainerResponseFilter {
             }
 
             if (responseContext.getStatus() == 403) {
-                auditLogger.warn("{} Rest - Failure - User not authorized to perform the requested operation",
-                        auditContext);
+                auditLogger.warn(
+                        "{} Rest - Failure - User not authorized to perform the requested operation", auditContext);
                 return;
             }
 

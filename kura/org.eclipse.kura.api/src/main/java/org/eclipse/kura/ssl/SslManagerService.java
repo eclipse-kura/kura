@@ -15,10 +15,8 @@ package org.eclipse.kura.ssl;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocketFactory;
-
 import org.osgi.annotation.versioning.ProviderType;
 
 /**

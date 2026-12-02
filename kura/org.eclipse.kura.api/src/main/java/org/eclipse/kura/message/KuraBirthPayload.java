@@ -54,7 +54,7 @@ public class KuraBirthPayload extends KuraPayload {
 
     /**
      * Provides information on the device tampering status.
-     * 
+     *
      * @since 2.2
      */
     public enum TamperStatus {
@@ -71,7 +71,6 @@ public class KuraBirthPayload extends KuraPayload {
          * The device has not been tampered
          */
         NOT_TAMPERED;
-
     }
 
     private static final String ACCEPT_ENCODING_KEY = "accept_encoding";
@@ -83,6 +82,7 @@ public class KuraBirthPayload extends KuraPayload {
      * @since 3.0
      */
     private static final String MODEM_EID_KEY = "modem_eid";
+
     private static final String MODEM_RSSI_KEY = "modem_rssi";
     private static final String MODEM_FIRMWARE_VERSION = "modem_firmware_version";
     private static final String PAYLOAD_ENCODING_KEY = "payload_encoding";
@@ -285,14 +285,22 @@ public class KuraBirthPayload extends KuraPayload {
         sb.append("getJvmVersion()=").append(getJvmVersion()).append(", ");
         sb.append("getJvmProfile()=").append(getJvmProfile()).append(", ");
         sb.append("getKuraVersion()=").append(getApplicationFrameworkVersion()).append(", ");
-        sb.append("getApplicationFramework()=").append(getApplicationFramework()).append(", ");
-        sb.append("getApplicationFrameworkVersion()=").append(getApplicationFrameworkVersion()).append(", ");
+        sb.append("getApplicationFramework()=")
+                .append(getApplicationFramework())
+                .append(", ");
+        sb.append("getApplicationFrameworkVersion()=")
+                .append(getApplicationFrameworkVersion())
+                .append(", ");
         sb.append("getOsgiFramework()=").append(getOsgiFramework()).append(", ");
-        sb.append("getOsgiFrameworkVersion()=").append(getOsgiFrameworkVersion()).append(", ");
+        sb.append("getOsgiFrameworkVersion()=")
+                .append(getOsgiFrameworkVersion())
+                .append(", ");
         sb.append("getConnectionInterface()=").append(getConnectionInterface()).append(", ");
         sb.append("getConnectionIp()=").append(getConnectionIp()).append(", ");
         sb.append("getAcceptEncoding()=").append(getAcceptEncoding()).append(", ");
-        sb.append("getApplicationIdentifiers()=").append(getApplicationIdentifiers()).append(", ");
+        sb.append("getApplicationIdentifiers()=")
+                .append(getApplicationIdentifiers())
+                .append(", ");
         sb.append("getPayloadEncoding()=").append(getPayloadEncoding()).append(", ");
         sb.append("getTamperStatus()=").append(getTamperStatus()).append(", ");
         sb.append("getJvmVendor()=").append(getJvmVendor()).append(", ");
@@ -540,7 +548,7 @@ public class KuraBirthPayload extends KuraPayload {
         }
 
         /**
-         * 
+         *
          * @since 2.6
          * @param jvmVendor
          * @return
@@ -551,7 +559,7 @@ public class KuraBirthPayload extends KuraPayload {
         }
 
         /**
-         * 
+         *
          * @since 2.6
          * @param jdkVendorVersion
          * @return

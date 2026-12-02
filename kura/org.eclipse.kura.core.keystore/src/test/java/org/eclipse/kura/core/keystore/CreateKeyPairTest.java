@@ -29,7 +29,6 @@ import java.security.Security;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;

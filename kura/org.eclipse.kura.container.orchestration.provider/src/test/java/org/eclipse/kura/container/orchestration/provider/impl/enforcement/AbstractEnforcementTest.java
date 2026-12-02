@@ -29,7 +29,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.container.orchestration.ContainerInstanceDescriptor;
 import org.eclipse.kura.container.orchestration.ContainerState;
@@ -58,8 +57,12 @@ abstract class AbstractEnforcementTest {
     }
 
     protected void givenRunningContainer(String containerId, ContainerState state, String imageDigest) {
-        this.runningContainers.add(ContainerInstanceDescriptor.builder().setContainerID(containerId)
-                .setContainerName(containerId).setContainerImage("nginx").setContainerState(state).build());
+        this.runningContainers.add(ContainerInstanceDescriptor.builder()
+                .setContainerID(containerId)
+                .setContainerName(containerId)
+                .setContainerImage("nginx")
+                .setContainerState(state)
+                .build());
         givenContainerWithImageDigest(containerId, imageDigest);
     }
 
@@ -68,7 +71,9 @@ abstract class AbstractEnforcementTest {
     }
 
     protected void givenContainerListingFails() {
-        doThrow(new IllegalStateException("docker unreachable")).when(this.target).listContainerDescriptors();
+        doThrow(new IllegalStateException("docker unreachable"))
+                .when(this.target)
+                .listContainerDescriptors();
     }
 
     protected void givenDigestRegisteredBy(String containerId, String digest) {

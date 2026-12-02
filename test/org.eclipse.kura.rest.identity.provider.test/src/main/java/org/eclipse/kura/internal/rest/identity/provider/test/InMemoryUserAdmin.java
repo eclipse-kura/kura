@@ -20,6 +20,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.SecurityContext;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,10 +32,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-
-import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.core.SecurityContext;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.identity.AssignedPermissions;
@@ -57,7 +55,8 @@ final class InMemoryUserAdmin {
 
     InMemoryUserAdmin() {
         try {
-            when(this.userAdmin.getRoles(null)).thenAnswer(i -> this.roles.values().toArray(new Role[0]));
+            when(this.userAdmin.getRoles(null))
+                    .thenAnswer(i -> this.roles.values().toArray(new Role[0]));
         } catch (final Exception e) {
             throw new IllegalStateException(e);
         }
@@ -67,25 +66,30 @@ final class InMemoryUserAdmin {
         try {
             // same semantics as IdentityServiceImpl: no configuration for missing identities, kura.admin satisfies
             // any permission check
-            when(this.identityService.getIdentityConfiguration(anyString(), any())).thenAnswer(i -> {
-                final String name = i.getArgument(0, String.class);
-                if (!(this.roles.get("kura.user." + name) instanceof User)) {
-                    return Optional.empty();
-                }
-                final Set<Permission> permissions = permissionsOf(name).stream().map(Permission::new)
-                        .collect(Collectors.toSet());
-                return Optional.of(new IdentityConfiguration(name,
-                        Collections.singletonList(new AssignedPermissions(permissions))));
-            });
+            when(this.identityService.getIdentityConfiguration(anyString(), any()))
+                    .thenAnswer(i -> {
+                        final String name = i.getArgument(0, String.class);
+                        if (!(this.roles.get("kura.user." + name) instanceof User)) {
+                            return Optional.empty();
+                        }
+                        final Set<Permission> permissions = permissionsOf(name).stream()
+                                .map(Permission::new)
+                                .collect(Collectors.toSet());
+                        return Optional.of(new IdentityConfiguration(
+                                name, Collections.singletonList(new AssignedPermissions(permissions))));
+                    });
             doAnswer(i -> {
-                final String name = i.getArgument(0, String.class);
-                final Set<String> permissions = permissionsOf(name);
-                if (!permissions.contains("kura.admin")
-                        && !permissions.contains(i.getArgument(1, Permission.class).getName())) {
-                    throw new KuraException(KuraErrorCode.SECURITY_EXCEPTION);
-                }
-                return null;
-            }).when(this.identityService).checkPermission(anyString(), any());
+                        final String name = i.getArgument(0, String.class);
+                        final Set<String> permissions = permissionsOf(name);
+                        if (!permissions.contains("kura.admin")
+                                && !permissions.contains(
+                                        i.getArgument(1, Permission.class).getName())) {
+                            throw new KuraException(KuraErrorCode.SECURITY_EXCEPTION);
+                        }
+                        return null;
+                    })
+                    .when(this.identityService)
+                    .checkPermission(anyString(), any());
         } catch (final KuraException e) {
             throw new IllegalStateException(e);
         }
@@ -137,8 +141,8 @@ final class InMemoryUserAdmin {
 
     private void addMember(final String permission, final Role member) {
         final Group group = group("kura.permission." + permission);
-        final List<Role> members = new ArrayList<>(
-                Arrays.asList(group.getMembers() == null ? new Role[0] : group.getMembers()));
+        final List<Role> members =
+                new ArrayList<>(Arrays.asList(group.getMembers() == null ? new Role[0] : group.getMembers()));
         members.add(member);
         when(group.getMembers()).thenReturn(members.toArray(new Role[0]));
     }

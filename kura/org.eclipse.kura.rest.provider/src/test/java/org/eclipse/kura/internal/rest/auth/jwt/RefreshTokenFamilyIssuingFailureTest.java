@@ -15,12 +15,11 @@ package org.eclipse.kura.internal.rest.auth.jwt;
 
 import static org.junit.Assert.assertThrows;
 
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response.Status;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
-
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response.Status;
 
 public class RefreshTokenFamilyIssuingFailureTest extends AbstractRefreshTokenFamilyScenario {
 

@@ -19,7 +19,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doAnswer;
 
 import java.util.Collections;
-
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
 
@@ -125,9 +124,11 @@ public class EnforcementCloseTest extends AbstractEnforcementTest {
 
     private void givenContainerListingClosesEnforcementAndFails() {
         doAnswer(invocation -> {
-            this.enforcement.close();
-            throw new IllegalStateException("docker unreachable");
-        }).when(this.target).listContainerDescriptors();
+                    this.enforcement.close();
+                    throw new IllegalStateException("docker unreachable");
+                })
+                .when(this.target)
+                .listContainerDescriptors();
     }
 
     private void givenEventStreamConnected() {

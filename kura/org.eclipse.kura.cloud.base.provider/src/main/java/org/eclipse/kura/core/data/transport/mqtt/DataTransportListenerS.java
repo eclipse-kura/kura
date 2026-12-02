@@ -15,7 +15,6 @@ package org.eclipse.kura.core.data.transport.mqtt;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-
 import org.eclipse.kura.data.DataTransportToken;
 import org.eclipse.kura.data.transport.listener.DataTransportListener;
 import org.slf4j.Logger;

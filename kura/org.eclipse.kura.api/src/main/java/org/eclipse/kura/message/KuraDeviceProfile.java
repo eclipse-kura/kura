@@ -37,6 +37,7 @@ public class KuraDeviceProfile {
      * @since 2.2
      */
     public static final String CPU_VERSION_KEY = "cpu_version";
+
     public static final String BIOS_VERSION_KEY = "bios_version";
     public static final String OS_KEY = "os";
     public static final String OS_VERSION_KEY = "os_version";
@@ -173,7 +174,7 @@ public class KuraDeviceProfile {
 
     /**
      * Returns the CPU version information.
-     * 
+     *
      * @since 2.2
      * @return A string representing the CPU version information.
      */
@@ -290,7 +291,7 @@ public class KuraDeviceProfile {
     }
 
     /**
-     * 
+     *
      * @since 2.6
      * @return a String representing the JVM vendor name.
      */
@@ -299,7 +300,7 @@ public class KuraDeviceProfile {
     }
 
     /**
-     * 
+     *
      * @since 2.6
      * @return a String representing the JDK vendor version.
      */
@@ -389,7 +390,7 @@ public class KuraDeviceProfile {
 
     /**
      * Sets the CPU version information
-     * 
+     *
      * @since 2.2
      * @param cpuVersion
      *            the CPU version information
@@ -499,7 +500,7 @@ public class KuraDeviceProfile {
     }
 
     /**
-     * 
+     *
      * @since 2.6
      * @param jvmVendor a String representing the JVM vendor name.
      */
@@ -508,7 +509,7 @@ public class KuraDeviceProfile {
     }
 
     /**
-     * 
+     *
      * @since 2.6
      * @param jdkVendorVersion a String representing the JDK vendor version.
      */

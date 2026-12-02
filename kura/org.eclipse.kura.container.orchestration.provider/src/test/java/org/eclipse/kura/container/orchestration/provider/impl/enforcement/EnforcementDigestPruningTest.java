@@ -19,7 +19,6 @@ import static org.mockito.Mockito.doAnswer;
 
 import java.util.Collections;
 import java.util.Optional;
-
 import org.eclipse.kura.KuraException;
 import org.junit.Test;
 
@@ -59,9 +58,11 @@ public class EnforcementDigestPruningTest extends AbstractEnforcementTest {
 
     private void givenContainerRegisteredWhileContainersAreListed(String containerId, String digest) {
         doAnswer(invocation -> {
-            this.enforcement.register(containerId, Optional.of(digest));
-            return Collections.emptyList();
-        }).when(this.target).listContainerDescriptors();
+                    this.enforcement.register(containerId, Optional.of(digest));
+                    return Collections.emptyList();
+                })
+                .when(this.target)
+                .listContainerDescriptors();
     }
 
     private void thenDigestIsRegistered(String digest) {

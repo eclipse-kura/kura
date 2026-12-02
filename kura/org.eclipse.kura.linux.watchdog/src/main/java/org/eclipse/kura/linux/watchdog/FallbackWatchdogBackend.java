@@ -15,7 +15,6 @@ package org.eclipse.kura.linux.watchdog;
 
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.WatchdogState;
@@ -41,9 +40,10 @@ public class FallbackWatchdogBackend implements WatchdogBackend {
     }
 
     @Override
-    public synchronized boolean configure(WatchdogServiceOptions options, final Optional<WatchdogStatus> failedBackendStatus) {
-        final boolean shouldBeActive = options.isEnabled()
-                && (options.getWatchdogMode() == getMode() || failedBackendStatus.isPresent());
+    public synchronized boolean configure(
+            WatchdogServiceOptions options, final Optional<WatchdogStatus> failedBackendStatus) {
+        final boolean shouldBeActive =
+                options.isEnabled() && (options.getWatchdogMode() == getMode() || failedBackendStatus.isPresent());
 
         this.failedBackendStatus = failedBackendStatus;
 
@@ -71,7 +71,8 @@ public class FallbackWatchdogBackend implements WatchdogBackend {
             return TickResult.unchanged();
         }
 
-        if (failedCriticalComponent.isPresent() && !this.rebootAccepted
+        if (failedCriticalComponent.isPresent()
+                && !this.rebootAccepted
                 && (!this.triggered || System.nanoTime() - this.nextRebootAttemptAt >= 0)) {
             requestReboot(failedCriticalComponent.get());
         }
@@ -113,15 +114,21 @@ public class FallbackWatchdogBackend implements WatchdogBackend {
         if (!this.triggered) {
             return status;
         }
-        return WatchdogStatus.builder().withState(WatchdogState.REBOOT_REQUESTED).withDeviceOpen(status.isDeviceOpen())
-                .withDevicePath(status.getDevicePath()).withLastRefreshTime(status.getLastRefreshTime())
+        return WatchdogStatus.builder()
+                .withState(WatchdogState.REBOOT_REQUESTED)
+                .withDeviceOpen(status.isDeviceOpen())
+                .withDevicePath(status.getDevicePath())
+                .withLastRefreshTime(status.getLastRefreshTime())
                 .withRefreshIntervalMs(status.getRefreshIntervalMs())
-                .withFailureReason(Optional.of("Critical component timed out")).build();
+                .withFailureReason(Optional.of("Critical component timed out"))
+                .build();
     }
 
     private WatchdogStatus getDegradedStatus() {
-        return WatchdogStatus.builder().withState(WatchdogState.DEVICE_UNAVAILABLE)
+        return WatchdogStatus.builder()
+                .withState(WatchdogState.DEVICE_UNAVAILABLE)
                 .withRefreshIntervalMs(this.pingIntervalMs)
-                .withFailureReason(Optional.of("Hardware watchdog supervision is not available")).build();
+                .withFailureReason(Optional.of("Hardware watchdog supervision is not available"))
+                .build();
     }
 }

@@ -15,7 +15,6 @@ package org.eclipse.kura.bluetooth.le;
 
 import java.util.List;
 import java.util.UUID;
-
 import org.eclipse.kura.KuraBluetoothResourceNotFoundException;
 import org.osgi.annotation.versioning.ProviderType;
 
@@ -66,5 +65,4 @@ public interface BluetoothLeGattService {
      * @return true if this service is a primary service, false if secondary.
      */
     public boolean isPrimary();
-
 }

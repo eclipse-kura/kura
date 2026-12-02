@@ -42,7 +42,7 @@ public class ExecutorServiceNullArgumentsTest {
     public void privilegedAsyncExecutionRejectsNullCallback() {
         givenPrivilegedService();
 
-        whenCalling(() -> this.service.execute(new Command(new String[] { "ls" }), null));
+        whenCalling(() -> this.service.execute(new Command(new String[] {"ls"}), null));
 
         thenIllegalArgumentExceptionIsThrown();
     }
@@ -78,7 +78,7 @@ public class ExecutorServiceNullArgumentsTest {
     public void unprivilegedAsyncExecutionRejectsNullCallback() {
         givenUnprivilegedService();
 
-        whenCalling(() -> this.service.execute(new Command(new String[] { "ls" }), null));
+        whenCalling(() -> this.service.execute(new Command(new String[] {"ls"}), null));
 
         thenIllegalArgumentExceptionIsThrown();
     }
@@ -102,7 +102,8 @@ public class ExecutorServiceNullArgumentsTest {
     }
 
     private void thenIllegalArgumentExceptionIsThrown() {
-        assertTrue("Expected IllegalArgumentException but got " + this.thrown,
+        assertTrue(
+                "Expected IllegalArgumentException but got " + this.thrown,
                 this.thrown instanceof IllegalArgumentException);
     }
 }

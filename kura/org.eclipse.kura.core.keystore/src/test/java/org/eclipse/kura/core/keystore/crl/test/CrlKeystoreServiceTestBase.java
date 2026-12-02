@@ -24,7 +24,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.bouncycastle.asn1.x500.X500Name;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.keystore.FilesystemKeystoreServiceImpl;
@@ -122,9 +121,13 @@ public abstract class CrlKeystoreServiceTestBase {
 
     protected static X509CRL newCrl(final String issuer, final Date thisUpdate, final Date nextUpdate)
             throws TestCAException {
-        final TestCA ca = new TestCA(CertificateCreationOptions.builder(new X500Name(issuer)).build());
+        final TestCA ca = new TestCA(
+                CertificateCreationOptions.builder(new X500Name(issuer)).build());
 
-        return ca.generateCRL(CRLCreationOptions.builder().withStartDate(thisUpdate).withEndDate(nextUpdate).build());
+        return ca.generateCRL(CRLCreationOptions.builder()
+                .withStartDate(thisUpdate)
+                .withEndDate(nextUpdate)
+                .build());
     }
 
     protected File writeCrlFile(final String name, final X509CRL crl) throws IOException {

@@ -19,6 +19,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -32,7 +36,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
-
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.identity.PasswordHash;
 import org.eclipse.kura.internal.rest.auth.RestIdentityHelper;
@@ -44,11 +47,6 @@ import org.eclipse.kura.security.token.TokenVerificationService;
 import org.eclipse.kura.security.token.TokenVerifyRequest;
 import org.eclipse.kura.security.token.VerificationProof;
 import org.junit.Before;
-
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.container.ContainerRequestContext;
-import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.SecurityContext;
 
 public abstract class AbstractRefreshTokenFamilyScenario {
 
@@ -94,7 +92,8 @@ public abstract class AbstractRefreshTokenFamilyScenario {
             return token;
         });
         when(this.verifier.verify(any()))
-                .thenAnswer(invocation -> proofOf(invocation.<TokenVerifyRequest> getArgument(0).getToken()));
+                .thenAnswer(invocation ->
+                        proofOf(invocation.<TokenVerifyRequest>getArgument(0).getToken()));
     }
 
     protected void createIdentity(final String identityName) {
@@ -116,7 +115,8 @@ public abstract class AbstractRefreshTokenFamilyScenario {
 
     protected void setPassword(final String identityName, final String password) {
         try {
-            when(this.identityHelper.getPasswordHash(identityName)).thenReturn(Optional.of(new FakePasswordHash(password)));
+            when(this.identityHelper.getPasswordHash(identityName))
+                    .thenReturn(Optional.of(new FakePasswordHash(password)));
         } catch (final KuraException e) {
             throw new IllegalStateException(e);
         }
@@ -128,8 +128,8 @@ public abstract class AbstractRefreshTokenFamilyScenario {
 
     protected Optional<String> exchange(final String refreshToken) {
         try {
-            final Response response = this.service
-                    .refresh(new ByteArrayInputStream(refreshToken.getBytes(StandardCharsets.UTF_8)));
+            final Response response =
+                    this.service.refresh(new ByteArrayInputStream(refreshToken.getBytes(StandardCharsets.UTF_8)));
             this.exchangeStatuses.add(response.getStatus());
             return Optional.of(tokenPairOf(response).refreshToken());
         } catch (final WebApplicationException e) {
@@ -177,11 +177,12 @@ public abstract class AbstractRefreshTokenFamilyScenario {
     }
 
     protected void thenTheExchangeStatusesAreInAnyOrder(final Integer... statuses) {
-        assertEquals(Stream.of(statuses).sorted().toList(), List.copyOf(this.exchangeStatuses).stream().sorted().toList());
+        assertEquals(
+                Stream.of(statuses).sorted().toList(),
+                List.copyOf(this.exchangeStatuses).stream().sorted().toList());
     }
 
-    private record FakePasswordHash(String password) implements PasswordHash {
-    }
+    private record FakePasswordHash(String password) implements PasswordHash {}
 
     private static TokenPairDTO tokenPairOf(final Response response) {
         return (TokenPairDTO) response.getEntity();

@@ -115,6 +115,15 @@ public class NMDbusConnector {
         return getInstance(DBusConnection.getConnection(DBusConnection.DEFAULT_SYSTEM_BUS_ADDRESS));
     }
 
+    public static synchronized void shutdown() {
+        if (Objects.isNull(instance)) {
+            return;
+        }
+
+        instance.dbusConnection.disconnect();
+        instance = null;
+    }
+
     public static synchronized NMDbusConnector getInstance(DBusConnection dbusConnection) throws DBusException {
         if (Objects.isNull(instance)) {
             instance = new NMDbusConnector(dbusConnection);

@@ -27,7 +27,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
-
 import javax.net.SocketFactory;
 import org.eclipse.kura.KuraConnectException;
 import org.eclipse.kura.cloudconnection.sparkplug.mqtt.message.SparkplugPayloads;
@@ -157,7 +156,8 @@ public class SparkplugMqttClient {
                 throw new KuraConnectException(e, "Reconnection aborted: interrupted while waiting to reconnect");
             }
 
-            MqttAsyncClient newClient = new MqttAsyncClient(getNextServer(), SparkplugMqttClient.this.clientId, new MemoryPersistence());
+            MqttAsyncClient newClient =
+                    new MqttAsyncClient(getNextServer(), SparkplugMqttClient.this.clientId, new MemoryPersistence());
             newClient.setCallback(new ClientCallback(newClient));
 
             IMqttToken token = null;
@@ -470,7 +470,6 @@ public class SparkplugMqttClient {
 
         return isActive;
     }
-
 
     private boolean awaitCompletion(IMqttToken token) {
         boolean wasInterrupted = false;

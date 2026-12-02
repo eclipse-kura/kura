@@ -25,9 +25,12 @@ import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.internal.linux.executor.ExecutorUtilFailureReportingTest;
 import org.eclipse.kura.core.internal.linux.executor.ExecutorUtilHelperTimeoutTest;
 import org.eclipse.kura.core.internal.linux.executor.ExecutorUtilTimeoutTest;
+import org.eclipse.kura.core.internal.linux.executor.ExitedProcessSignalTest;
 import org.eclipse.kura.core.internal.linux.executor.PrivilegedCommandTimeoutBoundTest;
+import org.eclipse.kura.core.internal.linux.executor.ProcessGroupAliveCheckTest;
 import org.eclipse.kura.core.internal.linux.executor.ProcessGroupCommandLineTest;
 import org.eclipse.kura.core.internal.linux.executor.PumpFailureClassificationTest;
+import org.eclipse.kura.core.internal.linux.executor.TimeoutKillReportingTest;
 import org.eclipse.kura.core.internal.linux.executor.UnkillableProcessWaitBoundTest;
 import org.eclipse.kura.core.internal.linux.executor.UnprivilegedShellCommandTest;
 import org.eclipse.kura.core.linux.executor.ExecutorServiceNullArgumentsTest;
@@ -60,7 +63,10 @@ import org.slf4j.LoggerFactory;
     ProcessGroupCommandLineTest.class,
     PrivilegedCommandTimeoutBoundTest.class,
     ExecutorUtilHelperTimeoutTest.class,
-    UnkillableProcessWaitBoundTest.class
+    UnkillableProcessWaitBoundTest.class,
+    TimeoutKillReportingTest.class,
+    ExitedProcessSignalTest.class,
+    ProcessGroupAliveCheckTest.class
 })
 public class AllCoreTests {
 

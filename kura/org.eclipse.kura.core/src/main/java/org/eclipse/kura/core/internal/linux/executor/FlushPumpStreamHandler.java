@@ -99,6 +99,8 @@ public class FlushPumpStreamHandler extends PumpStreamHandler {
                 joinUntil(thread, this.startNanos + TimeUnit.MILLISECONDS.toNanos(this.timeoutMillis));
                 if (thread.isAlive()) {
                     this.terminator.terminate();
+                }
+                if (thread.isAlive() && this.terminator.isTriggered()) {
                     joinUntil(
                             thread,
                             this.terminator.getKillDeadlineNanos()

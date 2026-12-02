@@ -114,7 +114,8 @@ public class PrivilegedCommandTimeoutBoundTest {
         whenExecutedSync();
 
         thenCallReturnedWithin(TIMEOUT_SECONDS * 1000L + GRACE_MILLIS + BOUND_MARGIN_MILLIS);
-        thenTimedOutIs(true);
+        thenTimedOutIs(false);
+        thenExitCodeIs(0);
         thenRecordedProcessIsNotRunning();
     }
 
@@ -127,7 +128,8 @@ public class PrivilegedCommandTimeoutBoundTest {
         whenExecutedAsync(TIMEOUT_SECONDS * 1000L + GRACE_MILLIS + BOUND_MARGIN_MILLIS);
 
         thenCallReturnedWithin(TIMEOUT_SECONDS * 1000L + GRACE_MILLIS + BOUND_MARGIN_MILLIS);
-        thenTimedOutIs(true);
+        thenTimedOutIs(false);
+        thenExitCodeIs(0);
         thenRecordedProcessIsNotRunning();
     }
 

@@ -164,7 +164,15 @@ public class ExecutorUtil {
                 isRunning = true;
             }
         } catch (IOException e) {
-            logger.warn("Failed to check if process with pid {} is running", pidString);
+            if (isHelperTimedOut(executor)) {
+                logger.warn(
+                        "Command {} did not complete within {} ms, reporting process with pid {} as not running",
+                        commandLine,
+                        HELPER_TIMEOUT_MILLIS,
+                        pidString);
+            } else {
+                logger.warn("Failed to check if process with pid {} is running", pidString);
+            }
         }
         return isRunning;
     }
@@ -184,7 +192,15 @@ public class ExecutorUtil {
         try {
             exitValue = executor.execute(psCommandLine);
         } catch (IOException e) {
-            logger.debug(FAILED_TO_GET_PID_MESSAGE, commandLine, e);
+            if (isHelperTimedOut(executor)) {
+                logger.warn(
+                        "Command {} did not complete within {} ms, reporting no pids for command '{}'",
+                        psCommandLine,
+                        HELPER_TIMEOUT_MILLIS,
+                        String.join(" ", commandLine));
+            } else {
+                logger.debug(FAILED_TO_GET_PID_MESSAGE, commandLine, e);
+            }
         }
         if (exitValue == 0) {
             pids = parsePids(out, commandLine);
@@ -201,6 +217,11 @@ public class ExecutorUtil {
         executor.setWorkingDirectory(TEMP_DIR);
         executor.setExitValue(0);
         return executor;
+    }
+
+    private static boolean isHelperTimedOut(Executor executor) {
+        ExecuteWatchdog watchdog = executor.getWatchdog();
+        return watchdog != null && watchdog.killedProcess();
     }
 
     public static void requireNonNullArgument(Object argument, String name) {

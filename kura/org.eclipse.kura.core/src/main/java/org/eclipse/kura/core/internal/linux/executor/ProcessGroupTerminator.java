@@ -14,8 +14,6 @@
 package org.eclipse.kura.core.internal.linux.executor;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.core.linux.executor.LinuxSignal;
@@ -34,6 +32,7 @@ public class ProcessGroupTerminator {
 
     private Process process;
     private boolean triggered;
+    private boolean timedOut;
     private boolean abandoned;
     private long killDeadlineNanos;
 
@@ -51,6 +50,10 @@ public class ProcessGroupTerminator {
         return this.triggered;
     }
 
+    public synchronized boolean isTimedOut() {
+        return this.timedOut;
+    }
+
     public synchronized long getKillDeadlineNanos() {
         return this.killDeadlineNanos;
     }
@@ -65,6 +68,11 @@ public class ProcessGroupTerminator {
 
     public synchronized void abandon() {
         this.abandoned = true;
+        terminateOnTimeout();
+    }
+
+    public synchronized void terminateOnTimeout() {
+        this.timedOut = true;
         terminate();
     }
 
@@ -72,32 +80,38 @@ public class ProcessGroupTerminator {
         if (this.triggered || this.process == null) {
             return;
         }
+        if (!this.processGroupLeader && !this.process.isAlive()) {
+            return;
+        }
         this.triggered = true;
         this.killDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(getKillDelayMillis());
         final Process target = this.process;
-        final Thread terminatorThread = new Thread(() -> runTermination(target), "Command Terminator");
+        final boolean onTimeout = this.timedOut;
+        final Thread terminatorThread = new Thread(() -> runTermination(target, onTimeout), "Command Terminator");
         terminatorThread.setDaemon(true);
         terminatorThread.start();
     }
 
-    private void runTermination(Process target) {
+    private void runTermination(Process target, boolean onTimeout) {
         final long pid = target.pid();
         final String killTarget = this.processGroupLeader ? "-" + pid : Long.toString(pid);
         if (logger.isWarnEnabled()) {
             logger.warn(
-                    "Command with pid {} timed out, sending {} to {}",
+                    onTimeout
+                            ? "Command with pid {} timed out, sending {} to {}"
+                            : "Command with pid {} exited but its output is still held at the timeout, sending {} to {}",
                     pid,
                     signalName(this.signal),
                     this.processGroupLeader ? "its process group" : "the process");
         }
 
-        runKill("-" + this.signal.getSignalNumber(), "--", killTarget);
+        runKill("-" + this.signal.getSignalNumber(), killTarget);
 
         if (!isKillSignal()) {
             sleepUntilKillDeadline();
             if (isAlive(target, pid)) {
                 logger.warn("Command with pid {} did not stop within {} ms, sending SIGKILL", pid, this.graceMillis);
-                runKill("-" + LinuxSignal.SIGKILL.getSignalNumber(), "--", killTarget);
+                runKill("-" + LinuxSignal.SIGKILL.getSignalNumber(), killTarget);
             }
         }
         target.destroyForcibly();
@@ -112,7 +126,11 @@ public class ProcessGroupTerminator {
     }
 
     private boolean isAlive(Process target, long pid) {
-        return target.isAlive() || this.processGroupLeader && runKill("-0", "--", "-" + pid) == 0;
+        return target.isAlive() || this.processGroupLeader && isProcessGroupAlive(pid);
+    }
+
+    static boolean isProcessGroupAlive(long processGroupId) {
+        return runKill("-0", "-" + processGroupId) == 0;
     }
 
     private boolean isKillSignal() {
@@ -124,9 +142,7 @@ public class ProcessGroupTerminator {
     }
 
     private static int runKill(String... arguments) {
-        final List<String> commandLine = new ArrayList<>();
-        commandLine.add("kill");
-        Collections.addAll(commandLine, arguments);
+        final List<String> commandLine = List.of("/bin/sh", "-c", "kill " + String.join(" ", arguments));
         Process killProcess = null;
         try {
             killProcess = new ProcessBuilder(commandLine)

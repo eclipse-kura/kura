@@ -52,7 +52,7 @@ public class ProcessGroupWatchdog extends ExecuteWatchdog {
     public synchronized void timeoutOccured(Watchdog w) {
         try {
             if (this.process != null && this.process.isAlive() && isWatching()) {
-                this.terminator.terminate();
+                this.terminator.terminateOnTimeout();
             }
         } finally {
             this.process = null;
@@ -62,6 +62,6 @@ public class ProcessGroupWatchdog extends ExecuteWatchdog {
 
     @Override
     public synchronized boolean killedProcess() {
-        return this.terminator.isTriggered();
+        return this.terminator.isTimedOut();
     }
 }

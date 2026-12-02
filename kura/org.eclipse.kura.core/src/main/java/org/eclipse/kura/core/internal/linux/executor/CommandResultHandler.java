@@ -35,6 +35,8 @@ public class CommandResultHandler implements ExecuteResultHandler {
     private static final Logger logger = LoggerFactory.getLogger(CommandResultHandler.class);
     private static final int START_FAILURE_EXIT_VALUE = 1;
     private static final int TIMEOUT_COMMAND_EXIT_VALUE = 124;
+    private static final int NOT_EXECUTABLE_EXIT_VALUE = 126;
+    private static final int NOT_FOUND_EXIT_VALUE = 127;
 
     private final Consumer<CommandStatus> callback;
     private final Executor executor;
@@ -84,6 +86,11 @@ public class CommandResultHandler implements ExecuteResultHandler {
         if (startFailure != null) {
             logger.warn("Failed to start command {}", this.commandStatus.getCommand(), startFailure);
             appendToErrorStream("Failed to start command: " + startFailure.getMessage());
+        } else if (exitValue == NOT_EXECUTABLE_EXIT_VALUE || exitValue == NOT_FOUND_EXIT_VALUE) {
+            logger.warn(
+                    "Command {} returned error code {}, the program could not be found or executed",
+                    this.commandStatus.getCommand(),
+                    exitValue);
         } else if (exitValue != 0) {
             logger.debug("Command {} returned error code {}", this.commandStatus.getCommand(), exitValue);
         }

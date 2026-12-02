@@ -1146,6 +1146,7 @@ public class NMSettingsConverterTest {
 
         thenNoExceptionOccurred();
         thenResultingMapContains("apn", "mobile.provider.com");
+        thenResultingMapContains("auto-config", true);
     }
 
     @Test
@@ -1163,6 +1164,7 @@ public class NMSettingsConverterTest {
         thenResultingMapContains("username", "username");
         thenResultingMapContains("password", "password");
         thenResultingMapContains("number", "unaStringaPerMe");
+        thenResultingMapContains("auto-config", true);
     }
 
     @Test
@@ -1178,27 +1180,9 @@ public class NMSettingsConverterTest {
         thenResultingMapContains("apn", "mobile.provider.com");
         thenResultingMapNotContains("username");
         thenResultingMapNotContains("password");
-    }
-
-    @Test
-    public void buildPPPSettingsShouldNotThrowWithEmptyMap() {
-        givenNetworkPropsCreatedWithTheMap(this.internetNetworkPropertiesInstanciationMap);
-
-        whenBuildPPPSettingsIsRunWith(this.networkProperties, "ttyACM0");
-
-        thenNoExceptionOccurred();
-    }
-
-    @Test
-    public void buildGsmSettingsShouldAlwaysEnableAutoConfig() {
-        givenMapWith("net.interface.ttyACM0.config.apn", "mobile.provider.com");
-        givenNetworkPropsCreatedWithTheMap(this.internetNetworkPropertiesInstanciationMap);
-
-        whenBuildGsmSettingsIsRunWith(this.networkProperties, "ttyACM0");
-
-        thenNoExceptionOccurred();
         thenResultingMapContains("auto-config", true);
     }
+
 
     @Test
     public void buildGsmSettingsShouldEnableAutoConfigWithNoArgument() {
@@ -1210,6 +1194,15 @@ public class NMSettingsConverterTest {
         thenResultingMapContains("auto-config", true);
     }    
     
+    @Test
+    public void buildPPPSettingsShouldNotThrowWithEmptyMap() {
+        givenNetworkPropsCreatedWithTheMap(this.internetNetworkPropertiesInstanciationMap);
+
+        whenBuildPPPSettingsIsRunWith(this.networkProperties, "ttyACM0");
+
+        thenNoExceptionOccurred();
+    }
+
     @Test
     public void buildPPPSettingsShouldWorkWhenGivenOptionalLcpParameters() {
         givenMapWith("net.interface.ttyACM0.config.lcpEchoInterval", 30);

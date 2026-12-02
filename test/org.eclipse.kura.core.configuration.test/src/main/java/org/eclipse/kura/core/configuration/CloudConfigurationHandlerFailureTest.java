@@ -97,6 +97,15 @@ public class CloudConfigurationHandlerFailureTest {
     }
 
     @Test
+    public void unloadableSnapshotIsReportedAsSnapshotLoadingError() {
+        givenHandlerWithUnloadableSnapshots();
+
+        whenGetIsInvoked("snapshots", "1");
+
+        thenKuraExceptionIsThrownWithCodeOnly(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
+    }
+
+    @Test
     public void configurationUpdateFailureIsReportedAsConfigurationUpdateError() throws KuraException {
         givenConfigurationUpdateFails();
         givenUpdateConfigurationsCallable();
@@ -130,6 +139,17 @@ public class CloudConfigurationHandlerFailureTest {
             }
         };
         this.handler.setConfigurationService(this.configurationService);
+    }
+
+    private void givenHandlerWithUnloadableSnapshots() {
+        this.handler = new CloudConfigurationHandler();
+        this.handler.setConfigurationService(new ConfigurationServiceImpl() {
+
+            @Override
+            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) {
+                return null;
+            }
+        });
     }
 
     private void givenSnapshotListingFails() throws KuraException {
@@ -215,6 +235,11 @@ public class CloudConfigurationHandlerFailureTest {
                     "the original failure must be preserved as cause",
                     this.exception.get().getCause());
         }
+    }
+
+    private void thenKuraExceptionIsThrownWithCodeOnly(KuraErrorCode expectedCode) {
+        assertTrue("a KuraException was expected", this.exception.isPresent());
+        assertEquals(expectedCode, this.exception.get().getCode());
     }
 
     private static KuraMessage requestMessage(String... resources) {

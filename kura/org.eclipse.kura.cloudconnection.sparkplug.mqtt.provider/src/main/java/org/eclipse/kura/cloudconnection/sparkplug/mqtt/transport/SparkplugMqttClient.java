@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.SocketFactory;
 import org.eclipse.kura.KuraConnectException;
 import org.eclipse.kura.cloudconnection.sparkplug.mqtt.message.SparkplugPayloads;
@@ -59,7 +60,7 @@ public class SparkplugMqttClient {
     private Optional<String> primaryHostId;
     private long connectionTimeoutMs;
 
-    private volatile MqttAsyncClient client;
+    private final AtomicReference<MqttAsyncClient> client = new AtomicReference<>();
     private BdSeqCounter bdSeqCounter = new BdSeqCounter();
     private long lastStateTimestamp = 0;
     private Random randomDelayGenerator = new Random();
@@ -153,18 +154,18 @@ public class SparkplugMqttClient {
                 throw new KuraConnectException(e, "Reconnection aborted: interrupted while waiting to reconnect");
             }
 
-            MqttAsyncClient previousClient = SparkplugMqttClient.this.client;
+            MqttAsyncClient previousClient = SparkplugMqttClient.this.client.get();
             MqttAsyncClient newClient =
                     new MqttAsyncClient(getNextServer(), SparkplugMqttClient.this.clientId, new MemoryPersistence());
             newClient.setCallback(new ClientCallback(newClient));
-            SparkplugMqttClient.this.client = newClient;
+            SparkplugMqttClient.this.client.set(newClient);
 
             try {
                 newClient
                         .connect(SparkplugMqttClient.this.options)
                         .waitForCompletion(SparkplugMqttClient.this.connectionTimeoutMs);
             } catch (MqttException e) {
-                SparkplugMqttClient.this.client = previousClient;
+                SparkplugMqttClient.this.client.set(previousClient);
                 closeClient(newClient);
                 throw e;
             }
@@ -173,8 +174,9 @@ public class SparkplugMqttClient {
         }
 
         void disconnectClient(long quiesceTimeout) throws MqttException {
-            if (Objects.nonNull(SparkplugMqttClient.this.client) && SparkplugMqttClient.this.client.isConnected()) {
-                IMqttToken token = SparkplugMqttClient.this.client.disconnect(quiesceTimeout);
+            MqttAsyncClient currentClient = SparkplugMqttClient.this.client.get();
+            if (Objects.nonNull(currentClient) && currentClient.isConnected()) {
+                IMqttToken token = currentClient.disconnect(quiesceTimeout);
                 token.waitForCompletion(SparkplugMqttClient.this.connectionTimeoutMs);
             }
 
@@ -327,7 +329,10 @@ public class SparkplugMqttClient {
     }
 
     public synchronized boolean isSessionEstablished() {
-        return this.sessionStatus instanceof Established && Objects.nonNull(this.client) && this.client.isConnected();
+        MqttAsyncClient currentClient = this.client.get();
+        return this.sessionStatus instanceof Established
+                && Objects.nonNull(currentClient)
+                && currentClient.isConnected();
     }
 
     public void close() {
@@ -335,7 +340,7 @@ public class SparkplugMqttClient {
 
         synchronized (this) {
             this.closed = true;
-            clientToClose = this.client;
+            clientToClose = this.client.get();
         }
 
         if (Objects.nonNull(clientToClose)) {
@@ -361,7 +366,7 @@ public class SparkplugMqttClient {
     public synchronized IMqttDeliveryToken publish(String topic, byte[] payload, int qos, boolean isRetained) {
         try {
             logger.info("Publishing message on topic {} with QoS {} and retain {}", topic, qos, isRetained);
-            return this.client.publish(topic, payload, qos, isRetained);
+            return this.client.get().publish(topic, payload, qos, isRetained);
         } catch (MqttException e) {
             logger.error("Error publishing to topic {} with QoS {}", topic, qos, e);
         }
@@ -371,7 +376,7 @@ public class SparkplugMqttClient {
 
     public synchronized void subscribe(String topic, int qos) {
         try {
-            IMqttToken token = this.client.subscribe(topic, qos);
+            IMqttToken token = this.client.get().subscribe(topic, qos);
             token.waitForCompletion(this.connectionTimeoutMs);
             logger.info("Subscribed to topic {} with QoS {}", topic, qos);
         } catch (MqttException e) {
@@ -381,7 +386,7 @@ public class SparkplugMqttClient {
 
     public synchronized void unsubscribe(String topic) {
         try {
-            IMqttToken token = this.client.unsubscribe(topic);
+            IMqttToken token = this.client.get().unsubscribe(topic);
             token.waitForCompletion(this.connectionTimeoutMs);
             logger.info("Unsubscribed from topic {}", topic);
         } catch (MqttException e) {
@@ -390,7 +395,7 @@ public class SparkplugMqttClient {
     }
 
     public synchronized String getConnectedServer() {
-        return isSessionEstablished() ? this.client.getCurrentServerURI() : this.servers.toString();
+        return isSessionEstablished() ? this.client.get().getCurrentServerURI() : this.servers.toString();
     }
 
     public synchronized Runnable getMessageDispatcher(String topic, MqttMessage message) {
@@ -446,7 +451,7 @@ public class SparkplugMqttClient {
         }
 
         private boolean isActiveClient(MqttAsyncClient mqttClient) {
-            boolean isActive = !SparkplugMqttClient.this.closed && mqttClient == SparkplugMqttClient.this.client;
+            boolean isActive = !SparkplugMqttClient.this.closed && mqttClient == SparkplugMqttClient.this.client.get();
 
             if (!isActive) {
                 logger.debug("Ignoring callback from inactive MQTT client {}", mqttClient.getClientId());

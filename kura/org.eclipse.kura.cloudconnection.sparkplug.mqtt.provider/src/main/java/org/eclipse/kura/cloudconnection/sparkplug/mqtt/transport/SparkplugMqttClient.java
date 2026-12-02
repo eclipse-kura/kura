@@ -170,6 +170,10 @@ public class SparkplugMqttClient {
                 throw e;
             }
 
+            if (Objects.nonNull(previousClient)) {
+                closeClient(previousClient);
+            }
+
             logger.debug("Client connected");
         }
 

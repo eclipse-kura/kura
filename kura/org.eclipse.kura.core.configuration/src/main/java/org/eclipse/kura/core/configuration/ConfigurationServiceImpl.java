@@ -1898,7 +1898,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final String factoryPid = getFactoryPid(config.getConfigurationProperties());
         final Map<String, Object> properties = getUpgradedProperties(config);
 
-        if (this.allActivatedPids.contains(pid) || isRestorableRejectedPid(pid)) {
+        if (this.allActivatedPids.contains(pid)) {
             final OCD ocd = getRegisteredOCD(pid);
 
             if (ocd == null) {
@@ -2134,54 +2134,59 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throws KuraException {
         List<ComponentConfiguration> result = new ArrayList<>();
 
-        // Merge the current configuration of registered components with the provided configurations.
-        // It is assumed that the PIDs in the provided configurations is a subset of the registered PIDs.
         List<ComponentConfiguration> currentConfigs = getComponentConfigurationsInternal();
         if (currentConfigs != null) {
             for (ComponentConfiguration currentConfig : currentConfigs) {
                 if (previousConfigs != null && currentConfig != null && currentConfig.getPid() != null) {
                     previousConfigs.put(currentConfig.getPid(), currentConfig);
                 }
-                // either add this configuration or a new one obtained by merging its properties with the ones provided
-                ComponentConfiguration cc = currentConfig;
-                String pid = currentConfig.getPid();
-                if (configsToUpdate != null) {
-                    for (ComponentConfiguration configToUpdate : configsToUpdate) {
-                        if (configToUpdate.getPid().equals(pid)) {
-                            Map<String, Object> props = new HashMap<>();
-                            if (currentConfig.getConfigurationProperties() != null) {
-                                props.putAll(currentConfig.getConfigurationProperties());
-                            }
-                            if (configToUpdate.getConfigurationProperties() != null) {
-                                props.putAll(configToUpdate.getConfigurationProperties());
-                            }
-                            cc = new ComponentConfigurationImpl(pid, (Tocd) configToUpdate.getDefinition(), props);
-                            break;
-                        }
-                    }
-                }
-                result.add(cc);
+                result.add(mergeWithUpdate(currentConfig, configsToUpdate));
             }
         }
 
-        // complete the returned configurations adding the snapshot configurations
-        // of those components not yet in the list.
-        List<ComponentConfiguration> snapshotConfigs = loadLatestSnapshotConfigurations();
-        for (ComponentConfiguration snapshotConfig : snapshotConfigs) {
-            boolean found = false;
-            for (ComponentConfiguration config : result) {
-                if (config.getPid().equals(snapshotConfig.getPid())) {
-                    found = true;
-                    break;
+        addUntrackedSnapshotConfigurations(result);
+        removePendingDeletes(result);
+
+        for (final ComponentConfiguration config : result) {
+            ConfigurationUpgrade.upgrade(config, this.bundleContext);
+        }
+
+        return result;
+    }
+
+    private static ComponentConfiguration mergeWithUpdate(final ComponentConfiguration currentConfig,
+            final List<ComponentConfiguration> configsToUpdate) {
+        if (configsToUpdate == null) {
+            return currentConfig;
+        }
+
+        final String pid = currentConfig.getPid();
+
+        for (ComponentConfiguration configToUpdate : configsToUpdate) {
+            if (configToUpdate.getPid().equals(pid)) {
+                final Map<String, Object> props = new HashMap<>();
+                if (currentConfig.getConfigurationProperties() != null) {
+                    props.putAll(currentConfig.getConfigurationProperties());
                 }
+                if (configToUpdate.getConfigurationProperties() != null) {
+                    props.putAll(configToUpdate.getConfigurationProperties());
+                }
+                return new ComponentConfigurationImpl(pid, (Tocd) configToUpdate.getDefinition(), props);
             }
-            if (!found) {
-                // Add old configurations (or not yet tracked ones) present
+        }
+
+        return currentConfig;
+    }
+
+    private void addUntrackedSnapshotConfigurations(final List<ComponentConfiguration> result) throws KuraException {
+        for (ComponentConfiguration snapshotConfig : loadLatestSnapshotConfigurations()) {
+            if (!containsPid(result, snapshotConfig.getPid())) {
                 result.add(snapshotConfig);
             }
         }
+    }
 
-        // remove configurations being deleted
+    private void removePendingDeletes(final List<ComponentConfiguration> result) {
         for (String deletedPid : this.pendingDeletePids) {
             for (ComponentConfiguration config : result) {
                 if (config.getPid().equals(deletedPid)) {
@@ -2190,13 +2195,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 }
             }
         }
+    }
 
-        for (final ComponentConfiguration config : result) {
-            ConfigurationUpgrade.upgrade(config, this.bundleContext);
+    private static boolean containsPid(final List<ComponentConfiguration> configs, final String pid) {
+        for (ComponentConfiguration config : configs) {
+            if (config.getPid().equals(pid)) {
+                return true;
+            }
         }
-
-        return result;
-
+        return false;
     }
 
     private Tocd getOCDForPid(String pid) {

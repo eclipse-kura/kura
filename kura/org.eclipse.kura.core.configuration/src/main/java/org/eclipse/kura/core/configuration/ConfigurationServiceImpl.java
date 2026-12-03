@@ -1584,29 +1584,32 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         for (ComponentConfiguration config : configs) {
             if (config != null && config.getConfigurationProperties() != null) {
-                Map<String, Object> props = new HashMap<>(config.getConfigurationProperties());
-                String factoryPid = (String) props.get(ConfigurationAdmin.SERVICE_FACTORYPID);
-
-                if (factoryPid != null && this.servicePidByPid.containsKey(config.getPid())) {
-                    logger.info("Factory configuration {} is already tracked, not recreating it", config.getPid());
-                } else if (factoryPid != null) {
-                    String pid = config.getPid();
-                    logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
-                    try {
-                        createFactoryConfigurationInternal(factoryPid, pid, props, false);
-                        trackUnregisteredSnapshotPid(pid);
-                    } catch (KuraException e) {
-                        logger.warn("Error creating configuration with pid: {} and factory pid: {}", pid, factoryPid,
-                                e);
-                    }
-                } else {
-                    loadConfiguration(config, props);
-                    trackUnregisteredSnapshotPid(config.getPid());
-                }
+                loadSnapshotConfiguration(config);
             }
         }
 
         markLatestSnapshotLoaded();
+    }
+
+    private void loadSnapshotConfiguration(final ComponentConfiguration config) {
+        final Map<String, Object> props = new HashMap<>(config.getConfigurationProperties());
+        final String factoryPid = (String) props.get(ConfigurationAdmin.SERVICE_FACTORYPID);
+        final String pid = config.getPid();
+
+        if (factoryPid == null) {
+            loadConfiguration(config, props);
+            trackUnregisteredSnapshotPid(pid);
+        } else if (this.servicePidByPid.containsKey(pid)) {
+            logger.info("Factory configuration {} is already tracked, not recreating it", pid);
+        } else {
+            logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
+            try {
+                createFactoryConfigurationInternal(factoryPid, pid, props, false);
+                trackUnregisteredSnapshotPid(pid);
+            } catch (KuraException e) {
+                logger.warn("Error creating configuration with pid: {} and factory pid: {}", pid, factoryPid, e);
+            }
+        }
     }
 
     private synchronized void trackUnregisteredSnapshotPid(final String pid) {

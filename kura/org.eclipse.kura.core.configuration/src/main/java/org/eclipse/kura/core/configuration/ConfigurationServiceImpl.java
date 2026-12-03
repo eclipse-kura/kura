@@ -974,7 +974,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 loadEncryptedSnapshotFileContent(snapshot);
                 return false;
             } catch (Exception e) {
-                // Do nothing...
+                if (isUnreadableSnapshot(e)) {
+                    return false;
+                }
             }
         }
         return true;

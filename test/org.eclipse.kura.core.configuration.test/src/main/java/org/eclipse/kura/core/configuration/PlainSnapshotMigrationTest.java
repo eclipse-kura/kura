@@ -26,7 +26,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -60,6 +62,7 @@ public class PlainSnapshotMigrationTest {
     private Object result;
     private Optional<Throwable> failure = Optional.empty();
     private final List<Long> loadedSnapshotIds = new ArrayList<>();
+    private final Map<Long, Exception> loadingFailures = new HashMap<>();
 
     @Test
     public void plaintextFirstBootSnapshotIsEncryptedAndLoaded() throws Exception {
@@ -75,13 +78,27 @@ public class PlainSnapshotMigrationTest {
 
     @Test
     public void unreadableLatestSnapshotSkipsMigration() {
-        givenConfigurationServiceWithUnreadableSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
+        givenStoredSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
+        givenSnapshotIsUnreadable(OLDER_SNAPSHOT_ID);
+        givenSnapshotIsUnreadable(LATEST_SNAPSHOT_ID);
 
         whenLatestSnapshotConfigurationsAreLoaded();
 
         thenNoFailureIsReported();
         thenNoConfigurationsAreLoaded();
         thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void unreadableOlderSnapshotCountsAsEncrypted() {
+        givenStoredSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
+        givenSnapshotIsUnreadable(OLDER_SNAPSHOT_ID);
+        givenSnapshotCannotBeDecrypted(LATEST_SNAPSHOT_ID);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID, OLDER_SNAPSHOT_ID);
     }
 
     private void givenConfigurationServiceWithRealCryptoAndXml() throws Exception {
@@ -96,7 +113,7 @@ public class PlainSnapshotMigrationTest {
         this.configurationService.setXmlUnmarshaller(service(Unmarshaller.class, Optional.of(XML_PROVIDER_FILTER)));
     }
 
-    private void givenConfigurationServiceWithUnreadableSnapshots(Long... snapshotIds) {
+    private void givenStoredSnapshots(Long... snapshotIds) {
         this.configurationService = new ConfigurationServiceImpl() {
 
             @Override
@@ -107,9 +124,21 @@ public class PlainSnapshotMigrationTest {
             @Override
             XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
                 PlainSnapshotMigrationTest.this.loadedSnapshotIds.add(snapshotID);
-                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
+                Exception loadingFailure = PlainSnapshotMigrationTest.this.loadingFailures.get(snapshotID);
+                if (loadingFailure instanceof KuraException) {
+                    throw (KuraException) loadingFailure;
+                }
+                throw (RuntimeException) loadingFailure;
             }
         };
+    }
+
+    private void givenSnapshotIsUnreadable(long snapshotId) {
+        this.loadingFailures.put(snapshotId, new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING));
+    }
+
+    private void givenSnapshotCannotBeDecrypted(long snapshotId) {
+        this.loadingFailures.put(snapshotId, new IllegalArgumentException("Illegal base64 character 3c"));
     }
 
     private void givenPlaintextSnapshot(long snapshotId) throws Exception {

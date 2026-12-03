@@ -70,8 +70,6 @@ public class PppAuthSecrets {
         this.secrets = new ArrayList<>();
         this.ipAddresses = new ArrayList<>();
 
-        BufferedReader br = null;
-        FileReader fr = null;
         try {
             File secretsFile = new File(this.secretsFilename);
 
@@ -79,19 +77,18 @@ public class PppAuthSecrets {
                 String currentLine = null;
                 StringTokenizer st = null;
 
-                fr = new FileReader(this.secretsFilename);
-                br = new BufferedReader(fr);
+                try (BufferedReader br = new BufferedReader(new FileReader(this.secretsFilename))) {
+                    while ((currentLine = br.readLine()) != null) {
+                        currentLine = currentLine.trim();
 
-                while ((currentLine = br.readLine()) != null) {
-                    currentLine = currentLine.trim();
-
-                    if (currentLine.indexOf('#') > 0) {
-                        st = new StringTokenizer(currentLine);
-                        this.clients.add(st.nextToken());
-                        this.servers.add(st.nextToken());
-                        this.secrets.add(st.nextToken());
-                        this.ipAddresses.add(st.nextToken());
-                        this.providers.add(st.nextToken().substring(1));
+                        if (currentLine.indexOf('#') > 0) {
+                            st = new StringTokenizer(currentLine);
+                            this.clients.add(st.nextToken());
+                            this.servers.add(st.nextToken());
+                            this.secrets.add(st.nextToken());
+                            this.ipAddresses.add(st.nextToken());
+                            this.providers.add(st.nextToken().substring(1));
+                        }
                     }
                 }
 
@@ -109,16 +106,6 @@ public class PppAuthSecrets {
             }
         } catch (Exception e) {
             s_logger.error("Could not initialize", e);
-        } finally {
-
-            if (br != null) {
-                try {
-                    br.close();
-                    fr.close();
-                } catch (IOException ex) {
-                    s_logger.error("I/O Exception while closing BufferedReader!");
-                }
-            }
         }
 
     }

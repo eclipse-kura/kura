@@ -15,15 +15,21 @@ package org.eclipse.kura.nm;
 
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class NMBundleActivator implements BundleActivator {
 
+    private static final Logger logger = LoggerFactory.getLogger(NMBundleActivator.class);
+
     @Override
     public void start(final BundleContext context) {
+        logger.debug("NetworkManager bundle started");
     }
 
     @Override
     public void stop(final BundleContext context) {
+        logger.debug("NetworkManager bundle stopping");
         NMDbusConnector.shutdown();
     }
 }

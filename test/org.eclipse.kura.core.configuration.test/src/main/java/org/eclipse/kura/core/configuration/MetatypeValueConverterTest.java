@@ -119,6 +119,26 @@ public class MetatypeValueConverterTest {
     }
 
     @Test
+    public void longWhoseShortestDecimalFormIsTheNearestDoubleIsLeftUnchanged() {
+        givenAttribute(Tscalar.DOUBLE);
+        givenValue(1234567890123456800L);
+
+        whenValuesAreConverted();
+
+        thenValueIsUnchanged();
+    }
+
+    @Test
+    public void smallestLongIsConvertedToDouble() {
+        givenAttribute(Tscalar.DOUBLE);
+        givenValue(Long.MIN_VALUE);
+
+        whenValuesAreConverted();
+
+        thenValueIs(-0x1p63);
+    }
+
+    @Test
     public void integerNotExactlyRepresentableAsFloatIsLeftUnchanged() {
         givenAttribute(Tscalar.FLOAT);
         givenValue(16_777_217);

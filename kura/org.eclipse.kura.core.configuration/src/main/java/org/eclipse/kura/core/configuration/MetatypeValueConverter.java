@@ -14,7 +14,6 @@
 package org.eclipse.kura.core.configuration;
 
 import java.lang.reflect.Array;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -199,19 +198,22 @@ final class MetatypeValueConverter {
 
             final float narrowed = (float) source;
 
-            return Double.isNaN(source) || (double) narrowed == source ? Optional.of(narrowed) : Optional.empty();
+            return Double.isNaN(source) || narrowed == source ? Optional.of(narrowed) : Optional.empty();
         }
 
         final long source = value.longValue();
-        final BigDecimal exact = BigDecimal.valueOf(source);
 
         if (target == Double.class) {
-            final double converted = source;
-            return new BigDecimal(converted).compareTo(exact) == 0 ? Optional.of(converted) : Optional.empty();
+            final double converted = (double) source;
+            return isExact(converted, source) ? Optional.of(converted) : Optional.empty();
         }
 
-        final float converted = source;
-        return new BigDecimal(converted).compareTo(exact) == 0 ? Optional.of(converted) : Optional.empty();
+        final float converted = (float) source;
+        return isExact(converted, source) ? Optional.of(converted) : Optional.empty();
+    }
+
+    private static boolean isExact(final double converted, final long source) {
+        return converted < 0x1p63 && (long) converted == source;
     }
 
     private static Class<?> getNumericClass(final Scalar type) {

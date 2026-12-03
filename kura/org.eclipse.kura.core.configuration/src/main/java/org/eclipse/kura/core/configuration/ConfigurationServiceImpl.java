@@ -1380,6 +1380,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 configs = xmlConfigs.getConfigurations();
             }
         } catch (Exception e) {
+            if (isUnreadableSnapshot(e)) {
+                logger.warn("Unable to load snapshot {}", lastestID, e);
+                return Collections.emptyList();
+            }
             logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
             try {
                 if (allSnapshotsAreUnencrypted()) {
@@ -1392,6 +1396,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         return configs;
+    }
+
+    private static boolean isUnreadableSnapshot(Exception e) {
+        return e instanceof KuraException // NOSONAR
+                && ((KuraException) e).getCode() == KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING;
     }
 
     XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {

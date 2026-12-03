@@ -23,11 +23,17 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.eclipse.kura.KuraErrorCode;
+import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.core.testutil.service.ServiceUtil;
@@ -44,6 +50,8 @@ public class PlainSnapshotMigrationTest {
     private static final String XML_PROVIDER_FILTER =
             "(kura.service.pid=org.eclipse.kura.xml.marshaller.unmarshaller.provider)";
     private static final long FIRST_BOOT_SNAPSHOT_ID = 0L;
+    private static final long OLDER_SNAPSHOT_ID = 123L;
+    private static final long LATEST_SNAPSHOT_ID = 1234L;
 
     @Rule
     public TemporaryFolder snapshotsFolder = new TemporaryFolder();
@@ -51,6 +59,7 @@ public class PlainSnapshotMigrationTest {
     private ConfigurationServiceImpl configurationService;
     private Object result;
     private Optional<Throwable> failure = Optional.empty();
+    private final List<Long> loadedSnapshotIds = new ArrayList<>();
 
     @Test
     public void plaintextFirstBootSnapshotIsEncryptedAndLoaded() throws Exception {
@@ -64,6 +73,17 @@ public class PlainSnapshotMigrationTest {
         thenSnapshotIsNoLongerPlaintext(FIRST_BOOT_SNAPSHOT_ID);
     }
 
+    @Test
+    public void unreadableLatestSnapshotSkipsMigration() {
+        givenConfigurationServiceWithUnreadableSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenNoConfigurationsAreLoaded();
+        thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID);
+    }
+
     private void givenConfigurationServiceWithRealCryptoAndXml() throws Exception {
         SystemService systemService = mock(SystemService.class);
         when(systemService.getKuraSnapshotsDirectory())
@@ -74,6 +94,22 @@ public class PlainSnapshotMigrationTest {
         this.configurationService.setCryptoService(service(CryptoService.class, Optional.empty()));
         this.configurationService.setXmlMarshaller(service(Marshaller.class, Optional.of(XML_PROVIDER_FILTER)));
         this.configurationService.setXmlUnmarshaller(service(Unmarshaller.class, Optional.of(XML_PROVIDER_FILTER)));
+    }
+
+    private void givenConfigurationServiceWithUnreadableSnapshots(Long... snapshotIds) {
+        this.configurationService = new ConfigurationServiceImpl() {
+
+            @Override
+            public Set<Long> getSnapshots() {
+                return new TreeSet<>(Arrays.asList(snapshotIds));
+            }
+
+            @Override
+            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
+                PlainSnapshotMigrationTest.this.loadedSnapshotIds.add(snapshotID);
+                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
+            }
+        };
     }
 
     private void givenPlaintextSnapshot(long snapshotId) throws Exception {
@@ -101,6 +137,14 @@ public class PlainSnapshotMigrationTest {
         List<String> pids = ((List<ComponentConfiguration>) this.result)
                 .stream().map(ComponentConfiguration::getPid).collect(Collectors.toList());
         assertEquals(Arrays.asList(expectedPids), pids);
+    }
+
+    private void thenNoConfigurationsAreLoaded() {
+        assertEquals(Collections.emptyList(), this.result);
+    }
+
+    private void thenLoadedSnapshotsAre(Long... expectedIds) {
+        assertEquals(Arrays.asList(expectedIds), this.loadedSnapshotIds);
     }
 
     private void thenSnapshotIsNoLongerPlaintext(long snapshotId) throws Exception {

@@ -321,10 +321,9 @@ public class PasswordTypePreservationTest {
         TestUtil.invokePrivate(
                 this.configurationService,
                 "updateConfigurationInternal",
-                new Class<?>[] {String.class, Map.class, boolean.class},
+                new Class<?>[] {String.class, Map.class},
                 PID,
-                properties,
-                false);
+                properties);
     }
 
     private void whenRolledBackToAConfigurationHolding(Object passwordValue) throws Throwable {
@@ -346,10 +345,9 @@ public class PasswordTypePreservationTest {
         TestUtil.invokePrivate(
                 this.configurationService,
                 "updateConfigurationInternal",
-                new Class<?>[] {String.class, Map.class, boolean.class},
+                new Class<?>[] {String.class, Map.class},
                 PID,
-                properties,
-                false);
+                properties);
     }
 
     private void whenConfigurationIsReadBack() throws Throwable {

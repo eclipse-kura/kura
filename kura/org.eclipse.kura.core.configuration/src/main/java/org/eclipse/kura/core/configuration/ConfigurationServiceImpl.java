@@ -1833,7 +1833,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             return requireNonNull(this.xmlUnmarshaller.unmarshal(input, clazz));
         } catch (final Exception e) {
-            throw new KuraException(KuraErrorCode.DECODER_ERROR, "configuration", e);
+            throw new KuraException(KuraErrorCode.DECODER_ERROR, e, "configuration");
         }
     }
 
@@ -1841,7 +1841,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             this.xmlMarshaller.marshal(out, object);
         } catch (Exception e) {
-            throw new KuraException(KuraErrorCode.ENCODE_ERROR, "configuration", e);
+            throw new KuraException(KuraErrorCode.ENCODE_ERROR, e, "configuration");
         }
     }
 

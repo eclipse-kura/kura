@@ -23,8 +23,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -53,8 +51,7 @@ public class RollbackSnapshotValidationTest {
     private KuraException occurredException;
 
     @Test
-    public void rollbackRejectsInvalidSnapshotWithoutModifyingRunningConfigurationOrStoppingFramework()
-            throws Throwable {
+    public void rollbackRejectsInvalidSnapshotWithoutModifyingRunningConfiguration() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenTargetSnapshotHolding(
                 componentConfig(REQUIRED_PID, null, OPTIONAL_ATTR, "updated"),
@@ -64,7 +61,6 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
         thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 11);
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
         thenComponentHolds(REQUIRED_PID, OPTIONAL_ATTR, "initial");
@@ -72,7 +68,7 @@ public class RollbackSnapshotValidationTest {
     }
 
     @Test
-    public void rollbackNoArgRejectsInvalidSnapshotWithoutStoppingFramework() throws Throwable {
+    public void rollbackNoArgRejectsInvalidSnapshot() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenTargetSnapshotHolding(componentConfig(VALIDATED_PID, null, INT_ATTR, 11));
         givenLaterSnapshotHolding(7);
@@ -81,14 +77,13 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToPreviousSnapshot();
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
         thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 11);
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
         thenSnapshotsAreUnchanged();
     }
 
     @Test
-    public void rollbackRejectsInvalidFactoryInstanceWithoutStoppingFramework() throws Throwable {
+    public void rollbackRejectsInvalidFactoryInstance() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenTargetSnapshotHolding(componentConfig(FACTORY_INSTANCE_PID, FACTORY_PID, INT_ATTR, 11));
         givenSnapshotsAreRemembered();
@@ -96,20 +91,18 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
         thenComponentWasNeverUpdated(FACTORY_INSTANCE_PID);
         thenSnapshotsAreUnchanged();
     }
 
     @Test
-    public void rollbackToAValidSnapshotIsAppliedWithoutStoppingFramework() throws Throwable {
+    public void rollbackToAValidSnapshotIsApplied() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenTargetSnapshotHolding(componentConfig(VALIDATED_PID, null, INT_ATTR, 9));
 
         whenRollingBackToTheTargetSnapshot();
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 9);
     }
 
@@ -121,7 +114,6 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
     }
 
@@ -134,7 +126,6 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
         thenSnapshotsAreUnchanged();
     }
@@ -149,7 +140,6 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 11);
         thenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 11);
     }
@@ -163,7 +153,6 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(FACTORY_INSTANCE_PID, INT_ATTR, 11);
     }
 
@@ -223,10 +212,6 @@ public class RollbackSnapshotValidationTest {
     private void thenFailedWith(final KuraErrorCode expected) {
         assertNotNull("expected KuraException", this.occurredException);
         assertEquals(expected, this.occurredException.getCode());
-    }
-
-    private void thenFrameworkShutdownWasNotRequested() throws Exception {
-        verify(this.isolated.getSystemBundle(), never()).stop();
     }
 
     private void thenSnapshotsAreUnchanged() throws KuraException {

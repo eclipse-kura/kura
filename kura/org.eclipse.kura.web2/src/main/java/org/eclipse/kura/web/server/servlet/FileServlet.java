@@ -526,7 +526,7 @@ public class FileServlet extends AuditServlet {
             List<ComponentConfiguration> configs = new ArrayList<>();
             configs.addAll(configImpls);
 
-            cs.updateConfigurations(configs);
+            cs.applyConfigurations(configs);
 
             //
             // Add an additional delay after the configuration update

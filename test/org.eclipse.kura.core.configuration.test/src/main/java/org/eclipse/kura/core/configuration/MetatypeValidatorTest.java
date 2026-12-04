@@ -418,6 +418,56 @@ public class MetatypeValidatorTest {
     }
 
     @Test
+    public void rejectedStringIsNotInTheError() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenOptions("first", "second");
+
+        whenValueIsValidated("confidential-value");
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains(ATTRIBUTE);
+        thenErrorMessageContains("allowed options");
+        thenErrorMessageDoesNotContain("confidential-value");
+    }
+
+    @Test
+    public void rejectedArrayElementsAreNotInTheError() {
+        givenAttribute(Tscalar.INTEGER, 2);
+
+        whenValueIsValidated(new Integer[] {1001, 1002, 1003});
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains("at most 2 values");
+        thenErrorMessageDoesNotContain("1001");
+        thenErrorMessageDoesNotContain("1003");
+    }
+
+    @Test
+    public void errorDescribesTheReceivedTypeAndTheDeclaredDefinition() {
+        givenAttribute(Tscalar.INTEGER, 0);
+        givenRange("1", "10");
+
+        whenValueIsValidated(4711);
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains("of type Integer (declared Integer, cardinality 0, required)");
+        thenErrorMessageContains("maximum 10");
+        thenErrorMessageDoesNotContain("4711");
+    }
+
+    @Test
+    public void errorDescribesTheSizeOfAMultiValuedValue() {
+        givenAttribute(Tscalar.STRING, 2);
+        givenRequired(false);
+
+        whenValueIsValidated(new String[] {"alpha", "beta", "gamma"});
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains("of type String[3] (declared String, cardinality 2)");
+        thenErrorMessageDoesNotContain("alpha");
+    }
+
+    @Test
     public void malformedBoundIsIgnored() {
         givenAttribute(Tscalar.INTEGER, 0);
         givenRange("one", "10");

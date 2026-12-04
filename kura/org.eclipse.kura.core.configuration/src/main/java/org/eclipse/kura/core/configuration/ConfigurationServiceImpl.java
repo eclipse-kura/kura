@@ -1555,6 +1555,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         if (isConfigurationValidationEnabled()) {
+            logValidationErrors(pid, violations);
             throw violations.get(0);
         }
 
@@ -1580,10 +1581,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return changed;
     }
 
+    private void logValidationErrors(final String pid, final List<KuraException> violations) {
+        for (final KuraException violation : violations) {
+            logger.error("Configuration of component {} rejected: {}", pid, violation.getMessage());
+        }
+    }
+
     private void logValidationWarnings(final String pid, final List<KuraException> violations) {
         for (final KuraException violation : violations) {
             logger.warn(
-                    "Configuration validation violation for component {} (validation is disabled): {}",
+                    "Configuration of component {} accepted although it is invalid (validation is disabled): {}",
                     pid,
                     violation.getMessage());
         }

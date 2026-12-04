@@ -15,14 +15,11 @@ package org.eclipse.kura.core.configuration;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.Password;
@@ -36,8 +33,6 @@ import org.slf4j.LoggerFactory;
 final class MetatypeValidator {
 
     private static final Logger logger = LoggerFactory.getLogger(MetatypeValidator.class);
-
-    private static final String HIDDEN_VALUE = "********";
 
     private MetatypeValidator() {}
 
@@ -78,8 +73,7 @@ final class MetatypeValidator {
                 final String violation = findValueViolation(ad, value);
 
                 if (violation != null) {
-                    violations.add(new KuraException(
-                            KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, ad.getId(), describe(ad, value), violation));
+                    violations.add(invalidAttribute(ad, value, violation));
                 }
             }
         }
@@ -110,8 +104,7 @@ final class MetatypeValidator {
         final String violation = findValueViolation(ad, value);
 
         if (violation != null) {
-            throw new KuraException(
-                    KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, ad.getId(), describe(ad, value), violation);
+            throw invalidAttribute(ad, value, violation);
         }
     }
 
@@ -232,55 +225,36 @@ final class MetatypeValidator {
         return rules.findViolation(element);
     }
 
+    private static KuraException invalidAttribute(final AD ad, final Object value, final String violation) {
+        return new KuraException(
+                KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, ad.getId(), describe(ad, value), violation);
+    }
+
     private static String describe(final AD ad, final Object value) {
-        if (ad.getType() == Scalar.PASSWORD || containsPassword(value)) {
-            return HIDDEN_VALUE;
+        final StringBuilder description = new StringBuilder("of type ")
+                .append(describeType(value))
+                .append(" (declared ")
+                .append(ad.getType() == null ? "unknown" : ad.getType().value())
+                .append(", cardinality ")
+                .append(ad.getCardinality());
+
+        if (ad.isRequired()) {
+            description.append(", required");
         }
 
+        return description.append(')').toString();
+    }
+
+    private static String describeType(final Object value) {
         if (value instanceof Collection<?>) {
-            return ((Collection<?>) value)
-                    .stream().filter(Objects::nonNull).map(Object::toString).collect(Collectors.joining(","));
-        }
-
-        if (value instanceof Object[]) {
-            return Arrays.stream((Object[]) value)
-                    .filter(Objects::nonNull)
-                    .map(Object::toString)
-                    .collect(Collectors.joining(","));
+            return value.getClass().getSimpleName() + "[" + ((Collection<?>) value).size() + "]";
         }
 
         if (value.getClass().isArray()) {
-            return describePrimitiveArray(value);
+            return value.getClass().getComponentType().getSimpleName() + "[" + Array.getLength(value) + "]";
         }
 
-        return value.toString();
-    }
-
-    private static String describePrimitiveArray(final Object array) {
-        final int length = Array.getLength(array);
-        final List<String> parts = new ArrayList<>(length);
-
-        for (int i = 0; i < length; i++) {
-            parts.add(String.valueOf(Array.get(array, i)));
-        }
-
-        return String.join(",", parts);
-    }
-
-    private static boolean containsPassword(final Object value) {
-        if (value instanceof Password || value instanceof Password[]) {
-            return true;
-        }
-
-        if (value instanceof Collection<?>) {
-            return ((Collection<?>) value).stream().anyMatch(Password.class::isInstance);
-        }
-
-        if (value instanceof Object[]) {
-            return Arrays.stream((Object[]) value).anyMatch(Password.class::isInstance);
-        }
-
-        return false;
+        return value.getClass().getSimpleName();
     }
 
     private static String findCardinalityViolation(final int cardinality, final int size) {

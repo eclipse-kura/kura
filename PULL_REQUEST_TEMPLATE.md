@@ -1,4 +1,4 @@
-> **Note**: We are using the Conventional Commits convention for our pull request titles. Please take a look at the [PR title format document](https://github.com/eclipse/kura/blob/develop/CONTRIBUTING.md#submitting-the-changes) for the supported [types](https://github.com/eclipse/kura/blob/develop/CONTRIBUTING.md#type) and [scopes](https://github.com/eclipse/kura/blob/develop/CONTRIBUTING.md#scope).
+> **Note**: We are using the Conventional Commits convention for our pull request titles. Please take a look at the [PR title format document](https://github.com/eclipse-kura/kura?tab=contributing-ov-file#submitting-the-changes) for the supported [types](https://github.com/eclipse-kura/kura?tab=contributing-ov-file#type) and [scopes](https://github.com/eclipse-kura/kura?tab=contributing-ov-file#scope).
 
 Brief description of the PR. [e.g. Added `null` check on `object` to avoid `NullPointerException`]
 

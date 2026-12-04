@@ -239,9 +239,6 @@ public class CloudConfigurationHandler implements RequestHandler {
             long sid = Long.parseLong(snapshotId);
             XmlComponentConfigurations xmlConfigs =
                     ((ConfigurationServiceImpl) this.configurationService).loadEncryptedSnapshotFileContent(sid);
-            if (xmlConfigs == null) {
-                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
-            }
             //
             // marshall the response
 

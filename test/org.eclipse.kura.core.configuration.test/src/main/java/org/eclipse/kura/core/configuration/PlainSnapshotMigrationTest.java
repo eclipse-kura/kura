@@ -98,6 +98,7 @@ public class PlainSnapshotMigrationTest {
         whenLatestSnapshotConfigurationsAreLoaded();
 
         thenNoFailureIsReported();
+        thenNoConfigurationsAreLoaded();
         thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID, OLDER_SNAPSHOT_ID);
     }
 

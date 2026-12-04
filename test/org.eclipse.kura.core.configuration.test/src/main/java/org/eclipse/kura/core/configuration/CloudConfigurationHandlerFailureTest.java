@@ -22,6 +22,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.io.FileNotFoundException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -102,7 +103,7 @@ public class CloudConfigurationHandlerFailureTest {
 
         whenGetIsInvoked("snapshots", "1");
 
-        thenKuraExceptionIsThrownWithCodeOnly(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
+        thenKuraExceptionIsThrownWithCode(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
     }
 
     @Test
@@ -146,8 +147,8 @@ public class CloudConfigurationHandlerFailureTest {
         this.handler.setConfigurationService(new ConfigurationServiceImpl() {
 
             @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) {
-                return null;
+            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
+                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, new FileNotFoundException());
             }
         });
     }
@@ -235,11 +236,6 @@ public class CloudConfigurationHandlerFailureTest {
                     "the original failure must be preserved as cause",
                     this.exception.get().getCause());
         }
-    }
-
-    private void thenKuraExceptionIsThrownWithCodeOnly(KuraErrorCode expectedCode) {
-        assertTrue("a KuraException was expected", this.exception.isPresent());
-        assertEquals(expectedCode, this.exception.get().getCode());
     }
 
     private static KuraMessage requestMessage(String... resources) {

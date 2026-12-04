@@ -16,6 +16,7 @@ package org.eclipse.kura.core.configuration;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.FileNotFoundException;
 import java.util.Optional;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -41,8 +42,8 @@ public class RollbackUnloadableSnapshotTest {
         this.configurationService = new ConfigurationServiceImpl() {
 
             @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) {
-                return null;
+            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
+                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, new FileNotFoundException());
             }
         };
     }

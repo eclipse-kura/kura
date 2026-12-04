@@ -16,7 +16,6 @@ package org.eclipse.kura.rest.configuration.provider.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import java.util.Collections;
 import java.util.Dictionary;
@@ -31,6 +30,7 @@ import org.eclipse.kura.core.testutil.requesthandler.AbstractRequestHandlerTest;
 import org.eclipse.kura.core.testutil.requesthandler.RestTransport;
 import org.eclipse.kura.core.testutil.requesthandler.Transport.MethodSpec;
 import org.eclipse.kura.core.testutil.requesthandler.Transport.Response;
+import org.eclipse.kura.core.testutil.service.ServiceUtil;
 import org.eclipse.kura.util.wire.test.WireTestUtil;
 import org.junit.After;
 import org.junit.AfterClass;
@@ -83,25 +83,22 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
     }
 
     @Before
-    public void waitForRestServiceBoundToRealConfigurationService() throws InterruptedException {
+    public void waitForRestServiceBoundToRealConfigurationService() {
         ((RestTransport) this.transport).setBasicCredentials(Optional.of("admin:admin"));
 
-        final long deadline = System.currentTimeMillis() + REST_SERVICE_REBIND_TIMEOUT_MS;
+        assertTrue(
+                "the Configuration REST service is not bound to the real ConfigurationService",
+                ServiceUtil.waitUntil(
+                        this::isRestServiceBoundToRealConfigurationService,
+                        REST_SERVICE_REBIND_TIMEOUT_MS,
+                        TimeUnit.MILLISECONDS));
+    }
 
-        while (System.currentTimeMillis() < deadline) {
-            final Response response = this.transport.runRequest("/configurableComponents", new MethodSpec("GET"));
+    private boolean isRestServiceBoundToRealConfigurationService() {
+        final Response response = this.transport.runRequest("/configurableComponents", new MethodSpec("GET"));
 
-            if (response.getStatus() == 200
-                    && response.getBody()
-                            .map(b -> b.contains(H2_DB_SERVICE_PID))
-                            .orElse(false)) {
-                return;
-            }
-
-            Thread.sleep(500);
-        }
-
-        fail("the Configuration REST service is not bound to the real ConfigurationService");
+        return response.getStatus() == 200
+                && response.getBody().map(b -> b.contains(H2_DB_SERVICE_PID)).orElse(false);
     }
 
     @After

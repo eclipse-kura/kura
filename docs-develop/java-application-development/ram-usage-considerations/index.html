@@ -5937,7 +5937,7 @@ You are viewing the documentation relative to the develop branch or to an outdat
 <li>Large enough to satisfy the requirements of applications running inside Kura.</li>
 <li>Small enough so that the requirements of the system and applications running outside Kura are satisfied.</li>
 </ol>
-<p>The size of the heap is controlled by the <code>-Xms</code> and <code>-Xmx</code> Java command line arguments. These parameters are defined in the <code>/opt/eclipse/kura/bin/start_kura_debug.sh</code> (for development mode) and <code>/opt/eclipse/kura/bin/start_kura_background.sh</code> (for production mode).</p>
+<p>The size of the heap is controlled by the <code>-Xms</code> and <code>-Xmx</code> Java command line arguments. These parameters are defined in the <code>/opt/eclipse/kura/bin/start_kura.sh</code> script, and their values are set automatically by the installer based on the RAM available on the gateway, as described in <a href="../../getting-started/install-kura/#java-heap-memory-assignment">Java Heap Memory Assignment</a>.</p>
 <p>The <code>-Xms</code> parameter defines the initial size of Java heap and <code>-Xmx</code> defines the maximum size. The JVM will start using <code>Xms</code> as the size of the heap, and then it will grow the heap at runtime up to <code>Xmx</code> if needed, depending on application memory demand. </p>
 <p>Resizing the heap has a cost in terms of performance, for this reason <code>Xms</code> and <code>Xmx</code> are set to the same size by default on most platforms.</p>
 <p>In order to understand if the heap is large enough, it is advisable to perform a stress test simulating the conditions of maximum memory demand by the applications running inside Kura.

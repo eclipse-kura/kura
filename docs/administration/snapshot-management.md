@@ -36,7 +36,7 @@ A search box is available for the user to simplify the process of PID selection 
 
 ### Upload and Apply
 
-The **Upload and Apply** option  provides the ability to import an XML file from your computer and upload it onto the device. This function updates every service in Kura with the parameters defined in the XML file. The values are checked against the metatype of each component, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation): a component with an invalid value is not updated and an error is reported, while the other components are updated.
+The **Upload and Apply** option  provides the ability to import an XML file from your computer and upload it onto the device. This function updates every service in Kura with the parameters defined in the XML file. The values are checked against the metatype of each component, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation): if a component has an invalid value, no component is updated and an error lists the rejected components.
 
 !!! warning
     Carefully select the file to be uploaded. An incorrect file may crash Kura and make it unresponsive.
@@ -73,7 +73,7 @@ Pressing the **Rollback** button, the Snapshot Rollback process will start, foll
 - if a **factory component is already present** in the system, **but it's not available nor selected on the snapshot**, nothing will happen on its configuration
 - if a **factory component is already present** in the system, **and it's available and selected on the snapshot**, the component configuration will be overwritten with the one in the selected snapshot
 
-The selected configurations are checked against the metatype of their components, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation). A component whose configuration in the snapshot holds an invalid value is not rolled back and keeps its current configuration, while the other selected components are rolled back.
+The selected configurations are checked against the metatype of their components, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation). If the configuration of a selected component holds an invalid value in the snapshot, no component is rolled back and an error lists the rejected components.
 
 !!! warning
     Carefully select the snapshot and its PIDs to be rollbacked. Changing the configuration of some services could make Eclipse Kura unresponsive or not reachable

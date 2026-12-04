@@ -136,6 +136,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     // maps either service.pid or service.factoryPid to the related OCD
     private final Map<String, Tocd> ocds;
+    private final Map<String, String> ocdRevisions = new HashMap<>();
 
     // contains the service.factoryPid of all Factory Components
     private final Set<TrackedComponentFactory> factoryPids;
@@ -650,7 +651,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // 'pid' matches a service.pid, not a kura.service.pid
         logger.info("Registering metatype pid: {} ...", metatypePid);
 
-        final boolean replacesTrackedMetatype = this.ocds.containsKey(metatypePid);
+        final String revision = getMetatypeRevision(provider);
+        final String previousRevision = this.ocdRevisions.put(metatypePid, revision);
+        final boolean replacesTrackedMetatype =
+                this.ocds.containsKey(metatypePid) && (revision == null || !revision.equals(previousRevision));
         this.ocds.put(metatypePid, ocd);
 
         if (replacesTrackedMetatype) {
@@ -666,6 +670,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 throw new KuraIOException(e);
             }
         }
+    }
+
+    private static String getMetatypeRevision(final Bundle provider) {
+        return provider == null ? null : provider.getBundleId() + ":" + provider.getLastModified();
     }
 
     private void checkStoredConfigurations(final String metatypePid, final Tocd ocd, final boolean isFactory) {
@@ -696,7 +704,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Object kuraServicePid = properties.get(ConfigurationService.KURA_SERVICE_PID);
         final String pid = kuraServicePid instanceof String ? (String) kuraServicePid : configuration.getPid();
 
-        MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
+        MetatypeValueConverter.convertToDeclaredTypesSilently(ocd, properties);
 
         for (final KuraException violation : MetatypeValidator.findValueViolations(ocd, properties)) {
             final String message = "Stored configuration of component {} does not match its updated metatype and is "
@@ -1402,7 +1410,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 if (factoryPid != null && this.servicePidByPid.containsKey(config.getPid())) {
                     logger.info("Factory configuration {} is already tracked, not recreating it", config.getPid());
                 } else if (factoryPid != null) {
-                    createFactoryConfigurationInternal(factoryPid, config.getPid(), props, false, false);
+                    try {
+                        createFactoryConfigurationInternal(factoryPid, config.getPid(), props, false, false);
+                    } catch (KuraException e) {
+                        logger.warn(
+                                "Error creating configuration with pid: {} and factory pid: {}",
+                                config.getPid(),
+                                factoryPid,
+                                e);
+                    }
                 } else {
                     loadConfiguration(config, props);
                 }

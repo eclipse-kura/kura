@@ -36,7 +36,7 @@ A search box is available for the user to simplify the process of PID selection 
 
 ### Upload and Apply
 
-The **Upload and Apply** option  provides the ability to import an XML file from your computer and upload it onto the device. This function updates every service in Kura with the parameters defined in the XML file. The values are checked against the metatype of each component, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation): if a component has an invalid value, no component is updated and an error lists the rejected components.
+The **Upload and Apply** option  provides the ability to import an XML file from your computer and upload it onto the device. This function updates every service in Kura with the parameters defined in the XML file. The values are checked against the metatype of each component, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation): if a component has an invalid value, no component is updated and an error lists the rejected components. The configurations of components that are no longer available on the device, for example those of an uninstalled deployment package, are skipped and a warning is logged for each of them.
 
 !!! warning
     Carefully select the file to be uploaded. An incorrect file may crash Kura and make it unresponsive.

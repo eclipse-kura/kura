@@ -110,7 +110,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     private static boolean onCloudbees = false;
 
     private Properties kuraProperties;
-    private volatile String reportedInvalidConfigurationValidationValue;
+    private volatile boolean configurationValidationEnabled = true;
     private ComponentContext componentContext;
 
     private CommandExecutorService executorService;
@@ -499,6 +499,8 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             }
 
             logger.info("Kura version {} is starting", getKuraVersion());
+
+            this.configurationValidationEnabled = readConfigurationValidationEnabled();
         } catch (IOException e) {
             throw new ComponentException("Error loading default properties", e);
         }
@@ -1602,21 +1604,22 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     @Override
     public boolean isConfigurationValidationEnabled() {
-        final Optional<String> propertyValue = getProperty(KEY_KURA_CONFIGURATION_VALIDATION);
-        if (propertyValue.isPresent()) {
-            final String trimmed = propertyValue.get().trim();
-            if ("false".equalsIgnoreCase(trimmed)) {
-                return false;
-            }
-            if (!"true".equalsIgnoreCase(trimmed)
-                    && !trimmed.equals(this.reportedInvalidConfigurationValidationValue)) {
-                this.reportedInvalidConfigurationValidationValue = trimmed;
-                logger.warn(
-                        "Invalid value '{}' for property {}; defaulting to true",
-                        trimmed,
-                        KEY_KURA_CONFIGURATION_VALIDATION);
-            }
+        return this.configurationValidationEnabled;
+    }
+
+    private boolean readConfigurationValidationEnabled() {
+        final String value =
+                getProperty(KEY_KURA_CONFIGURATION_VALIDATION).map(String::trim).orElse("true");
+
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
         }
+
+        if (!"true".equalsIgnoreCase(value)) {
+            logger.warn(
+                    "Invalid value '{}' for property {}; defaulting to true", value, KEY_KURA_CONFIGURATION_VALIDATION);
+        }
+
         return true;
     }
 

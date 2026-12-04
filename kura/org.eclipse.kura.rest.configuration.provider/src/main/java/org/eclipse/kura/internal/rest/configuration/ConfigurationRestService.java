@@ -524,9 +524,7 @@ public class ConfigurationRestService {
             UpdateComponentConfigurationRequest request, @Context final ContainerRequestContext requestContext) {
         request.validate();
 
-        if (request.getComponentConfigurations().stream().anyMatch(c -> USER_STORE_PID.equals(c.getPid()))) {
-            requireAdmin(requestContext, "update the user store configuration");
-        }
+        requireAdminForUserStore(request, requestContext);
 
         final FailureHandler handler = new FailureHandler();
         final AtomicBoolean anyUpdateApplied = new AtomicBoolean();
@@ -567,9 +565,7 @@ public class ConfigurationRestService {
             UpdateComponentConfigurationRequest request, @Context final ContainerRequestContext requestContext) {
         request.validate();
 
-        if (request.getComponentConfigurations().stream().anyMatch(c -> USER_STORE_PID.equals(c.getPid()))) {
-            requireAdmin(requestContext, "update the user store configuration");
-        }
+        requireAdminForUserStore(request, requestContext);
 
         final List<ComponentConfiguration> configurations = new ArrayList<>();
 
@@ -747,5 +743,12 @@ public class ConfigurationRestService {
         }
 
         return configs.stream().filter(c -> !USER_STORE_PID.equals(c.getPid())).collect(Collectors.toList());
+    }
+
+    private void requireAdminForUserStore(
+            final UpdateComponentConfigurationRequest request, final ContainerRequestContext requestContext) {
+        if (request.getComponentConfigurations().stream().anyMatch(c -> USER_STORE_PID.equals(c.getPid()))) {
+            requireAdmin(requestContext, "update the user store configuration");
+        }
     }
 }

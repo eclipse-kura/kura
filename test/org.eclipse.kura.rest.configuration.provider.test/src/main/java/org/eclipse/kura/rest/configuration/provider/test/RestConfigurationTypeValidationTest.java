@@ -139,6 +139,31 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         thenConfigurationAdminHoldsInteger(20);
     }
 
+    @Test
+    public void numericStringForIntegerPropertyIsRejectedByApplyOverRest() throws Exception {
+        givenCurrentPoolMaxSize();
+        givenSnapshotsAreRemembered();
+
+        whenApplyIsRequestedWith("STRING", "\"20\"");
+
+        thenResponseCodeIs(400);
+        thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
+        thenPoolMaxSizeIs(this.initialPoolMaxSize);
+        thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
+        thenNoSnapshotIsTaken();
+    }
+
+    @Test
+    public void integerForIntegerPropertyIsAppliedByApplyOverRest() throws Exception {
+        givenCurrentPoolMaxSize();
+
+        whenApplyIsRequestedWith("INTEGER", "20");
+
+        thenRequestSucceeds();
+        thenPoolMaxSizeIs(20);
+        thenConfigurationAdminHoldsInteger(20);
+    }
+
     private void givenCurrentPoolMaxSize() throws Exception {
         final Object value = getCurrentPoolMaxSize();
 
@@ -158,6 +183,19 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
                 "/configurableComponents/configurations/_update",
                 "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
                         + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue + "}}}]}");
+    }
+
+    private void whenApplyIsRequestedWith(final String type, final String jsonValue) {
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_apply",
+                "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
+                        + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue + "}}}]}");
+    }
+
+    private void thenResponseBodyReportsRejectedPid(final String pid) {
+        final String body = expectResponse().getBody().orElseThrow(() -> new IllegalStateException("expected body"));
+        assertTrue(body, body.contains("\"failedPids\":[\"" + pid + "\"]"));
     }
 
     private void thenPoolMaxSizeIs(final int expected) throws Exception {

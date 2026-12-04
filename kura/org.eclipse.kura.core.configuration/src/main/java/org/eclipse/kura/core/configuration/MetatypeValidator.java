@@ -19,6 +19,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -27,12 +29,14 @@ import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.configuration.metatype.Option;
 import org.eclipse.kura.configuration.metatype.Scalar;
+import org.eclipse.kura.core.configuration.util.ComponentUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 final class MetatypeValidator {
 
     private static final Logger logger = LoggerFactory.getLogger(MetatypeValidator.class);
+    private static final Set<String> reportedInvalidBounds = ConcurrentHashMap.newKeySet();
 
     private MetatypeValidator() {}
 
@@ -160,7 +164,7 @@ final class MetatypeValidator {
                     : null;
         }
 
-        if (cardinality != 1 && cardinality != -1) {
+        if (!ComponentUtil.isSingleValued(ad)) {
             return "a multi-valued property is expected, found "
                     + value.getClass().getSimpleName();
         }
@@ -435,12 +439,15 @@ final class MetatypeValidator {
 
                 return parsed;
             } catch (final IllegalArgumentException e) {
-                logger.error(
-                        "Ignoring the {} bound '{}' of attribute {}: it is not valid for type {}",
-                        boundName,
-                        bound,
-                        this.ad.getId(),
-                        this.ad.getType());
+                if (reportedInvalidBounds.add(
+                        this.ad.getId() + "/" + boundName + "/" + bound + "/" + this.ad.getType())) {
+                    logger.error(
+                            "Ignoring the {} bound '{}' of attribute {}: it is not valid for type {}",
+                            boundName,
+                            bound,
+                            this.ad.getId(),
+                            this.ad.getType());
+                }
                 return null;
             }
         }

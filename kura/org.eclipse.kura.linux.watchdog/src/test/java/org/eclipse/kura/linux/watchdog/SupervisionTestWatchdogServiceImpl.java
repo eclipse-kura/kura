@@ -15,6 +15,7 @@ package org.eclipse.kura.linux.watchdog;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.CriticalComponent;

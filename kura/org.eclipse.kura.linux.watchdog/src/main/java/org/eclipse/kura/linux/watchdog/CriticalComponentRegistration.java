@@ -14,6 +14,7 @@
 package org.eclipse.kura.linux.watchdog;
 
 import java.util.concurrent.TimeUnit;
+
 import org.eclipse.kura.watchdog.CriticalComponent;
 
 public class CriticalComponentRegistration {

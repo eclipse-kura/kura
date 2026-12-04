@@ -14,6 +14,7 @@
 package org.eclipse.kura.util.file;
 
 import java.io.FileOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.FileChannel;
@@ -121,8 +122,25 @@ public class AtomicFileWriter {
         setPermissions(tempFile);
 
         try (FileOutputStream out = new FileOutputStream(tempFile.toFile())) {
-            content.writeTo(out);
+            content.writeTo(new CloseShieldOutputStream(out));
             sync(out);
+        }
+    }
+
+    private static final class CloseShieldOutputStream extends FilterOutputStream {
+
+        CloseShieldOutputStream(final OutputStream out) {
+            super(out);
+        }
+
+        @Override
+        public void write(final byte[] b, final int off, final int len) throws IOException {
+            this.out.write(b, off, len);
+        }
+
+        @Override
+        public void close() throws IOException {
+            flush();
         }
     }
 

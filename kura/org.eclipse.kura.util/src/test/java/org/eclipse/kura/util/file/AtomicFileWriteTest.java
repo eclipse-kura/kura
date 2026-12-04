@@ -110,6 +110,17 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
     }
 
     @Test
+    public void writesContentWhenContentClosesTheStream() throws Exception {
+        givenTargetFile("data.bin", "old content");
+
+        whenContentClosingTheStreamIsWritten(this.target, "new content");
+
+        thenNoExceptionIsThrown();
+        thenFileContains("data.bin", "new content");
+        thenDirectoryContainsOnly("data.bin");
+    }
+
+    @Test
     public void writesOwnerOnlyFilesByDefault() throws Exception {
         givenPosixFileSystem();
         givenTargetFile("data.bin", "old content");
@@ -316,6 +327,17 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
     private void whenContentIsWritten(final Path target, final String content) {
         try {
             this.writer.write(target, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            this.exception = e;
+        }
+    }
+
+    private void whenContentClosingTheStreamIsWritten(final Path target, final String content) {
+        try {
+            this.writer.write(target, out -> {
+                out.write(content.getBytes(StandardCharsets.UTF_8));
+                out.close();
+            });
         } catch (Exception e) {
             this.exception = e;
         }

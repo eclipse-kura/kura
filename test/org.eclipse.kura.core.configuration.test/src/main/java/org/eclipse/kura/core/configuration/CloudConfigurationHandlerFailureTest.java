@@ -201,7 +201,7 @@ public class CloudConfigurationHandlerFailureTest {
     private void givenConfigurationUpdateFails() throws KuraException {
         doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ERROR))
                 .when(this.configurationService)
-                .updateConfigurations(anyList());
+                .applyConfigurations(anyList());
     }
 
     private void givenRollbackFails() throws KuraException {

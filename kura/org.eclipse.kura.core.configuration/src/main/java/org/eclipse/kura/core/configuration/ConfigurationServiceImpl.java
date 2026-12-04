@@ -1448,24 +1448,25 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         for (ComponentConfiguration config : configs) {
             if (config != null && config.getConfigurationProperties() != null) {
-                Map<String, Object> props = new HashMap<>(config.getConfigurationProperties());
-                String factoryPid = (String) props.get(ConfigurationAdmin.SERVICE_FACTORYPID);
+                loadSnapshotConfiguration(config);
+            }
+        }
+    }
 
-                if (factoryPid != null && this.servicePidByPid.containsKey(config.getPid())) {
-                    logger.info("Factory configuration {} is already tracked, not recreating it", config.getPid());
-                } else if (factoryPid != null) {
-                    try {
-                        createFactoryConfigurationInternal(factoryPid, config.getPid(), props, false, false);
-                    } catch (KuraException e) {
-                        logger.warn(
-                                "Error creating configuration with pid: {} and factory pid: {}",
-                                config.getPid(),
-                                factoryPid,
-                                e);
-                    }
-                } else {
-                    loadConfiguration(config, props);
-                }
+    private void loadSnapshotConfiguration(final ComponentConfiguration config) {
+        final Map<String, Object> props = new HashMap<>(config.getConfigurationProperties());
+        final String factoryPid = (String) props.get(ConfigurationAdmin.SERVICE_FACTORYPID);
+        final String pid = config.getPid();
+
+        if (factoryPid == null) {
+            loadConfiguration(config, props);
+        } else if (this.servicePidByPid.containsKey(pid)) {
+            logger.info("Factory configuration {} is already tracked, not recreating it", pid);
+        } else {
+            try {
+                createFactoryConfigurationInternal(factoryPid, pid, props, false, false);
+            } catch (KuraException e) {
+                logger.warn("Error creating configuration with pid: {} and factory pid: {}", pid, factoryPid, e);
             }
         }
     }

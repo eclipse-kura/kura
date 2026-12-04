@@ -403,8 +403,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<ComponentConfiguration> configs = new ArrayList<>();
         ComponentConfigurationImpl cci = new ComponentConfigurationImpl(pidToUpdate, null, propertiesToUpdate);
         configs.add(cci);
+        encryptUpdateInputs(configs);
+
         try {
-            applyConfigurations(configs, takeSnapshot);
+            applyConfigurationsInternal(configs, takeSnapshot);
         } catch (KuraConfigurationUpdateException e) {
             throw getSingleCause(e);
         }
@@ -437,7 +439,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     @Override
     public synchronized void applyConfigurations(List<ComponentConfiguration> configsToApply) throws KuraException {
-        applyConfigurations(configsToApply, true);
+        encryptUpdateInputs(configsToApply);
+
+        applyConfigurationsInternal(configsToApply, true);
     }
 
     @Override

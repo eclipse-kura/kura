@@ -149,15 +149,7 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
                     fillRenderingPropertyDefaults(config.getWireComponentConfigurations()),
                     config.getWireConfigurations());
 
-            if (this.wireComponentServiceTracker == null) {
-                logger.info("Opening Wire Component Service tracker...");
-                WireComponentTrackerCustomizer wireComponentTrackerCustomizer = new WireComponentTrackerCustomizer(
-                        this.bundleContext, this);
-                this.wireComponentServiceTracker = new ServiceTracker<>(this.bundleContext, WireComponent.class,
-                        wireComponentTrackerCustomizer);
-                this.wireComponentServiceTracker.open();
-                logger.info("Opening Wire Component Service tracker...done");
-            }
+            openWireComponentTracker();
 
             createWires();
 
@@ -166,6 +158,18 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
             logger.warn("Failed to update WireGraphServiceImpl", e);
         }
 
+    }
+
+    private void openWireComponentTracker() {
+        if (this.wireComponentServiceTracker == null) {
+            logger.info("Opening Wire Component Service tracker...");
+            WireComponentTrackerCustomizer wireComponentTrackerCustomizer = new WireComponentTrackerCustomizer(
+                    this.bundleContext, this);
+            this.wireComponentServiceTracker = new ServiceTracker<>(this.bundleContext, WireComponent.class,
+                    wireComponentTrackerCustomizer);
+            this.wireComponentServiceTracker.open();
+            logger.info("Opening Wire Component Service tracker...done");
+        }
     }
 
     protected void deactivate(final ComponentContext componentContext) {
@@ -394,8 +398,16 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
 
         componentConfigurations.add(wireGraphServiceComponentConfig);
 
+        try {
+            this.configurationService.applyConfigurations(componentConfigurations, true);
+        } catch (final KuraException e) {
+            deleteConfigurations(createdPids);
+            openWireComponentTracker();
+            createWires();
+            throw e;
+        }
+
         this.currentConfiguration = resultConfig;
-        this.configurationService.applyConfigurations(componentConfigurations, true);
     }
 
     private void validateComponentsToCreate(final List<WireComponentConfiguration> componentsToCreate)

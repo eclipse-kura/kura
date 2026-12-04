@@ -351,6 +351,10 @@ public interface ConfigurationService {
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not
      * tracked creates a new instance of that factory.
+     * <br>
+     * A configuration whose PID is not tracked and has no {@code service.factoryPid}, or that would create a factory
+     * instance whose PID already exists, rejects the whole request like an invalid one. Callers that apply the
+     * content of a snapshot should leave out the configurations of the components that are no longer available.
      *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
@@ -377,6 +381,10 @@ public interface ConfigurationService {
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not
      * tracked creates a new instance of that factory.
+     * <br>
+     * A configuration whose PID is not tracked and has no {@code service.factoryPid}, or that would create a factory
+     * instance whose PID already exists, rejects the whole request like an invalid one. Callers that apply the
+     * content of a snapshot should leave out the configurations of the components that are no longer available.
      *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.

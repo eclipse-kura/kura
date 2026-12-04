@@ -15,8 +15,10 @@ package org.eclipse.kura.internal.wire;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -24,6 +26,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Hashtable;
@@ -33,6 +36,7 @@ import java.util.Map;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.internal.json.marshaller.unmarshaller.JsonMarshallUnmarshallImpl;
@@ -196,6 +200,49 @@ public class WireGraphServiceImplTest {
                 assertEquals(SIMPLE_GRAPH, persistenceJson);
             }
         }
+    }
+
+    @Test
+    public void testWireGraphUpdateRejected() throws KuraException, NoSuchFieldException, InvalidSyntaxException {
+        ConfigurationService configurationService = mock(ConfigurationService.class);
+        WireAdmin wireAdmin = mock(WireAdmin.class);
+        when(wireAdmin.getWires(null)).thenReturn(new Wire[0]);
+
+        WireGraphServiceImpl wireGraphService = getWireGraphServiceImpl(new HashMap<>());
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put(WIRE_GRAPH_PROPERTY_NAME, DEFAULT_GRAPH);
+
+        TestUtil.setFieldValue(wireGraphService, "configurationService", configurationService);
+        TestUtil.setFieldValue(wireGraphService, "wireAdmin", wireAdmin);
+
+        wireGraphService.activate(mock(ComponentContext.class), properties);
+
+        TestUtil.setFieldValue(wireGraphService, "bundleContext", mock(BundleContext.class));
+        TestUtil.setFieldValue(wireGraphService, "wireComponentServiceTracker", mock(ServiceTracker.class));
+
+        List<WireComponentConfiguration> wireComponentConfigurations = new ArrayList<>();
+        wireComponentConfigurations.add(createEmitterWireComponentConfiguration());
+        wireComponentConfigurations.add(createReceiverWireComponentConfiguration());
+
+        WireGraphConfiguration wireGraphConfiguration = new WireGraphConfiguration(wireComponentConfigurations,
+                new ArrayList<>());
+
+        when(configurationService.getComponentConfiguration(WIRE_SERVICE_PID))
+                .thenReturn(new ComponentConfigurationImpl(WIRE_SERVICE_PID, null, new HashMap<>()));
+        doThrow(new KuraConfigurationUpdateException(Collections.singletonList(WIRE_SERVICE_PID), null))
+                .when(configurationService).applyConfigurations(ArgumentMatchers.anyList(), eq(true));
+
+        try {
+            wireGraphService.update(wireGraphConfiguration);
+            fail("Exception expected");
+        } catch (KuraConfigurationUpdateException e) {
+            assertEquals(Collections.singletonList(WIRE_SERVICE_PID), e.getFailedPids());
+        }
+
+        verify(configurationService).deleteFactoryConfiguration("emitterPid", false);
+        verify(configurationService).deleteFactoryConfiguration("receiverPid", false);
+        assertEquals(0, wireGraphService.get().getWireComponentConfigurations().size());
     }
 
     @Test

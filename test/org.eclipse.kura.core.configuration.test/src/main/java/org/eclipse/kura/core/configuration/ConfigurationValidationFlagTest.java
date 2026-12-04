@@ -130,7 +130,7 @@ public class ConfigurationValidationFlagTest {
 
         whenConfigurationIsValidated(Collections.singletonMap(INT_ATTR, 99));
 
-        thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenFailedWith(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
     }
 
     @Test
@@ -148,7 +148,7 @@ public class ConfigurationValidationFlagTest {
 
         whenConfigurationIsValidated(Collections.singletonMap(INT_ATTR, 99));
 
-        thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenFailedWith(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
     }
 
     @Test

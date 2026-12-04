@@ -36,6 +36,7 @@ import java.util.Date;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -1146,8 +1147,13 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 "Configuration update rejected, nothing applied: components {} failed, see the errors above",
                 failures.keySet());
 
-        return new KuraConfigurationUpdateException(
-                failures.keySet(), failures.values().iterator().next());
+        final Iterator<KuraException> causes = failures.values().iterator();
+        final KuraConfigurationUpdateException rejection =
+                new KuraConfigurationUpdateException(failures.keySet(), causes.next());
+
+        causes.forEachRemaining(rejection::addSuppressed);
+
+        return rejection;
     }
 
     private void applyValidatedConfiguration(

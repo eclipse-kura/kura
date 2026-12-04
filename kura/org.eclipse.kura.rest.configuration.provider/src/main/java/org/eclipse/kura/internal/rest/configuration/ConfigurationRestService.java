@@ -576,9 +576,10 @@ public class ConfigurationRestService {
     }
 
     private static Status getRejectionStatus(final KuraConfigurationUpdateException e) {
-        final Throwable cause = e.getCause();
+        final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
+        failures.add(e.getCause());
 
-        return cause != null && cause.getCause() instanceof IOException
+        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException)
                 ? Status.INTERNAL_SERVER_ERROR
                 : Status.BAD_REQUEST;
     }

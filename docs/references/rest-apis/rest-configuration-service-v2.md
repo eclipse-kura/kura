@@ -17,7 +17,8 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
     - [GET/configurableComponents/configurations](#getconfigurablecomponentsconfigurations)
     - [POST/configurableComponents/configurations/byPid](#postconfigurablecomponentsconfigurationsbypid)
     - [POST/configurableComponents/configurations/byPid/_default](#postconfigurablecomponentsconfigurationsbypid_default)
-    - [PUT/configurableComponents/configurations/_update](#putconfigurablecomponentsconfigurations_update)
+    - [PUT/configurableComponents/configurations/_update](#putconfigurablecomponentsconfigurations_update) (deprecated)
+    - [PUT/configurableComponents/configurations/_apply](#putconfigurablecomponentsconfigurations_apply)
     - [EXEC/snapshots/_write](#execsnapshots_write)
     - [EXEC/snapshots/_rollback](#execsnapshots_rollback)
     - [GET/snapshots/byId](#getsnapshotsbyid)
@@ -40,6 +41,7 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
     - [SnaphsotId](#snaphsotid)
     - [GenericFailureReport](#genericfailurereport)
     - [BatchFailureReport](#batchfailurereport)
+    - [ConfigurationUpdateFailure](#configurationupdatefailure)
 
 ## Request definitions
 #### GET/snapshots
@@ -225,7 +227,11 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
 
 #### PUT/configurableComponents/configurations/_update
   * **REST API path** : `/services/configuration/v2/configurableComponents/configurations/_update`
-  * **description** : Updates a given set of component configurations. This request can be also used to apply a configuration snapshot.
+  * **description** : Updates a given set of component configurations. This request can be also used to apply a configuration snapshot. The valid configurations are applied and the others are rejected, see [Configuration validation](../../core-services/configuration-service.md#configuration-validation).
+
+!!! warning "Deprecated"
+    Since Kura 6.0 and 5.7.0 this request is deprecated: use [PUT/configurableComponents/configurations/_apply](#putconfigurablecomponentsconfigurations_apply), which applies either all the configurations or none of them.
+
   * **request body** :
     * [UpdateComponentConfigurationRequest](#updatecomponentconfigurationrequest)
   * **responses** :
@@ -247,6 +253,37 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
             * [GenericFailureReport](#genericfailurereport)
           * **object**
             * [BatchFailureReport](#batchfailurereport)
+
+#### PUT/configurableComponents/configurations/_apply
+  * **REST API path** : `/services/configuration/v2/configurableComponents/configurations/_apply`
+  * **description** : Since Kura 6.0 and 5.7.0. Applies a given set of component configurations, either all of them or none: every configuration is validated before any of them is applied, see [Configuration validation](../../core-services/configuration-service.md#configuration-validation). If one of them is rejected, no configuration is applied and no snapshot is taken. This request can be also used to apply a configuration snapshot: a component that is not tracked by the device, such as a component of an uninstalled deployment package that the snapshot still contains, rejects the request, so leave such components out of the request body.
+  * **request body** :
+    * [UpdateComponentConfigurationRequest](#updatecomponentconfigurationrequest)
+  * **responses** :
+    * **200**
+      * **description** : The request succeeded and every configuration was applied.
+    * **400**
+      * **description** : The request body is not valid JSON, it contains invalid parameters, or one or more configurations were rejected. In the last case the response lists the `kura.service.pid` of every rejected component, and the reason of each rejection is logged by the device.
+      * **response body** :
+
+        **Variants**:
+
+          * **object**
+            * [GenericFailureReport](#genericfailurereport)
+          * **object**
+            * [ConfigurationUpdateFailure](#configurationupdatefailure)
+    * **403**
+      * **description** : The request includes the UserAdmin persistence component configuration and the requesting identity does not hold the `kura.admin` permission. No changes are applied to the system.
+    * **500**
+      * **description** : A configuration could not be read or stored: the configurations already applied by the request are restored and the response lists the rejected components. In case of an unexpected failure, a generic error response will be returned.
+      * **response body** :
+
+        **Variants**:
+
+          * **object**
+            * [GenericFailureReport](#genericfailurereport)
+          * **object**
+            * [ConfigurationUpdateFailure](#configurationupdatefailure)
 
 #### EXEC/snapshots/_write
   * **REST API path** : `/services/configuration/v2/snapshots/_write`
@@ -1123,6 +1160,24 @@ An object that is returned by requests that involve multiple operations, when at
       "id": "create:otherComponent",
       "message": "Invalid parameter. pid otherComponent already exists"
     }
+  ]
+}
+```
+#### ConfigurationUpdateFailure
+An object that is returned when a configuration update is rejected as a whole: none of the requested configurations was applied. The reason of each rejection is logged by the device.
+<br>**Properties**:
+
+* **message**: `string`
+    A message describing the failure.
+* **failedPids**: `array`
+    The `kura.service.pid` of every rejected component, in the order of the request.
+    * array elements: `string`
+
+```json
+{
+  "message": "The configuration update was rejected for components org.eclipse.kura.clock.ClockService: no configuration was applied, check the log for details.",
+  "failedPids": [
+    "org.eclipse.kura.clock.ClockService"
   ]
 }
 ```

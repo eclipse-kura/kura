@@ -426,7 +426,7 @@ public class CloudConfigurationHandler implements RequestHandler {
 
         ((ConfigurationServiceImpl) this.configurationService)
                 .validateConfigurations(configs.stream()
-                        .filter(config -> config != null && (pid == null || pid.equals(config.getPid())))
+                        .filter(config -> pid == null || config != null && pid.equals(config.getPid()))
                         .collect(Collectors.toList()));
     }
 
@@ -595,7 +595,7 @@ class UpdateConfigurationsCallable implements Callable<Void> {
 
             if (this.pid == null) {
                 // update all the configurations provided
-                this.configurationService.updateConfigurations(configs);
+                this.configurationService.applyConfigurations(configs);
             } else {
                 // update only the configuration with the provided id
                 for (ComponentConfiguration config : configs) {

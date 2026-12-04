@@ -29,8 +29,10 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,7 +46,9 @@ import org.eclipse.kura.cloudconnection.request.RequestHandler;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.OCDService;
+import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.identity.IdentityService;
 import org.eclipse.kura.identity.Permission;
@@ -53,6 +57,7 @@ import org.eclipse.kura.request.handler.jaxrs.JaxRsRequestHandlerProxy;
 import org.eclipse.kura.request.handler.jaxrs.annotation.EXEC;
 import org.eclipse.kura.rest.configuration.api.ComponentConfigurationDTO;
 import org.eclipse.kura.rest.configuration.api.ComponentConfigurationList;
+import org.eclipse.kura.rest.configuration.api.ConfigurationUpdateFailure;
 import org.eclipse.kura.rest.configuration.api.CreateFactoryComponentConfigurationsRequest;
 import org.eclipse.kura.rest.configuration.api.DTOUtil;
 import org.eclipse.kura.rest.configuration.api.DeleteFactoryComponentRequest;
@@ -500,12 +505,16 @@ public class ConfigurationRestService {
     }
 
     /**
-     * POST method.
+     * PUT method.
      *
-     * Allows to update the configuration of multiple configurable components
+     * Allows to update the configuration of multiple configurable components. The valid configurations are applied
+     * and the others are rejected.
      *
      * @param request
+     * @deprecated since 3.0, use {@link #applyComponentConfigurations(UpdateComponentConfigurationRequest,
+     *             ContainerRequestContext)}, which applies either all the configurations or none of them
      */
+    @Deprecated
     @PUT
     @RolesAllowed("configuration")
     @Path("/configurableComponents/configurations/_update")
@@ -538,6 +547,58 @@ public class ConfigurationRestService {
 
         handler.checkStatus();
         return Response.ok().build();
+    }
+
+    /**
+     * PUT method.
+     *
+     * Applies the configuration of multiple configurable components: either all the configurations are applied or
+     * none of them. A rejected request returns 400 with the PID of every rejected component, the reason of each
+     * rejection is logged.
+     *
+     * @param request
+     */
+    @PUT
+    @RolesAllowed("configuration")
+    @Path("/configurableComponents/configurations/_apply")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response applyComponentConfigurations(
+            UpdateComponentConfigurationRequest request, @Context final ContainerRequestContext requestContext) {
+        request.validate();
+
+        if (request.getComponentConfigurations().stream().anyMatch(c -> USER_STORE_PID.equals(c.getPid()))) {
+            requireAdmin(requestContext, "update the user store configuration");
+        }
+
+        final List<ComponentConfiguration> configurations = new ArrayList<>();
+
+        for (ComponentConfigurationDTO ccr : request.getComponentConfigurations()) {
+            configurations.add(new ComponentConfigurationImpl(
+                    ccr.getPid(), null, DTOUtil.dtosToConfigurationProperties(ccr.getProperties())));
+        }
+
+        try {
+            this.configurationService.applyConfigurations(configurations, request.isTakeSnapshot());
+        } catch (final KuraConfigurationUpdateException e) {
+            throw new WebApplicationException(Response.status(getRejectionStatus(e))
+                    .type(MediaType.APPLICATION_JSON)
+                    .entity(new ConfigurationUpdateFailure(e.getMessage(), e.getFailedPids()))
+                    .build());
+        } catch (final KuraException e) {
+            throw DefaultExceptionHandler.toWebApplicationException(e);
+        }
+
+        return Response.ok().build();
+    }
+
+    private static Status getRejectionStatus(final KuraConfigurationUpdateException e) {
+        final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
+        failures.add(e.getCause());
+
+        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException)
+                ? Status.INTERNAL_SERVER_ERROR
+                : Status.BAD_REQUEST;
     }
 
     /**

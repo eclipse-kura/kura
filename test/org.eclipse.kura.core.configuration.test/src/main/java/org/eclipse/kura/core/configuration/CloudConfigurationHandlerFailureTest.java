@@ -22,7 +22,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.io.FileNotFoundException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -30,20 +32,34 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.core.testutil.service.ServiceUtil;
+import org.eclipse.kura.crypto.CryptoService;
+import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.message.KuraRequestPayload;
+import org.eclipse.kura.system.SystemService;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class CloudConfigurationHandlerFailureTest {
 
     private static final String PID = "org.eclipse.kura.test.pid";
+    private static final String XML_PROVIDER_FILTER =
+            "(kura.service.pid=org.eclipse.kura.xml.marshaller.unmarshaller.provider)";
+    private static final long SNAPSHOT_ID = 1L;
+
+    @Rule
+    public TemporaryFolder snapshotsFolder = new TemporaryFolder();
 
     private final ConfigurationService configurationService = mock(ConfigurationService.class);
 
+    private CryptoService cryptoService;
     private CloudConfigurationHandler handler;
     private Callable<Void> callable;
     private Optional<KuraException> exception = Optional.empty();
@@ -98,10 +114,11 @@ public class CloudConfigurationHandlerFailureTest {
     }
 
     @Test
-    public void unloadableSnapshotIsReportedAsSnapshotLoadingError() {
-        givenHandlerWithUnloadableSnapshots();
+    public void corruptSnapshotIsReportedAsSnapshotLoadingError() throws Exception {
+        givenHandlerWithRealSnapshotStore();
+        givenEncryptedSnapshot(SNAPSHOT_ID, "not a snapshot");
 
-        whenGetIsInvoked("snapshots", "1");
+        whenGetIsInvoked("snapshots", Long.toString(SNAPSHOT_ID));
 
         thenKuraExceptionIsThrownWithCode(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
     }
@@ -142,15 +159,26 @@ public class CloudConfigurationHandlerFailureTest {
         this.handler.setConfigurationService(this.configurationService);
     }
 
-    private void givenHandlerWithUnloadableSnapshots() {
-        this.handler = new CloudConfigurationHandler();
-        this.handler.setConfigurationService(new ConfigurationServiceImpl() {
+    private void givenHandlerWithRealSnapshotStore() throws Exception {
+        SystemService systemService = mock(SystemService.class);
+        when(systemService.getKuraSnapshotsDirectory())
+                .thenReturn(this.snapshotsFolder.getRoot().getAbsolutePath());
+        this.cryptoService = service(CryptoService.class, Optional.empty());
 
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, new FileNotFoundException());
-            }
-        });
+        ConfigurationServiceImpl snapshotStore = new ConfigurationServiceImpl();
+        snapshotStore.setSystemService(systemService);
+        snapshotStore.setCryptoService(this.cryptoService);
+        snapshotStore.setXmlUnmarshaller(service(Unmarshaller.class, Optional.of(XML_PROVIDER_FILTER)));
+
+        this.handler = new CloudConfigurationHandler();
+        this.handler.setConfigurationService(snapshotStore);
+    }
+
+    private void givenEncryptedSnapshot(long snapshotId, String content) throws Exception {
+        try (OutputStream encrypted = this.cryptoService.aesEncryptingStream(Files.newOutputStream(
+                this.snapshotsFolder.getRoot().toPath().resolve("snapshot_" + snapshotId + ".xml")))) {
+            encrypted.write(content.getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private void givenSnapshotListingFails() throws KuraException {
@@ -243,5 +271,9 @@ public class CloudConfigurationHandlerFailureTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(ARGS_KEY.value(), resourceList);
         return new KuraMessage(new KuraRequestPayload(), properties);
+    }
+
+    private static <T> T service(Class<T> type, Optional<String> filter) throws Exception {
+        return ServiceUtil.trackService(type, filter).get(30, TimeUnit.SECONDS);
     }
 }

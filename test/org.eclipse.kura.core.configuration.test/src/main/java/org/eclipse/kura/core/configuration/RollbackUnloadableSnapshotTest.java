@@ -14,50 +14,106 @@
 package org.eclipse.kura.core.configuration;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.io.FileNotFoundException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.core.testutil.service.ServiceUtil;
+import org.eclipse.kura.crypto.CryptoService;
+import org.eclipse.kura.marshalling.Unmarshaller;
+import org.eclipse.kura.system.SystemService;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class RollbackUnloadableSnapshotTest {
 
+    private static final String XML_PROVIDER_FILTER =
+            "(kura.service.pid=org.eclipse.kura.xml.marshaller.unmarshaller.provider)";
     private static final long SNAPSHOT_ID = 1234L;
 
+    @Rule
+    public TemporaryFolder snapshotsFolder = new TemporaryFolder();
+
+    private CryptoService cryptoService;
     private ConfigurationServiceImpl configurationService;
     private Optional<KuraException> exception = Optional.empty();
 
     @Test
-    public void unloadableSnapshotIsReportedAsSnapshotLoadingError() {
-        givenSnapshotContentCannotBeLoaded();
+    public void corruptSnapshotIsReportedAsSnapshotLoadingError() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenEncryptedSnapshot(SNAPSHOT_ID, "not a snapshot");
 
-        whenRollbackIsInvoked();
+        whenRollbackIsInvoked(SNAPSHOT_ID);
 
-        thenKuraExceptionIsThrownWithCode(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING);
+        thenSnapshotLoadingErrorIsReported();
     }
 
-    private void givenSnapshotContentCannotBeLoaded() {
-        this.configurationService = new ConfigurationServiceImpl() {
+    @Test
+    public void unopenableSnapshotIsReportedAsSnapshotLoadingError() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenSnapshotThatCannotBeOpened(SNAPSHOT_ID);
 
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, new FileNotFoundException());
-            }
-        };
+        whenRollbackIsInvoked(SNAPSHOT_ID);
+
+        thenSnapshotLoadingErrorIsReported();
     }
 
-    private void whenRollbackIsInvoked() {
+    private void givenConfigurationServiceWithRealCryptoAndXml() throws Exception {
+        SystemService systemService = mock(SystemService.class);
+        when(systemService.getKuraSnapshotsDirectory())
+                .thenReturn(this.snapshotsFolder.getRoot().getAbsolutePath());
+        this.cryptoService = service(CryptoService.class, Optional.empty());
+
+        this.configurationService = new ConfigurationServiceImpl();
+        this.configurationService.setSystemService(systemService);
+        this.configurationService.setCryptoService(this.cryptoService);
+        this.configurationService.setXmlUnmarshaller(service(Unmarshaller.class, Optional.of(XML_PROVIDER_FILTER)));
+    }
+
+    private void givenEncryptedSnapshot(long snapshotId, String content) throws Exception {
+        try (OutputStream encrypted =
+                this.cryptoService.aesEncryptingStream(Files.newOutputStream(snapshotFile(snapshotId)))) {
+            encrypted.write(content.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private void givenSnapshotThatCannotBeOpened(long snapshotId) throws Exception {
+        Files.createDirectory(snapshotFile(snapshotId));
+    }
+
+    private void whenRollbackIsInvoked(long snapshotId) {
         try {
-            this.configurationService.rollback(SNAPSHOT_ID);
+            this.configurationService.rollback(snapshotId);
         } catch (KuraException e) {
             this.exception = Optional.of(e);
         }
     }
 
-    private void thenKuraExceptionIsThrownWithCode(KuraErrorCode expectedCode) {
+    private void thenSnapshotLoadingErrorIsReported() {
         assertTrue("a KuraException was expected", this.exception.isPresent());
-        assertEquals(expectedCode, this.exception.get().getCode());
+        assertEquals(
+                KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING,
+                this.exception.get().getCode());
+        assertNotNull(
+                "the original failure must be preserved as cause",
+                this.exception.get().getCause());
+    }
+
+    private Path snapshotFile(long snapshotId) {
+        return this.snapshotsFolder.getRoot().toPath().resolve("snapshot_" + snapshotId + ".xml");
+    }
+
+    private static <T> T service(Class<T> type, Optional<String> filter) throws Exception {
+        return ServiceUtil.trackService(type, filter).get(30, TimeUnit.SECONDS);
     }
 }

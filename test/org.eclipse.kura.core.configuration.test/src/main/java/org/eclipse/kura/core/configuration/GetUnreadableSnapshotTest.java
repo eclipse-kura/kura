@@ -50,17 +50,7 @@ public class GetUnreadableSnapshotTest {
     private Optional<KuraException> exception = Optional.empty();
 
     @Test
-    public void corruptSnapshotIsReportedAsSnapshotLoadingError() throws Exception {
-        givenConfigurationServiceWithRealCryptoAndXml();
-        givenEncryptedSnapshot(SNAPSHOT_ID, "not a snapshot");
-
-        whenSnapshotIsRequested(SNAPSHOT_ID);
-
-        thenSnapshotLoadingErrorIsReported();
-    }
-
-    @Test
-    public void corruptSnapshotKeepsDecodingFailureAsCause() throws Exception {
+    public void corruptSnapshotIsReportedAsSnapshotLoadingErrorCausedByDecodingFailure() throws Exception {
         givenConfigurationServiceWithRealCryptoAndXml();
         givenEncryptedSnapshot(SNAPSHOT_ID, "not a snapshot");
 

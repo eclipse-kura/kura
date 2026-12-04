@@ -1220,10 +1220,11 @@ public class ConfigurationServiceJunitTest {
 
         try {
             cs.loadEncryptedSnapshotFileContent(snapshotID);
+            fail("A KuraException was expected.");
         } catch (NullPointerException e) {
             fail("Decryption result not checked for null value.");
         } catch (KuraException e) {
-            assertEquals(KuraErrorCode.DECODER_ERROR, e.getCode());
+            assertEquals(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e.getCode());
         }
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsDirectory();

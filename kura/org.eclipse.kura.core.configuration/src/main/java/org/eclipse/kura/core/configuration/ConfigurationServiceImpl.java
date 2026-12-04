@@ -1416,19 +1416,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try (InputStream fileStream = new FileInputStream(fSnapshot)) {
             return unmarshalSnapshot(this.cryptoService.aesDecryptingStream(fileStream));
         } catch (FileNotFoundException e) {
-            logger.error("Error loading file from disk", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         } catch (IOException e) {
             throw new KuraIOException(e);
         }
     }
 
-    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) {
+    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) throws KuraException {
         try {
             return unmarshal(decryptedStream, XmlComponentConfigurations.class);
         } catch (KuraException e) {
-            logger.warn("Error parsing xml", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
     }
 

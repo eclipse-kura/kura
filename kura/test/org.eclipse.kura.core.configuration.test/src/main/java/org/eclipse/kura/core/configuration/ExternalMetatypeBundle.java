@@ -61,33 +61,6 @@ final class ExternalMetatypeBundle {
         return bundle;
     }
 
-    static Bundle installMetatypeBundle(final BundleContext context, final String symbolicName, final String pid,
-            final int max) throws IOException, BundleException {
-        return context.installBundle("memory:" + symbolicName,
-                new ByteArrayInputStream(buildMetatypeBundle(symbolicName, pid, max)));
-    }
-
-    private static byte[] buildMetatypeBundle(final String symbolicName, final String pid, final int max)
-            throws IOException {
-        final Manifest manifest = new Manifest();
-        final Attributes attributes = manifest.getMainAttributes();
-        attributes.put(Attributes.Name.MANIFEST_VERSION, "1.0");
-        attributes.putValue("Bundle-ManifestVersion", "2");
-        attributes.putValue("Bundle-SymbolicName", symbolicName);
-        attributes.putValue("Bundle-Version", "1.0.0");
-
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-
-        try (JarOutputStream jar = new JarOutputStream(out, manifest)) {
-            addEntry(jar, "OSGI-INF/metatype/" + pid + ".xml", metatype(pid,
-                    "  <AD id=\"" + INT_ATTR + "\" name=\"" + INT_ATTR + "\" type=\"Integer\" cardinality=\"0\""
-                            + " required=\"true\" default=\"" + INT_DEFAULT + "\" min=\"1\" max=\"" + max + "\"/>\n",
-                    "pid=\"" + pid + "\""));
-        }
-
-        return out.toByteArray();
-    }
-
     private static byte[] build() throws IOException {
         final Manifest manifest = new Manifest();
         final Attributes attributes = manifest.getMainAttributes();
@@ -114,14 +87,14 @@ final class ExternalMetatypeBundle {
         return out.toByteArray();
     }
 
-    private static void addEntry(final JarOutputStream jar, final String name, final String content)
+    static void addEntry(final JarOutputStream jar, final String name, final String content)
             throws IOException {
         jar.putNextEntry(new JarEntry(name));
         jar.write(content.getBytes(StandardCharsets.UTF_8));
         jar.closeEntry();
     }
 
-    private static String component(final String pid, final boolean declaresServicePid) {
+    static String component(final String pid, final boolean declaresServicePid) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<scr:component xmlns:scr=\"http://www.osgi.org/xmlns/scr/v1.1.0\" name=\"" + pid + "\"\n"
                 + "    activate=\"activate\" modified=\"updated\" deactivate=\"deactivate\"\n"
@@ -163,7 +136,7 @@ final class ExternalMetatypeBundle {
                 "pid=\"" + REQUIRED_PID + "\"");
     }
 
-    private static String metatype(final String pid, final String attributes, final String designate) {
+    static String metatype(final String pid, final String attributes, final String designate) {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<MetaData xmlns=\"http://www.osgi.org/xmlns/metatype/v1.2.0\" localization=\"en_us\">\n"
                 + "<OCD id=\"" + pid + "\" name=\"" + pid + "\" description=\"test\">\n"

@@ -15,18 +15,17 @@ package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.INT_ATTR;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.configuration.metatype.Tad;
@@ -45,15 +44,15 @@ public class FactoryMetatypeSeedingTest {
     private static final String EXTRA_ATTR = "extra.attr";
     private static final String EXTRA_DEFAULT = "x";
     private static final String INVALID_INSTANCE = "seedingInstanceA";
-    private static final List<String> VALID_INSTANCES = Arrays.asList("seedingInstanceB", "seedingInstanceC",
-            "seedingInstanceD");
+    private static final List<String> VALID_INSTANCES =
+            Arrays.asList("seedingInstanceB", "seedingInstanceC", "seedingInstanceD");
 
     private final List<ComponentConfiguration> snapshot = new ArrayList<>();
     private IsolatedConfigurationService isolated;
     private Exception occurredException;
 
     @Test
-    public void invalidInstanceDoesNotPreventSeedingTheOtherInstances() throws Throwable {
+    public void everyInstanceIsSeededWhenTheFactoryMetatypeIsRegistered() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotInstance(INVALID_INSTANCE, 11);
         givenSnapshotInstances(VALID_INSTANCES, 7);
@@ -64,7 +63,25 @@ public class FactoryMetatypeSeedingTest {
 
         thenNoExceptionOccurred();
         thenInstancesAreSeeded(VALID_INSTANCES);
-        thenInstanceIsNotSeeded(INVALID_INSTANCE);
+        thenInstancesAreSeeded(Collections.singletonList(INVALID_INSTANCE));
+        thenInstanceHolds(INVALID_INSTANCE, 11);
+    }
+
+    @Test
+    public void invalidInstanceIsKeptWhenTheFactoryMetatypeIsUpdatedAtRuntime() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotInstance(INVALID_INSTANCE, 11);
+        givenSnapshotInstances(VALID_INSTANCES, 7);
+        givenServiceIsActivated();
+        givenInstancesAreTracked();
+        givenFactoryMetatypeIsRegistered();
+
+        whenFactoryMetatypeIsRegistered();
+
+        thenNoExceptionOccurred();
+        thenInstancesAreSeeded(VALID_INSTANCES);
+        thenInstanceHolds(INVALID_INSTANCE, 11);
+        thenInstanceHolds(VALID_INSTANCES.get(0), 7);
     }
 
     @After
@@ -100,9 +117,15 @@ public class FactoryMetatypeSeedingTest {
     private void givenInstancesAreTracked() {
         for (final ComponentConfiguration configuration : this.snapshot) {
             final String pid = configuration.getPid();
-            this.isolated.getService().registerComponentConfiguration(pid, this.isolated.findServicePid(pid),
-                    FACTORY_PID);
+            this.isolated
+                    .getService()
+                    .registerComponentConfiguration(pid, this.isolated.findServicePid(pid), FACTORY_PID);
         }
+    }
+
+    private void givenFactoryMetatypeIsRegistered() {
+        whenFactoryMetatypeIsRegistered();
+        thenNoExceptionOccurred();
     }
 
     private void whenFactoryMetatypeIsRegistered() {
@@ -147,13 +170,15 @@ public class FactoryMetatypeSeedingTest {
     private void thenInstancesAreSeeded(final List<String> pids) {
         for (final String pid : pids) {
             final List<Dictionary<String, Object>> updates = this.isolated.getUpdates(pid);
-            assertEquals(pid + " was not seeded", EXTRA_DEFAULT, updates.get(updates.size() - 1).get(EXTRA_ATTR));
+            assertEquals(
+                    pid + " was not seeded",
+                    EXTRA_DEFAULT,
+                    updates.get(updates.size() - 1).get(EXTRA_ATTR));
         }
     }
 
-    private void thenInstanceIsNotSeeded(final String pid) {
-        for (final Dictionary<String, Object> update : this.isolated.getUpdates(pid)) {
-            assertFalse(pid + " was seeded", update.get(EXTRA_ATTR) != null);
-        }
+    private void thenInstanceHolds(final String pid, final int value) {
+        final List<Dictionary<String, Object>> updates = this.isolated.getUpdates(pid);
+        assertEquals(value, updates.get(updates.size() - 1).get(INT_ATTR));
     }
 }

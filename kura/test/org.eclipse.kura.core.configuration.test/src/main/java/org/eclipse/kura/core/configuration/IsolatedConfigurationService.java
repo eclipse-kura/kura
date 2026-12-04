@@ -32,7 +32,6 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
@@ -47,7 +46,6 @@ import org.eclipse.kura.system.SystemService;
 import org.mockito.AdditionalAnswers;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
-import org.osgi.framework.Constants;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.ComponentContext;
@@ -58,9 +56,7 @@ final class IsolatedConfigurationService {
     private final BundleContext bundleContext;
     private final Bundle systemBundle = mock(Bundle.class);
     private final SystemService systemService = mock(SystemService.class);
-    private final AtomicBoolean latestSnapshotLoaded = new AtomicBoolean();
     private final Object running;
-    private final String frameworkUuid;
     private ConfigurationServiceImpl service;
     private final ConfigurationAdmin configurationAdmin = mock(ConfigurationAdmin.class);
     private final Map<String, Configuration> configurations = new ConcurrentHashMap<>();
@@ -69,16 +65,8 @@ final class IsolatedConfigurationService {
     private final Path snapshotDirectory;
 
     IsolatedConfigurationService(final BundleContext bundleContext) throws Throwable {
-        this(bundleContext, null);
-    }
-
-    IsolatedConfigurationService(final BundleContext bundleContext, final String frameworkUuid) throws Throwable {
-        this.frameworkUuid = frameworkUuid;
         this.bundleContext = mock(BundleContext.class, AdditionalAnswers.delegatesTo(bundleContext));
         doReturn(this.systemBundle).when(this.bundleContext).getBundle(0L);
-        if (frameworkUuid != null) {
-            doReturn(frameworkUuid).when(this.bundleContext).getProperty(Constants.FRAMEWORK_UUID);
-        }
         this.snapshotDirectory = Files.createTempDirectory("isolated-snapshots");
 
         ExternalMetatypeBundle.install(bundleContext);
@@ -133,10 +121,6 @@ final class IsolatedConfigurationService {
         activate();
     }
 
-    boolean hasConfiguration(final String kuraServicePid) {
-        return findServicePid(kuraServicePid) != null;
-    }
-
     String findServicePid(final String kuraServicePid) {
         for (final Configuration configuration : this.configurations.values()) {
             final Dictionary<String, Object> properties = getStoredProperties(configuration);
@@ -173,8 +157,7 @@ final class IsolatedConfigurationService {
     }
 
     private ConfigurationServiceImpl newService() throws NoSuchFieldException {
-        final ConfigurationServiceImpl newService = new ConfigurationServiceImpl(
-                this.frameworkUuid == null ? this.latestSnapshotLoaded : null);
+        final ConfigurationServiceImpl newService = new ConfigurationServiceImpl();
 
         newService.setMetaTypeService((MetaTypeService) TestUtil.getFieldValue(this.running, "metaTypeService"));
         newService.setCryptoService((CryptoService) TestUtil.getFieldValue(this.running, "cryptoService"));

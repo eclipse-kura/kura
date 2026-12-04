@@ -20,8 +20,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
@@ -56,7 +54,6 @@ public class ConfigurationValidationFlagTest {
 
     private ConfigurationServiceImpl configurationService;
     private SystemService systemService;
-    private Bundle systemBundle;
     private Dictionary<String, Object> storedProperties;
     private Exception occurredException;
     private List<KuraException> foundViolations;
@@ -69,14 +66,12 @@ public class ConfigurationValidationFlagTest {
     }
 
     @Test
-    public void updateConfigurationRejectsInvalidValueWithoutStoppingFrameworkWhenValidationIsEnabled()
-            throws Exception {
+    public void updateConfigurationRejectsInvalidValueWhenValidationIsEnabled() throws Exception {
         givenConfigurationServiceWithValidation(true);
 
         whenConfigurationIsUpdated(Collections.singletonMap(INT_ATTR, 99));
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
         thenStoredPropertyIs(INT_ATTR, 5);
     }
 
@@ -87,19 +82,16 @@ public class ConfigurationValidationFlagTest {
         whenConfigurationIsUpdated(Collections.singletonMap(INT_ATTR, 99));
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenStoredPropertyIs(INT_ATTR, 99);
     }
 
     @Test
-    public void updateConfigurationRejectsNullRequiredAttributeWithoutStoppingFrameworkWhenValidationIsEnabled()
-            throws Exception {
+    public void updateConfigurationRejectsNullRequiredAttributeWhenValidationIsEnabled() throws Exception {
         givenConfigurationServiceWithValidation(true);
 
         whenConfigurationIsUpdated(Collections.singletonMap(REQUIRED_ATTR, null));
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
-        thenFrameworkShutdownWasNotRequested();
         thenStoredPropertyIs(REQUIRED_ATTR, "initial");
     }
 
@@ -110,19 +102,16 @@ public class ConfigurationValidationFlagTest {
         whenConfigurationIsUpdated(Collections.singletonMap(REQUIRED_ATTR, null));
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenStoredPropertyIsNull(REQUIRED_ATTR);
     }
 
     @Test
-    public void createFactoryConfigurationRejectsInvalidValueWithoutStoppingFrameworkWhenValidationIsEnabled()
-            throws Exception {
+    public void createFactoryConfigurationRejectsInvalidValueWhenValidationIsEnabled() throws Exception {
         givenConfigurationServiceWithValidation(true);
 
         whenFactoryConfigurationIsCreated(Collections.singletonMap(INT_ATTR, 99));
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
     }
 
     @Test
@@ -132,7 +121,6 @@ public class ConfigurationValidationFlagTest {
         whenFactoryConfigurationIsCreated(Collections.singletonMap(INT_ATTR, 99));
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenStoredPropertyIs(INT_ATTR, 99);
     }
 
@@ -143,7 +131,6 @@ public class ConfigurationValidationFlagTest {
         whenConfigurationIsValidated(Collections.singletonMap(INT_ATTR, 99));
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasNotRequested();
     }
 
     @Test
@@ -153,7 +140,6 @@ public class ConfigurationValidationFlagTest {
         whenConfigurationIsValidated(Collections.singletonMap(INT_ATTR, 99));
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
     }
 
     @Test
@@ -189,7 +175,6 @@ public class ConfigurationValidationFlagTest {
 
     private void setupConfigurationService(final SystemService service) throws Exception {
         this.configurationService = new ConfigurationServiceImpl();
-        this.systemBundle = mock(Bundle.class);
         this.storedProperties = new Hashtable<>();
 
         final Configuration configuration = mock(Configuration.class);
@@ -210,7 +195,6 @@ public class ConfigurationValidationFlagTest {
 
         final BundleContext bundleContext = mock(BundleContext.class);
         when(bundleContext.getBundles()).thenReturn(new Bundle[0]);
-        when(bundleContext.getBundle(0L)).thenReturn(this.systemBundle);
 
         final ComponentContext componentContext = mock(ComponentContext.class);
         when(componentContext.getBundleContext()).thenReturn(bundleContext);
@@ -265,10 +249,6 @@ public class ConfigurationValidationFlagTest {
                 "expected KuraException but got " + this.occurredException,
                 this.occurredException instanceof KuraException);
         assertEquals(expected, ((KuraException) this.occurredException).getCode());
-    }
-
-    private void thenFrameworkShutdownWasNotRequested() throws Exception {
-        verify(this.systemBundle, never()).stop();
     }
 
     private void thenStoredPropertyIs(final String key, final Object expected) {

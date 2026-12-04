@@ -15,13 +15,13 @@ package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.INT_ATTR;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
@@ -52,7 +52,7 @@ public class FactoryMetatypeSeedingTest {
     private Exception occurredException;
 
     @Test
-    public void invalidInstanceDoesNotPreventSeedingTheOtherInstances() throws Throwable {
+    public void everyInstanceIsSeededWhenTheFactoryMetatypeIsRegistered() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotInstance(INVALID_INSTANCE, 11);
         givenSnapshotInstances(VALID_INSTANCES, 7);
@@ -63,7 +63,25 @@ public class FactoryMetatypeSeedingTest {
 
         thenNoExceptionOccurred();
         thenInstancesAreSeeded(VALID_INSTANCES);
-        thenInstanceIsNotSeeded(INVALID_INSTANCE);
+        thenInstancesAreSeeded(Collections.singletonList(INVALID_INSTANCE));
+        thenInstanceHolds(INVALID_INSTANCE, 11);
+    }
+
+    @Test
+    public void invalidInstanceIsKeptWhenTheFactoryMetatypeIsUpdatedAtRuntime() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenSnapshotInstance(INVALID_INSTANCE, 11);
+        givenSnapshotInstances(VALID_INSTANCES, 7);
+        givenServiceIsActivated();
+        givenInstancesAreTracked();
+        givenFactoryMetatypeIsRegistered();
+
+        whenFactoryMetatypeIsRegistered();
+
+        thenNoExceptionOccurred();
+        thenInstancesAreSeeded(VALID_INSTANCES);
+        thenInstanceHolds(INVALID_INSTANCE, 11);
+        thenInstanceHolds(VALID_INSTANCES.get(0), 7);
     }
 
     @After
@@ -103,6 +121,11 @@ public class FactoryMetatypeSeedingTest {
                     .getService()
                     .registerComponentConfiguration(pid, this.isolated.findServicePid(pid), FACTORY_PID);
         }
+    }
+
+    private void givenFactoryMetatypeIsRegistered() {
+        whenFactoryMetatypeIsRegistered();
+        thenNoExceptionOccurred();
     }
 
     private void whenFactoryMetatypeIsRegistered() {
@@ -154,9 +177,8 @@ public class FactoryMetatypeSeedingTest {
         }
     }
 
-    private void thenInstanceIsNotSeeded(final String pid) {
-        for (final Dictionary<String, Object> update : this.isolated.getUpdates(pid)) {
-            assertFalse(pid + " was seeded", update.get(EXTRA_ATTR) != null);
-        }
+    private void thenInstanceHolds(final String pid, final int value) {
+        final List<Dictionary<String, Object>> updates = this.isolated.getUpdates(pid);
+        assertEquals(value, updates.get(updates.size() - 1).get(INT_ATTR));
     }
 }

@@ -1,7 +1,7 @@
 [Unit]
 Description=Kura
-Wants=networking.service dbus.service
-After=networking.service dbus.service
+Wants=dbus.service
+After=dbus.service
 
 [Service]
 User=kurad

@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Copyright (c) 2023 Eurotech and/or its affiliates and others
+# Copyright (c) 2023, 2026 Eurotech and/or its affiliates and others
 #
 # This program and the accompanying materials are made
 # available under the terms of the Eclipse Public License 2.0
@@ -59,7 +59,9 @@ INSTALL_DIR=/opt/eclipse
 ln -sf ${INSTALL_DIR}/kura_* ${INSTALL_DIR}/kura
 
 # set up kura init
-sed "s|INSTALL_DIR|${INSTALL_DIR}|" ${INSTALL_DIR}/kura/install/kura.service > /lib/systemd/system/kura.service
+sed -e "s|INSTALL_DIR|${INSTALL_DIR}|" \
+    -e "s|dbus.service|dbus.service NetworkManager.service ModemManager.service|" \
+    ${INSTALL_DIR}/kura/install/kura.service > /lib/systemd/system/kura.service
 systemctl daemon-reload
 systemctl enable kura
 chmod +x ${INSTALL_DIR}/kura/bin/*.sh

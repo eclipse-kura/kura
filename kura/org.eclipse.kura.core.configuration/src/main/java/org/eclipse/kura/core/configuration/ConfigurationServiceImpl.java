@@ -1395,8 +1395,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return configs;
     }
 
+    @SuppressWarnings("java:S6201")
     private static boolean isUnreadableSnapshot(Exception e) {
-        return e instanceof KuraException // NOSONAR
+        return e instanceof KuraException
                 && ((KuraException) e).getCode() == KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING;
     }
 

@@ -416,7 +416,7 @@ public class PackagesRestServiceTest extends AbstractRequestHandlerTest {
 
     @Parameterized.Parameters
     public static Collection<Transport> transports() {
-        return Arrays.asList(new RestTransport("deploy/v2"));
+        return Arrays.asList(new RestTransport("deploy/v2").withReadinessProbePath(""));
     }
 
     @BeforeClass
@@ -444,6 +444,7 @@ public class PackagesRestServiceTest extends AbstractRequestHandlerTest {
                 .get(30, TimeUnit.SECONDS);
 
         service.setDeploymentAdmin(deploymentAdmin);
+        when(deploymentAdmin.listDeploymentPackages()).thenReturn(new DeploymentPackage[0]);
 
         requestBodySizeLimiter = (MultipartRequestBodySizeLimiter) ServiceUtil.trackService(ContainerRequestFilter.class,
                 Optional.of("(kura.service.pid=org.eclipse.kura.rest.deployment.agent.MultipartRequestBodySizeLimiter)"))

@@ -23,15 +23,9 @@ import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.VALIDAT
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.after;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,10 +33,6 @@ import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import org.eclipse.kura.KuraErrorCode;
-import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.configuration.metatype.Tad;
@@ -53,11 +43,8 @@ import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
-import org.osgi.service.component.ComponentException;
-import org.osgi.service.metatype.MetaTypeInformation;
-import org.osgi.service.metatype.MetaTypeService;
 
-public class StartupSnapshotValidationTest {
+public class StartupWithoutValidationTest {
 
     private static final String FACTORY_INSTANCE_PID = "startupFactoryInstance";
     private static final String LATE_PID = "org.eclipse.kura.core.configuration.test.late.Component";
@@ -65,11 +52,9 @@ public class StartupSnapshotValidationTest {
     private final List<ComponentConfiguration> snapshot = new ArrayList<>();
     private IsolatedConfigurationService isolated;
     private Exception occurredException;
-    private long activationMillis;
-    private final CountDownLatch frameworkStopReleased = new CountDownLatch(1);
 
     @Test
-    public void invalidSnapshotStopsFrameworkAndPushesNothingWhenValidationIsEnabled() throws Throwable {
+    public void invalidSnapshotIsLoadedWithoutStoppingTheFramework() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(REQUIRED_PID, null, OPTIONAL_ATTR, "valid");
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 11);
@@ -77,41 +62,14 @@ public class StartupSnapshotValidationTest {
 
         whenServiceIsActivated();
 
-        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasRequested();
-        thenNoConfigurationWasPushed();
-    }
-
-    @Test(timeout = 30000)
-    public void frameworkStopDoesNotBlockTheActivation() throws Throwable {
-        givenIsolatedConfigurationService();
-        givenFrameworkStopBlocks();
-        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 11);
-        givenSnapshotIsSaved();
-
-        whenServiceIsActivated();
-
-        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenActivationTookLessThanMillis(5000);
-        thenFrameworkShutdownWasRequested();
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(REQUIRED_PID, OPTIONAL_ATTR, "valid");
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 11);
     }
 
     @Test
-    public void frameworkStopIsRequestedOnceWhenTheActivationIsRetried() throws Throwable {
-        givenIsolatedConfigurationService();
-        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 11);
-        givenSnapshotIsSaved();
-        givenServiceActivationFailed();
-
-        whenServiceIsActivated();
-
-        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasRequestedOnce();
-    }
-
-    @Test
-    public void invalidFactoryInstanceInSnapshotStopsFrameworkAndPushesNothingWhenValidationIsEnabled()
-            throws Throwable {
+    public void invalidFactoryInstanceInSnapshotIsLoadedWithoutStoppingTheFramework() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
         givenSnapshotConfiguration(FACTORY_INSTANCE_PID, FACTORY_PID, INT_ATTR, 11);
@@ -119,13 +77,13 @@ public class StartupSnapshotValidationTest {
 
         whenServiceIsActivated();
 
-        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasRequested();
-        thenNoConfigurationWasPushed();
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(FACTORY_INSTANCE_PID, INT_ATTR, 11);
     }
 
     @Test
-    public void invalidSnapshotStartsWithoutStoppingFrameworkWhenValidationIsDisabled() throws Throwable {
+    public void invalidSnapshotIsLoadedWhenValidationIsDisabled() throws Throwable {
         givenIsolatedConfigurationService();
         givenConfigurationValidation(false);
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 11);
@@ -139,22 +97,7 @@ public class StartupSnapshotValidationTest {
     }
 
     @Test
-    public void invalidFactoryInstanceInSnapshotStartsWithoutStoppingFrameworkWhenValidationIsDisabled()
-            throws Throwable {
-        givenIsolatedConfigurationService();
-        givenConfigurationValidation(false);
-        givenSnapshotConfiguration(FACTORY_INSTANCE_PID, FACTORY_PID, INT_ATTR, 11);
-        givenSnapshotIsSaved();
-
-        whenServiceIsActivated();
-
-        thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
-        thenComponentHolds(FACTORY_INSTANCE_PID, INT_ATTR, 11);
-    }
-
-    @Test
-    public void validSnapshotValuesAreKeptWithoutStoppingFramework() throws Throwable {
+    public void validSnapshotValuesAreKept() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
         givenSnapshotProperty(VALIDATED_PID, OPTION_ATTR, "second");
@@ -169,7 +112,7 @@ public class StartupSnapshotValidationTest {
     }
 
     @Test
-    public void snapshotValueOfACompatibleTypeIsConvertedWithoutStoppingFramework() throws Throwable {
+    public void snapshotValueOfACompatibleTypeIsConvertedWhenTheMetatypeIsTracked() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7L);
         givenSnapshotIsSaved();
@@ -177,21 +120,20 @@ public class StartupSnapshotValidationTest {
         whenServiceIsActivated();
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
     }
 
     @Test
-    public void snapshotValueThatCannotBeConvertedLosslesslyStopsFramework() throws Throwable {
+    public void snapshotValueThatCannotBeConvertedLosslesslyIsLoadedUnchanged() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, Long.MAX_VALUE);
         givenSnapshotIsSaved();
 
         whenServiceIsActivated();
 
-        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        thenFrameworkShutdownWasRequested();
-        thenNoConfigurationWasPushed();
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, Long.MAX_VALUE);
     }
 
     @Test
@@ -204,12 +146,11 @@ public class StartupSnapshotValidationTest {
         whenMetatypeIsRegistered(LATE_PID);
 
         thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
         thenComponentHolds(LATE_PID, INT_ATTR, 7);
     }
 
     @Test
-    public void invalidValueIsRejectedWithoutStoppingFrameworkWhenMetatypeIsRegisteredLater() throws Throwable {
+    public void invalidValueIsKeptAndSeededWhenMetatypeIsRegisteredLater() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 11);
         givenSnapshotIsSaved();
@@ -217,18 +158,19 @@ public class StartupSnapshotValidationTest {
 
         whenMetatypeIsRegistered(LATE_PID);
 
-        thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenNoExceptionOccurred();
         thenFrameworkShutdownWasNotRequested();
-        thenComponentUpdateCountIs(LATE_PID, 1);
+        thenComponentUpdateCountIs(LATE_PID, 2);
+        thenComponentHolds(LATE_PID, INT_ATTR, 11);
     }
 
     @Test
-    public void invalidValueIsAllowedWhenMetatypeIsRegisteredLaterAndValidationIsDisabled() throws Throwable {
+    public void invalidValueIsKeptWhenTheMetatypeIsUpdatedAtRuntime() throws Throwable {
         givenIsolatedConfigurationService();
-        givenConfigurationValidation(false);
         givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 11);
         givenSnapshotIsSaved();
         givenServiceIsActivated();
+        givenMetatypeIsRegistered(LATE_PID);
 
         whenMetatypeIsRegistered(LATE_PID);
 
@@ -238,7 +180,7 @@ public class StartupSnapshotValidationTest {
     }
 
     @Test
-    public void invalidSnapshotIsNotAppliedAndDoesNotStopFrameworkOnReactivation() throws Throwable {
+    public void invalidSnapshotIsAppliedOnReactivation() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
         givenSnapshotIsSaved();
@@ -249,8 +191,7 @@ public class StartupSnapshotValidationTest {
 
         thenNoExceptionOccurred();
         thenFrameworkShutdownWasNotRequested();
-        thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 11);
-        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 11);
     }
 
     @Test
@@ -268,40 +209,8 @@ public class StartupSnapshotValidationTest {
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 9);
     }
 
-    @Test
-    public void invalidSnapshotIsAppliedOnReactivationWhenValidationIsDisabled() throws Throwable {
-        givenIsolatedConfigurationService();
-        givenConfigurationValidation(false);
-        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
-        givenSnapshotIsSaved();
-        givenServiceIsActivated();
-        givenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 11);
-
-        whenServiceIsReactivated();
-
-        thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
-        thenComponentHolds(VALIDATED_PID, INT_ATTR, 11);
-    }
-
-    @Test
-    public void nullPidsFromMetaTypeInformationDoNotBreakStartup() throws Throwable {
-        givenIsolatedConfigurationService();
-        givenMetaTypeInformationWithNullPids();
-        givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7);
-        givenSnapshotIsSaved();
-
-        whenServiceIsActivated();
-
-        thenNoExceptionOccurred();
-        thenFrameworkShutdownWasNotRequested();
-        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
-    }
-
     @After
     public void closeIsolatedConfigurationService() throws Exception {
-        this.frameworkStopReleased.countDown();
-
         if (this.isolated != null) {
             this.isolated.close();
         }
@@ -309,22 +218,11 @@ public class StartupSnapshotValidationTest {
 
     private void givenIsolatedConfigurationService() throws Throwable {
         this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(StartupSnapshotValidationTest.class).getBundleContext());
+                FrameworkUtil.getBundle(StartupWithoutValidationTest.class).getBundleContext());
     }
 
     private void givenConfigurationValidation(final boolean enabled) {
         this.isolated.setConfigurationValidationEnabled(enabled);
-    }
-
-    private void givenMetaTypeInformationWithNullPids() {
-        final MetaTypeInformation information = mock(MetaTypeInformation.class);
-        when(information.getPids()).thenReturn(null);
-        when(information.getFactoryPids()).thenReturn(null);
-
-        final MetaTypeService metaTypeService = mock(MetaTypeService.class);
-        when(metaTypeService.getMetaTypeInformation(any(Bundle.class))).thenReturn(information);
-
-        this.isolated.getService().setMetaTypeService(metaTypeService);
     }
 
     private void givenSnapshotConfiguration(
@@ -362,35 +260,21 @@ public class StartupSnapshotValidationTest {
         this.isolated.saveSnapshot(Collections.singletonList(new ComponentConfigurationImpl(pid, null, properties)));
     }
 
-    private void givenFrameworkStopBlocks() throws Exception {
-        doAnswer(invocation -> {
-                    this.frameworkStopReleased.await();
-                    return null;
-                })
-                .when(this.isolated.getSystemBundle())
-                .stop();
-    }
-
-    private void givenServiceActivationFailed() {
-        whenServiceIsActivated();
-        thenActivationFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
-        this.occurredException = null;
-    }
-
     private void givenServiceIsActivated() throws Exception {
         this.isolated.activate();
     }
 
-    private void whenServiceIsActivated() {
-        final long start = System.nanoTime();
+    private void givenMetatypeIsRegistered(final String pid) {
+        whenMetatypeIsRegistered(pid);
+        thenNoExceptionOccurred();
+    }
 
+    private void whenServiceIsActivated() {
         try {
             this.isolated.activate();
         } catch (final Exception e) {
             this.occurredException = e;
         }
-
-        this.activationMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
     }
 
     private void whenServiceIsReactivated() {
@@ -427,47 +311,8 @@ public class StartupSnapshotValidationTest {
         assertNull(this.occurredException);
     }
 
-    private void thenActivationFailedWith(final KuraErrorCode expected) {
-        assertTrue(
-                "expected ComponentException but got " + this.occurredException,
-                this.occurredException instanceof ComponentException);
-        final Throwable cause = this.occurredException.getCause();
-        assertTrue("expected KuraException cause but got " + cause, cause instanceof KuraException);
-        assertEquals(expected, ((KuraException) cause).getCode());
-    }
-
-    private void thenFailedWith(final KuraErrorCode expected) {
-        assertTrue(
-                "expected KuraException but got " + this.occurredException,
-                this.occurredException instanceof KuraException);
-        assertEquals(expected, ((KuraException) this.occurredException).getCode());
-    }
-
-    private void thenFrameworkShutdownWasRequested() throws Exception {
-        verify(this.isolated.getSystemBundle(), timeout(5000)).stop();
-    }
-
-    private void thenActivationTookLessThanMillis(final long millis) {
-        assertTrue("the activation took " + this.activationMillis + " ms", this.activationMillis < millis);
-    }
-
-    private void thenFrameworkShutdownWasRequestedOnce() throws Exception {
-        verify(this.isolated.getSystemBundle(), timeout(5000)).stop();
-        verify(this.isolated.getSystemBundle(), after(1000).times(1)).stop();
-    }
-
     private void thenFrameworkShutdownWasNotRequested() throws Exception {
         verify(this.isolated.getSystemBundle(), never()).stop();
-    }
-
-    private void thenNoConfigurationWasPushed() {
-        assertFalse("expected no configurations pushed to ConfigurationAdmin", this.isolated.hasAnyUpdates());
-    }
-
-    private void thenComponentNeverReceives(final String pid, final String attribute, final Object value) {
-        for (final Dictionary<String, Object> update : this.isolated.getUpdates(pid)) {
-            assertFalse("ConfigurationAdmin received " + value, value.equals(update.get(attribute)));
-        }
     }
 
     private void thenComponentUpdateCountIs(final String pid, final int expected) {

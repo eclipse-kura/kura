@@ -19,6 +19,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,6 +29,7 @@ import java.util.Map;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.testcomponent.ExternalComponent;
 import org.junit.After;
 import org.junit.Test;
@@ -101,7 +103,7 @@ public class ExternalBundleFactoryValidationTest {
 
         whenNewInstanceIsValidatedWith("factoryValidationAboveUpperBound", 11);
 
-        thenCreationIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenPreValidationRejects("factoryValidationAboveUpperBound", KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
         thenNoInstanceExists("factoryValidationAboveUpperBound");
     }
 
@@ -169,6 +171,16 @@ public class ExternalBundleFactoryValidationTest {
     private void thenCreationIsRejectedWith(final KuraErrorCode code) {
         assertNotNull(this.occurredException);
         assertEquals(code, this.occurredException.getCode());
+    }
+
+    private void thenPreValidationRejects(final String pid, final KuraErrorCode causeCode) {
+        assertTrue(
+                "expected a KuraConfigurationUpdateException but got " + this.occurredException,
+                this.occurredException instanceof KuraConfigurationUpdateException);
+        assertEquals(
+                Collections.singletonList(pid),
+                ((KuraConfigurationUpdateException) this.occurredException).getFailedPids());
+        assertEquals(causeCode, ((KuraException) this.occurredException.getCause()).getCode());
     }
 
     private void thenNoExceptionOccurred() {

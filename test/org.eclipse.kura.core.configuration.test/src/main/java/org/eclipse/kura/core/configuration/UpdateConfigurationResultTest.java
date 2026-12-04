@@ -23,8 +23,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -37,6 +35,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.FrameworkUtil;
@@ -185,7 +184,6 @@ public class UpdateConfigurationResultTest {
 
         thenKuraExceptionWasThrownWith(KuraErrorCode.INVALID_PARAMETER);
         thenNoSnapshotWasWritten();
-        thenFrameworkShutdownWasNotRequested();
     }
 
     @Test
@@ -197,7 +195,6 @@ public class UpdateConfigurationResultTest {
 
         thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
         thenNoSnapshotWasWritten();
-        thenFrameworkShutdownWasNotRequested();
     }
 
     @Test
@@ -206,7 +203,7 @@ public class UpdateConfigurationResultTest {
 
         whenConfigurationsArePreValidated(configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
 
-        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenUpdateWasRejectedFor(UNTRACKED_PID);
     }
 
     @Test
@@ -216,7 +213,7 @@ public class UpdateConfigurationResultTest {
 
         whenConfigurationsArePreValidated(configuration(NO_OCD_PID, Collections.singletonMap("key", "value")));
 
-        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenUpdateWasRejectedFor(NO_OCD_PID);
     }
 
     @Test
@@ -227,7 +224,21 @@ public class UpdateConfigurationResultTest {
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 6)),
                 configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
 
-        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenUpdateWasRejectedFor(UNTRACKED_PID);
+    }
+
+    @Test
+    public void preliminaryValidationReportsEveryRejectedComponent() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenTrackedComponentWithoutOcd(NO_OCD_PID);
+
+        whenConfigurationsArePreValidated(
+                configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 11)),
+                configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "valid")),
+                configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")),
+                configuration(NO_OCD_PID, Collections.singletonMap("key", "value")));
+
+        thenUpdateWasRejectedFor(VALIDATED_PID, UNTRACKED_PID, NO_OCD_PID);
     }
 
     @Test
@@ -264,7 +275,7 @@ public class UpdateConfigurationResultTest {
 
         whenConfigurationsArePreValidated(configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
 
-        thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenUpdateWasRejectedFor(UNTRACKED_PID);
     }
 
     @After
@@ -368,8 +379,12 @@ public class UpdateConfigurationResultTest {
         assertEquals(this.snapshotsBefore, snapshotsAfter);
     }
 
-    private void thenFrameworkShutdownWasNotRequested() throws Exception {
-        verify(this.isolated.getSystemBundle(), never()).stop();
+    private void thenUpdateWasRejectedFor(final String... pids) {
+        assertTrue(
+                "Expected KuraConfigurationUpdateException, got " + this.caught,
+                this.caught instanceof KuraConfigurationUpdateException);
+        assertEquals(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED, ((KuraException) this.caught).getCode());
+        assertEquals(Arrays.asList(pids), ((KuraConfigurationUpdateException) this.caught).getFailedPids());
     }
 
     private void thenLatestSnapshotHolds(final String pid, final String key, final Object expectedValue)

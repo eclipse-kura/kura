@@ -131,7 +131,7 @@ public class CloudServiceImpl
 
     private static final int NUM_CONCURRENT_CALLBACKS = 2;
 
-    private static ExecutorService callbackExecutor = Executors.newFixedThreadPool(NUM_CONCURRENT_CALLBACKS);
+    private final ExecutorService callbackExecutor = Executors.newFixedThreadPool(NUM_CONCURRENT_CALLBACKS);
 
     private ComponentContext ctx;
 
@@ -416,6 +416,9 @@ public class CloudServiceImpl
 
         this.cloudServiceRegistration.unregister();
         this.notificationPublisherRegistration.unregister();
+
+        this.callbackExecutor.shutdownNow();
+        this.scheduledBirthPublisher.shutdownNow();
     }
 
     @Override
@@ -687,7 +690,7 @@ public class CloudServiceImpl
                 return;
             }
 
-            callbackExecutor.submit(new MessageHandlerCallable(cloudlet, applicationId, kuraTopic.getApplicationTopic(),
+            this.callbackExecutor.submit(new MessageHandlerCallable(cloudlet, applicationId, kuraTopic.getApplicationTopic(),
                     kuraPayload, this));
         }
         this.cloudClients.stream()

@@ -265,7 +265,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     private void onSupervisionFailure(final RuntimeException e) {
         if (this.timedOutComponent.isEmpty()) {
-            this.timedOutComponent = Optional.of(SUPERVISION_FAILURE_CAUSE_PREFIX + e.getClass().getName());
+            this.timedOutComponent =
+                    Optional.of(SUPERVISION_FAILURE_CAUSE_PREFIX + e.getClass().getName());
             logger.error("Critical component supervision failed. System will reboot", e);
         } else {
             logger.debug("Critical component supervision failed after a reboot was requested", e);
@@ -332,18 +333,22 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private void reportUnregisteredCheckin(final CriticalComponent criticalComponent) {
         final long now = System.nanoTime();
         final long nextWarning = this.nextUnregisteredCheckinWarningNs.get();
-        if (now - nextWarning >= 0 && this.nextUnregisteredCheckinWarningNs.compareAndSet(nextWarning,
-                now + getUnregisteredCheckinWarningIntervalNs())) {
+        if (now - nextWarning >= 0
+                && this.nextUnregisteredCheckinWarningNs.compareAndSet(
+                        nextWarning, now + getUnregisteredCheckinWarningIntervalNs())) {
             logUnregisteredCheckin(criticalComponent);
         }
     }
 
     protected void logUnregisteredCheckin(final CriticalComponent criticalComponent) {
-        final String componentType = criticalComponent == null ? "null" : criticalComponent.getClass().getName();
+        final String componentType = criticalComponent == null
+                ? "null"
+                : criticalComponent.getClass().getName();
         logger.warn(
                 "Ignoring check-in from a critical component that is not registered ({}). "
                         + "Further occurrences are not reported for {} s",
-                componentType, TimeUnit.NANOSECONDS.toSeconds(getUnregisteredCheckinWarningIntervalNs()));
+                componentType,
+                TimeUnit.NANOSECONDS.toSeconds(getUnregisteredCheckinWarningIntervalNs()));
     }
 
     protected long getUnregisteredCheckinWarningIntervalNs() {

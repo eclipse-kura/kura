@@ -24,7 +24,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.eclipse.kura.watchdog.CriticalComponent;
 import org.junit.After;
 import org.junit.Before;

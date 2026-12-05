@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -55,6 +56,7 @@ public class PasswordTypePreservationTest {
 
     private ConfigurationServiceImpl configurationService;
     private ConfigurationAdmin configurationAdmin;
+    private Configuration configuration;
     private Dictionary<String, Object> storedProperties;
     private ComponentConfiguration readBackConfiguration;
 
@@ -211,13 +213,13 @@ public class PasswordTypePreservationTest {
         when(factoryConfiguration.getPid()).thenReturn(SERVICE_PID);
         when(this.configurationAdmin.createFactoryConfiguration(FACTORY_PID, null)).thenReturn(factoryConfiguration);
 
-        Configuration configuration = mock(Configuration.class);
-        when(this.configurationAdmin.getConfiguration(SERVICE_PID, "?")).thenReturn(configuration);
+        this.configuration = mock(Configuration.class);
+        when(this.configurationAdmin.getConfiguration(SERVICE_PID, "?")).thenReturn(this.configuration);
         doAnswer(invocation -> {
             this.storedProperties = invocation.getArgument(0);
             return null;
-        }).when(configuration).update(any(Dictionary.class));
-        when(configuration.getProperties()).thenAnswer(invocation -> this.storedProperties);
+        }).when(this.configuration).update(any(Dictionary.class));
+        when(this.configuration.getProperties()).thenAnswer(invocation -> this.storedProperties);
 
         TestUtil.setFieldValue(this.configurationService, "ctx", givenComponentContext());
     }
@@ -323,7 +325,8 @@ public class PasswordTypePreservationTest {
         properties.put(PASSWORD_PROPERTY, passwordValue);
 
         TestUtil.invokePrivate(this.configurationService, "rollbackConfigurationInternal",
-                new Class<?>[] { String.class, Map.class, boolean.class }, PID, properties, false);
+                new Class<?>[] { ComponentConfiguration.class, Optional.class },
+                new ComponentConfigurationImpl(PID, null, properties), Optional.of(this.configuration));
     }
 
     private void whenPasswordIsUpdatedTo(String newSecret) throws Throwable {

@@ -602,20 +602,18 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<ComponentConfiguration> returnConfigs = new ArrayList<>();
 
         XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(sid);
-        if (xmlConfigs != null) {
-            List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
-            for (ComponentConfiguration config : configs) {
-                if (config != null) {
-                    try {
-                        decryptConfigurationProperties(config.getConfigurationProperties());
-                    } catch (Exception e) {
-                        logger.warn("Error during snapshot password decryption for {}", config.getPid(), e);
-                    }
+        List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
+        for (ComponentConfiguration config : configs) {
+            if (config != null) {
+                try {
+                    decryptConfigurationProperties(config.getConfigurationProperties());
+                } catch (Exception e) {
+                    logger.warn("Error during snapshot password decryption for {}", config.getPid(), e);
                 }
             }
-
-            returnConfigs.addAll(xmlConfigs.getConfigurations());
         }
+
+        returnConfigs.addAll(xmlConfigs.getConfigurations());
 
         return returnConfigs;
     }
@@ -1423,7 +1421,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private List<ComponentConfiguration> loadSnapshotConfigurations(long snapshotID) throws KuraException {
         XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(snapshotID);
-        if (xmlConfigs == null || xmlConfigs.getConfigurations() == null) {
+        if (xmlConfigs.getConfigurations() == null) {
             return Collections.emptyList();
         }
         return xmlConfigs.getConfigurations();
@@ -1440,8 +1438,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             rawSnapshot = readFully(fSnapshot);
         } catch (IOException e) {
-            logger.error("Error loading file from disk", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
 
         // File loaded, try to decrypt and unmarshall
@@ -1451,15 +1448,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
         String decryptedContent = new String(decryptAes);
 
-        XmlComponentConfigurations xmlConfigs = null;
-
         try {
-            xmlConfigs = unmarshal(decryptedContent, XmlComponentConfigurations.class);
+            return unmarshal(decryptedContent, XmlComponentConfigurations.class);
         } catch (KuraException e) {
-            logger.warn("Error parsing xml", e);
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
-
-        return xmlConfigs;
     }
 
     private void updateConfigurationInternal(String pid, Map<String, Object> properties, boolean snapshotOnConfirmation)

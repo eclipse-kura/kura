@@ -978,7 +978,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 loadEncryptedSnapshotFileContent(snapshot);
                 return false;
             } catch (Exception e) {
-                // Do nothing...
+                if (isUnreadableSnapshot(e)) {
+                    return false;
+                }
             }
         }
         return true;
@@ -1388,6 +1390,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             return loadSnapshotConfigurations(lastestID);
         } catch (Exception e) {
+            if (isUnreadableSnapshot(e)) {
+                logger.warn("Unable to load snapshot {}", lastestID, e);
+                return Collections.emptyList();
+            }
             logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
         }
 
@@ -1407,6 +1413,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             logger.warn("Unable to load snapshot {} after encrypting the plain snapshots", lastestID, e);
             return Collections.emptyList();
         }
+    }
+
+    @SuppressWarnings("java:S6201")
+    private static boolean isUnreadableSnapshot(Exception e) {
+        return e instanceof KuraException
+                && ((KuraException) e).getCode() == KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING;
     }
 
     private List<ComponentConfiguration> loadSnapshotConfigurations(long snapshotID) throws KuraException {

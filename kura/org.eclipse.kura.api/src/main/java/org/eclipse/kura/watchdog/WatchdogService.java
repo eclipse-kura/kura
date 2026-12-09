@@ -44,14 +44,16 @@ public interface WatchdogService {
      * {@link CriticalComponent#getCriticalComponentName()} or {@link CriticalComponent#getCriticalComponentTimeout()}
      * is propagated to the caller and the component is not registered.
      * <p>
-     * A null critical component, or one whose {@link CriticalComponent#getCriticalComponentName()} returns null or
-     * a blank string (empty or made only of white space), is rejected: an {@link IllegalArgumentException} is thrown
-     * and the component is not registered.
+     * A null critical component, one whose {@link CriticalComponent#getCriticalComponentName()} returns null or a
+     * blank string (empty or made only of white space), or one whose
+     * {@link CriticalComponent#getCriticalComponentTimeout()} returns 0 or a negative value, is rejected: an
+     * {@link IllegalArgumentException} is thrown and the component is not registered.
      *
      * @param criticalComponent
      *            The CriticalComponent to be registered.
      * @throws IllegalArgumentException
-     *             if the critical component is null, or its name is null or blank
+     *             if the critical component is null, its name is null or blank, or its timeout is not greater
+     *             than 0
      */
     public void registerCriticalComponent(CriticalComponent criticalComponent);
 

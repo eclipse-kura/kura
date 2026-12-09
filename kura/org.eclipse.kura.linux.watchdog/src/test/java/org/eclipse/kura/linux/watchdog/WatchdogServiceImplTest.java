@@ -72,8 +72,8 @@ public class WatchdogServiceImplTest {
     private WatchdogServiceImpl registrySvc;
     private List<CriticalComponentRegistration> registrations;
 
-    private final CriticalComponent firstComponent = new TestCC("1", 0);
-    private final CriticalComponent sameNameComponent = new TestCC("1", 0);
+    private final CriticalComponent firstComponent = new TestCC("1", 1);
+    private final CriticalComponent sameNameComponent = new TestCC("1", 1);
     private final CriticalComponent otherComponent = new TestCC("3", 1);
 
     @After
@@ -957,7 +957,7 @@ public class WatchdogServiceImplTest {
         properties.put("pingInterval", 50);
 
         this.statusSvc.activate(properties);
-        this.statusSvc.registerCriticalComponent(new TestCC(componentName, 0));
+        this.statusSvc.registerCriticalComponent(new TestCC(componentName, 1));
 
         awaitWatchdogState(this.statusSvc, WatchdogState.REBOOT_REQUESTED);
     }
@@ -1071,11 +1071,11 @@ public class WatchdogServiceImplTest {
     }
 
     private void whenCriticalComponentTimesOutOnUnavailableDeviceService(String componentName) {
-        this.unavailableDeviceSvc.registerCriticalComponent(new TestCC(componentName, 0));
+        this.unavailableDeviceSvc.registerCriticalComponent(new TestCC(componentName, 1));
     }
 
     private void whenCriticalComponentTimesOut(String componentName) throws InterruptedException {
-        this.statusSvc.registerCriticalComponent(new TestCC(componentName, 0));
+        this.statusSvc.registerCriticalComponent(new TestCC(componentName, 1));
         awaitWatchdogState(this.statusSvc, WatchdogState.REBOOT_REQUESTED);
         assertTrue(this.rebootRecordingSvc.waitForRebootRequests(1, 10000));
     }

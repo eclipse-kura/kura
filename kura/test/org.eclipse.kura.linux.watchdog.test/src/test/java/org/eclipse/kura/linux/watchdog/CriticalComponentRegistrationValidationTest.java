@@ -23,7 +23,6 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.eclipse.kura.watchdog.CriticalComponent;
 import org.junit.After;
 import org.junit.Before;
@@ -35,6 +34,7 @@ public class CriticalComponentRegistrationValidationTest {
     private static final int PING_INTERVAL_MS = 20;
     private static final int LONG_TIMEOUT_MS = 60000;
     private static final int SHORT_TIMEOUT_MS = 100;
+    private static final int SHORTEST_TIMEOUT_MS = 1;
     private static final long REBOOT_WAIT_TIMEOUT_MS = 10000;
     private static final long OBSERVATION_TIME_MS = 300;
 
@@ -82,6 +82,36 @@ public class CriticalComponentRegistrationValidationTest {
     }
 
     @Test
+    public void shouldRejectComponentWithZeroTimeout() {
+        givenWatchdogServiceIsActivated();
+
+        whenRegistrationIsAttempted(new TestCC("zeroTimeoutComponent", 0));
+
+        thenRegistrationIsRejectedWithIllegalArgumentException();
+        thenNoComponentIsRegistered();
+    }
+
+    @Test
+    public void shouldRejectComponentWithNegativeTimeout() {
+        givenWatchdogServiceIsActivated();
+
+        whenRegistrationIsAttempted(new TestCC("negativeTimeoutComponent", -1));
+
+        thenRegistrationIsRejectedWithIllegalArgumentException();
+        thenNoComponentIsRegistered();
+    }
+
+    @Test
+    public void shouldRegisterComponentWithShortestTimeout() {
+        givenWatchdogServiceIsActivated();
+
+        whenRegistrationIsAttempted(new TestCC("shortestTimeoutComponent", SHORTEST_TIMEOUT_MS));
+
+        thenRegistrationSucceeded();
+        thenRegisteredComponentsAre(1);
+    }
+
+    @Test
     public void shouldRegisterComponentWithValidName() {
         givenWatchdogServiceIsActivated();
 
@@ -99,6 +129,8 @@ public class CriticalComponentRegistrationValidationTest {
         whenRegistrationIsAttempted(new TestCC(null, SHORT_TIMEOUT_MS));
         whenRegistrationIsAttempted(new TestCC("", SHORT_TIMEOUT_MS));
         whenRegistrationIsAttempted(new TestCC(" ", SHORT_TIMEOUT_MS));
+        whenRegistrationIsAttempted(new TestCC("zeroTimeoutComponent", 0));
+        whenRegistrationIsAttempted(new TestCC("negativeTimeoutComponent", Integer.MIN_VALUE));
         whenWatchdogIsObserved();
 
         thenNoComponentIsRegistered();

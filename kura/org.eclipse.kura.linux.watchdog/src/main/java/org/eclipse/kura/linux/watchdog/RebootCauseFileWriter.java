@@ -14,11 +14,9 @@
 package org.eclipse.kura.linux.watchdog;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -27,9 +25,15 @@ public class RebootCauseFileWriter {
     private static final Logger logger = LoggerFactory.getLogger(RebootCauseFileWriter.class);
 
     private final File rebootCauseFile;
+    private final AtomicFileWriter fileWriter;
 
     public RebootCauseFileWriter(String rebootCauseFilePath) {
+        this(rebootCauseFilePath, new AtomicFileWriter(PosixFilePermissions.fromString("rw-r--r--")));
+    }
+
+    RebootCauseFileWriter(final String rebootCauseFilePath, final AtomicFileWriter fileWriter) {
         this.rebootCauseFile = new File(rebootCauseFilePath).getAbsoluteFile();
+        this.fileWriter = fileWriter;
     }
 
     public static void writeRebootCause(final String rebootCauseFilePath, final String cause) {
@@ -54,27 +58,18 @@ public class RebootCauseFileWriter {
         }
 
         final long timestamp = System.currentTimeMillis();
-        final File tmpFile = new File(this.rebootCauseFile.getPath() + '.' + timestamp);
 
         try {
             logger.info("Writing reboot cause file...");
-            writeFile(tmpFile, timestamp, cause);
-            Files.move(tmpFile.toPath(), this.rebootCauseFile.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            this.fileWriter.write(this.rebootCauseFile.toPath(), out -> {
+                try (PrintStream writer = new PrintStream(out)) {
+                    writer.println(timestamp);
+                    writer.println(cause);
+                }
+            });
             logger.info("Writing reboot cause file...done");
         } catch (Exception e) {
             logger.warn("failed to write reboot cause file", e);
-        } finally {
-            tmpFile.delete();
-        }
-    }
-
-    private void writeFile(File file, long timestamp, String rebootCause) throws IOException {
-        try (FileOutputStream out = new FileOutputStream(file);
-                PrintStream writer = new PrintStream(out)) {
-            writer.println(timestamp);
-            writer.println(rebootCause);
-            writer.flush();
-            out.getFD().sync();
         }
     }
 }

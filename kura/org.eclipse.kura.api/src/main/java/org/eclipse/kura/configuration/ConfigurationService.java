@@ -103,6 +103,9 @@ import org.osgi.framework.Filter;
  * Strict configuration validation against component Meta Type definitions is controlled by the
  * {@link org.eclipse.kura.system.SystemService#KEY_KURA_CONFIGURATION_VALIDATION} property (enabled by default).
  * When disabled, validation violations are logged as warnings without rejecting the configuration.
+ * The configuration is never validated at start-up. When the Meta Type of a tracked component is replaced at
+ * runtime, its stored configuration is checked against the new definition: the violations are logged and the
+ * configuration is kept. Meta Type default values that do not pass the validation of their attribute are ignored.
  *
  * @noimplement This interface is not intended to be implemented by clients.
  */
@@ -131,6 +134,10 @@ public interface ConfigurationService {
      * The Configuration Service will use the Configuration Admin
      * to create the component configuration and will update the component configuration with the provided optional
      * properties.
+     * <br>
+     * Before the configuration is created, the properties, merged with the default configuration of the factory, are
+     * validated by the Configuration Service against the ObjectClassDefinition of the factory; if the validation
+     * fails, no configuration is created.
      *
      * @param factoryPid
      *            the ID of the factory.
@@ -149,7 +156,8 @@ public interface ConfigurationService {
      * @param takeSnapshot
      *            if set to true a snapshot will be taken.
      * @throws KuraException
-     *             if pid is null, it already exists or creation fails.
+     *             if pid is null, it already exists, the properties do not pass the validation of the
+     *             ObjectClassDefinition of the factory or creation fails.
      *
      * @since 1.0.8
      */
@@ -365,16 +373,24 @@ public interface ConfigurationService {
     public long snapshot() throws KuraException;
 
     /**
-     * Rolls back to the last saved snapshot if available.
+     * Rolls back to the snapshot taken before the latest one, if available.
+     * <br>
+     * Before any configuration is changed, the configurations in the snapshot are validated against the
+     * ObjectClassDefinition of their component; if one of them does not pass the validation, the rollback is
+     * rejected and the running configuration is left unchanged.
      *
      * @return the ID of the snapshot it rolled back to
      * @throws KuraException
-     *             if no snapshots are available or if the target snapshot fails validation
+     *             if fewer than two snapshots are available or if the target snapshot fails validation
      */
     public long rollback() throws KuraException;
 
     /**
      * Rolls back to the specified snapshot id.
+     * <br>
+     * Before any configuration is changed, the configurations in the snapshot are validated against the
+     * ObjectClassDefinition of their component; if one of them does not pass the validation, the rollback is
+     * rejected and the running configuration is left unchanged.
      *
      * @param id
      *            ID of the snapshot we need to rollback to

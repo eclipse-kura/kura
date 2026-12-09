@@ -163,13 +163,30 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public void registerCriticalComponent(CriticalComponent criticalComponent) {
-        final CriticalServiceImpl service = new CriticalServiceImpl(
-                criticalComponent.getCriticalComponentName(), criticalComponent.getCriticalComponentTimeout());
+        if (criticalComponent == null) {
+            throw new IllegalArgumentException(
+                    "Critical component registration rejected: the critical component is null");
+        }
+        final String name = criticalComponent.getCriticalComponentName();
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component "
+                    + criticalComponent.getClass().getName()
+                    + " has a null or blank name");
+        }
+        final int timeout = criticalComponent.getCriticalComponentTimeout();
+        if (timeout <= 0) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component '"
+                    + name
+                    + "' has a timeout of "
+                    + timeout
+                    + " ms, it must be greater than 0");
+        }
+        final CriticalServiceImpl service = new CriticalServiceImpl(name, timeout);
         synchronized (criticalServiceList) {
             // avoid to add same component twice (eg in case of a package updating)
             boolean existing = false;
             for (CriticalServiceImpl csi : criticalServiceList) {
-                if (criticalComponent.getCriticalComponentName().compareTo(csi.getName()) == 0) {
+                if (name.compareTo(csi.getName()) == 0) {
                     existing = true;
                 }
             }
@@ -180,8 +197,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         logger.debug(
                 "Added {} , with timeout = {}, list contains {} critical services",
-                criticalComponent.getCriticalComponentName(),
-                criticalComponent.getCriticalComponentTimeout(),
+                name,
+                timeout,
                 criticalServiceList.size());
     }
 

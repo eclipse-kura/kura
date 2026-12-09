@@ -623,6 +623,16 @@ public class MetatypeValidatorTest {
     }
 
     @Test
+    public void optionThatCannotBeParsedIsIgnored() {
+        givenAttribute(Tscalar.INTEGER, 0);
+        givenOptions("notANumber", "2");
+
+        whenValueIsValidated(2);
+
+        thenValueIsAccepted();
+    }
+
+    @Test
     public void notANumberIsRejectedWhenTheAttributeHasABound() {
         givenAttribute(Tscalar.DOUBLE, 0);
         givenRange("0", null);

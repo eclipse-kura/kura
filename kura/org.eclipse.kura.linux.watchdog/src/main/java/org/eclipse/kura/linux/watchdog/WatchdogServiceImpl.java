@@ -343,7 +343,18 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public void registerCriticalComponent(CriticalComponent criticalComponent) {
-        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(criticalComponent);
+        if (criticalComponent == null) {
+            throw new IllegalArgumentException(
+                    "Critical component registration rejected: the critical component is null");
+        }
+        final String name = criticalComponent.getCriticalComponentName();
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component "
+                    + criticalComponent.getClass().getName()
+                    + " has a null or blank name");
+        }
+        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(
+                criticalComponent, name, criticalComponent.getCriticalComponentTimeout());
         synchronized (this.registrationLock) {
             boolean found = this.criticalComponentRegistrations.stream()
                     .anyMatch(existing -> existing.getCriticalComponent() == criticalComponent);

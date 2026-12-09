@@ -449,6 +449,11 @@ public interface SystemService {
      * the System level - for example using the java -D command line flag -
      * are used to overwrite the values loaded from the kura.properties file
      * in a hierarchical configuration fashion.
+     * <p>
+     * The returned object is read-only and reflects the values loaded at service activation.
+     * Any attempt to modify it throws an {@link UnsupportedOperationException}.
+     *
+     * @return the read-only Kura properties
      */
     public Properties getProperties();
 

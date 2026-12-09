@@ -460,6 +460,8 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
                         System.getProperty(KEY_INTERNET_CONNECTION_STATUS_CHECK_IP));
             }
 
+            this.kuraProperties = new ReadOnlyProperties(kuraDefaults, this.kuraProperties);
+
             if (getKuraHome() == null) {
                 logger.error("Did not initialize kura.home");
             } else {
@@ -582,6 +584,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
      * the System level - for example using the java -D command line flag -
      * are used to overwrite the values loaded from the kura.properties file
      * in a hierarchical configuration fashion.
+     * The returned instance is read-only: any attempt to modify it throws an {@link UnsupportedOperationException}.
      */
     @Override
     public Properties getProperties() {

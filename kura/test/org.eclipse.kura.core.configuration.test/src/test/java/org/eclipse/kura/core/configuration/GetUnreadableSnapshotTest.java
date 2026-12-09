@@ -47,13 +47,14 @@ public class GetUnreadableSnapshotTest {
     private Optional<KuraException> exception = Optional.empty();
 
     @Test
-    public void corruptSnapshotIsReportedAsSnapshotLoadingError() throws Exception {
+    public void corruptSnapshotIsReportedAsSnapshotLoadingErrorCausedByDecodingFailure() throws Exception {
         givenConfigurationServiceWithFakeCryptoAndRealXml();
         givenEncryptedSnapshot(SNAPSHOT_ID, "not a snapshot");
 
         whenSnapshotIsRequested(SNAPSHOT_ID);
 
         thenSnapshotLoadingErrorIsReported();
+        thenDecodingFailureKeepsItsCause();
     }
 
     @Test
@@ -99,6 +100,13 @@ public class GetUnreadableSnapshotTest {
         assertTrue("a KuraException was expected", this.exception.isPresent());
         assertEquals(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, this.exception.get().getCode());
         assertNotNull("the original failure must be preserved as cause", this.exception.get().getCause());
+    }
+
+    private void thenDecodingFailureKeepsItsCause() {
+        Throwable decodingFailure = this.exception.get().getCause();
+        assertTrue("a KuraException was expected as cause", decodingFailure instanceof KuraException);
+        assertEquals(KuraErrorCode.DECODER_ERROR, ((KuraException) decodingFailure).getCode());
+        assertNotNull("the parser failure must be preserved as cause", decodingFailure.getCause());
     }
 
     private Path snapshotFile(long snapshotId) {

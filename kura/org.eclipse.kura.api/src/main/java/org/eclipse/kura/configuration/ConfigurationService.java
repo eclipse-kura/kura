@@ -167,15 +167,18 @@ public interface ConfigurationService {
 
     /**
      * Deletes the ConfigurableComponent instance having the specified PID.
-     * Removes the component configuration and takes a new snapshot.
+     * Removes the component configuration and, if requested, takes a new snapshot.
+     * <br>
+     * If no component instance created via {@link #createFactoryConfiguration(String, String, Map, boolean)} has the
+     * specified PID, a warning is logged and nothing is deleted.
      *
      * @param pid
      *            the PID of the component instance to delete.
      * @param takeSnapshot
      *            if set to true a snapshot will be taken.
      * @throws KuraException
-     *             if the PID is not found or if the component instance was not created
-     *             via {@link #createFactoryConfiguration(String, String, Map, boolean)}.
+     *             if {@code pid} is {@code null} ({@code INVALID_PARAMETER}) or if the configuration cannot be deleted
+     *             ({@code CONFIGURATION_ERROR}).
      *
      * @since 1.0.8
      */

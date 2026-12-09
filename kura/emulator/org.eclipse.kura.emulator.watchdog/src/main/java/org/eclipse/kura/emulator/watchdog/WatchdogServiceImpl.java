@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -165,7 +166,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                     + timeout
                     + " ms, it must be greater than 0");
         }
-        final CriticalServiceImpl service = new CriticalServiceImpl(name, timeout);
+        final CriticalServiceImpl service = new CriticalServiceImpl(criticalComponent, name, timeout);
         synchronized (criticalServiceList) {
             // avoid to add same component twice (eg in case of a package updating)
             boolean existing = false;
@@ -219,7 +220,19 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public List<CriticalComponent> getCriticalComponents() {
-        return null;
+        final List<CriticalServiceImpl> services = criticalServiceList;
+        if (services == null) {
+            return Collections.emptyList();
+        }
+        final List<CriticalComponent> result = new ArrayList<>();
+        synchronized (services) {
+            for (CriticalServiceImpl csi : services) {
+                if (csi.getCriticalComponent() != null) {
+                    result.add(csi.getCriticalComponent());
+                }
+            }
+        }
+        return Collections.unmodifiableList(result);
     }
 
     @Override

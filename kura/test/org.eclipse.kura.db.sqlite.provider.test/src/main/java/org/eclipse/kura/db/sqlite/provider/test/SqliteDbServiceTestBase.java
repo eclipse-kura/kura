@@ -36,6 +36,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -146,6 +147,18 @@ public class SqliteDbServiceTestBase {
 
     protected void whenTimePasses(final long duration, final TimeUnit timeUnit) throws InterruptedException {
         Thread.sleep(timeUnit.toMillis(duration));
+    }
+
+    protected void whenTimePassesUntil(final long duration, final TimeUnit timeUnit, final BooleanSupplier condition) {
+        ServiceUtil.waitUntil(condition, duration, timeUnit);
+    }
+
+    protected boolean fileSizeIs(final String path, final long size) {
+        return new File(path).length() == size;
+    }
+
+    protected boolean fileSizeDecreased(final String path) {
+        return new File(path).length() < this.fileSize.get(new File(path).toPath());
     }
 
     protected void thenFileExists(final String path) {

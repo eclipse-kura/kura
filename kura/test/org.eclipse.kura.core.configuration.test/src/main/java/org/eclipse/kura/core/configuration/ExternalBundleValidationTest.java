@@ -36,6 +36,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.testcomponent.ExternalComponent;
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
@@ -185,7 +186,7 @@ public class ExternalBundleValidationTest {
 
         whenConfigurationIsValidated(VALIDATED_PID, INT_ATTR, 11);
 
-        thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenPreValidationRejects(VALIDATED_PID, KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
         thenConfigurationHolds(VALIDATED_PID, INT_ATTR, 5);
     }
 
@@ -195,7 +196,7 @@ public class ExternalBundleValidationTest {
 
         whenConfigurationIsValidated(REQUIRED_PID, REQUIRED_ATTR, null);
 
-        thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+        thenPreValidationRejects(REQUIRED_PID, KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
     }
 
     @Test
@@ -312,6 +313,16 @@ public class ExternalBundleValidationTest {
         assertTrue("expected a KuraException but got " + this.occurredException,
                 this.occurredException instanceof KuraException);
         assertEquals(code, ((KuraException) this.occurredException).getCode());
+    }
+
+    private void thenPreValidationRejects(final String pid, final KuraErrorCode causeCode) {
+        assertTrue(
+                "expected a KuraConfigurationUpdateException but got " + this.occurredException,
+                this.occurredException instanceof KuraConfigurationUpdateException);
+        assertEquals(
+                Collections.singletonList(pid),
+                ((KuraConfigurationUpdateException) this.occurredException).getFailedPids());
+        assertEquals(causeCode, ((KuraException) this.occurredException.getCause()).getCode());
     }
 
     private void thenNoSnapshotIsTaken() throws KuraException {

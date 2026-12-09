@@ -178,7 +178,7 @@ public class BackendSelectionTest {
 
             @Override
             public int getCriticalComponentTimeout() {
-                return 0;
+                return 1;
             }
         });
         final long deadline = System.currentTimeMillis() + 10000;

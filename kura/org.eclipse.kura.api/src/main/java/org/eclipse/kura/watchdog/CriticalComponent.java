@@ -42,6 +42,8 @@ public interface CriticalComponent {
     /**
      * The maximum amount of time in milliseconds that the CriticalComponent should check in
      * with the {@link WatchdogService} before the WatchdogService reboots the device.
+     * The value must be greater than 0: otherwise
+     * {@link WatchdogService#registerCriticalComponent(CriticalComponent)} rejects the component.
      *
      * @return the timeout in milliseconds
      */

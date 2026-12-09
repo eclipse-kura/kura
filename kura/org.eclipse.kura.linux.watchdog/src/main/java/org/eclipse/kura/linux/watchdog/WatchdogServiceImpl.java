@@ -300,8 +300,15 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                     + criticalComponent.getClass().getName()
                     + " has a null or blank name");
         }
-        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(
-                criticalComponent, name, criticalComponent.getCriticalComponentTimeout());
+        final int timeout = criticalComponent.getCriticalComponentTimeout();
+        if (timeout <= 0) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component '"
+                    + name
+                    + "' has a timeout of "
+                    + timeout
+                    + " ms, it must be greater than 0");
+        }
+        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(criticalComponent, name, timeout);
         synchronized (this.registrationLock) {
             boolean found = this.criticalComponentRegistrations.stream()
                     .anyMatch(existing -> existing.getCriticalComponent() == criticalComponent);

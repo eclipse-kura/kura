@@ -26,7 +26,6 @@ import static org.osgi.framework.Constants.SERVICE_PID;
 import org.eclipse.kura.configuration.Password;
 import java.io.File;
 import java.io.FileReader;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Dictionary;
 import java.util.HashMap;
@@ -49,17 +48,12 @@ import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
 import org.eclipse.kura.configuration.metatype.OCDService;
-import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
-import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.eclipse.kura.system.SystemService;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
-import org.osgi.framework.InvalidSyntaxException;
-import org.osgi.service.component.ComponentContext;
-import org.osgi.service.component.ComponentException;
 
 public class ConfigurationServiceTest {
 
@@ -147,7 +141,6 @@ public class ConfigurationServiceTest {
     private int kuraSnapshotsCount = 10;
     private String kuraSnapshotsDir = KURA_SNAPSHOTS_DIR;
 
-    // private BundleContext bundleContext;
     private static final long SNAPSHOT_QUIESCE_TIMEOUT_MS = 8000;
     private static final long SNAPSHOT_QUIESCE_INTERVAL_MS = 200;
     private static final int SNAPSHOT_QUIESCE_STABLE_ITERATIONS = 2;
@@ -259,9 +252,8 @@ public class ConfigurationServiceTest {
     }
 
     @Test
-    public void testDeleteFactoryConfigurationWithSnapshot() throws KuraException, IOException, NoSuchFieldException {
-        // positive test; pid registered in factory and service pids, configuration
-        // delete is expected, with snapshots
+    public void testDeleteFactoryConfigurationWithSnapshot() {
+        // positive test; pid registered in factory and service pids, configuration delete is expected, with snapshots
 
         givenCreateFactoryConfiguration("fpid_" + System.currentTimeMillis(), "spid-test1", this.exampleProperties,
                 true);
@@ -432,7 +424,7 @@ public class ConfigurationServiceTest {
         // try it with a registered component and an existing PID with empty properties
         givenComponentConfigurationIsAvailable(TEST_COMPONENT_PID);
 
-        whenUpdateConfiguration(TEST_COMPONENT_PID, new HashMap<String, Object>());
+        whenUpdateConfiguration(TEST_COMPONENT_PID, new HashMap<>());
 
         thenConfigurationPropertiesHaveNotChanged();
     }
@@ -584,6 +576,26 @@ public class ConfigurationServiceTest {
 
         thenLastSnapshotContainsProperties("pid_rollback_", this.exampleProperties);
         thenSnapshotsIncreasedBy(-1);
+    }
+
+    @Test
+    public void testRollbackShouldDeleteFactoryComponent() throws KuraException {
+        givenSnapshotBefore();
+        givenCreateFactoryConfiguration(DATA_SERVICE_FACTORY_PID, "pid_fc_rollback_create", null, true);
+
+        whenRollback();
+
+        thenFactoryComponentHasBeenDeleted("pid_fc_rollback_create");
+    }
+
+    @Test
+    public void testRollbackShouldCreateFactoryComponent() throws KuraException {
+        givenCreateFactoryConfiguration(DATA_SERVICE_FACTORY_PID, "pid_fc_rollback_delete", null, true);
+        givenDeleteFactoryConfiguration("pid_fc_rollback_delete", true);
+
+        whenRollback();
+
+        thenFactoryComponentHasBeenCreated("pid_fc_rollback_delete");
     }
 
     @Test
@@ -770,6 +782,18 @@ public class ConfigurationServiceTest {
 
             if (takeSnapshot) {
                 settleSnapshots();
+                this.snapshotsBefore = ConfigurationServiceTest.configurationService.getSnapshots();
+            }
+        } catch (Exception e) {
+            this.exceptionOccurred = Optional.of(e);
+        }
+    }
+
+    private void givenDeleteFactoryConfiguration(String pid, boolean takeSnapshot) {
+        try {
+            ConfigurationServiceTest.configurationService.deleteFactoryConfiguration(pid, takeSnapshot);
+
+            if (takeSnapshot) {
                 this.snapshotsBefore = ConfigurationServiceTest.configurationService.getSnapshots();
             }
         } catch (Exception e) {
@@ -1138,6 +1162,22 @@ public class ConfigurationServiceTest {
         }
     }
 
+    private void thenFactoryComponentHasBeenDeleted(String pid) throws KuraException {
+        Long lastSnapshotId = ((TreeSet<Long>) ConfigurationServiceTest.configurationService.getSnapshots()).last();
+        List<ComponentConfiguration> lastSnapshot = ConfigurationServiceTest.configurationService
+                .getSnapshot(lastSnapshotId);
+
+        assertEquals(0, lastSnapshot.stream().filter(cc -> cc.getPid().equals(pid)).count());
+    }
+
+    private void thenFactoryComponentHasBeenCreated(String pid) throws KuraException {
+        Long lastSnapshotId = ((TreeSet<Long>) ConfigurationServiceTest.configurationService.getSnapshots()).last();
+        List<ComponentConfiguration> lastSnapshot = ConfigurationServiceTest.configurationService
+                .getSnapshot(lastSnapshotId);
+
+        assertEquals(1, lastSnapshot.stream().filter(cc -> cc.getPid().equals(pid)).count());
+    }
+
     private void thenConfigurableComponentPidsNotAssignable() {
         try {
             this.configurableComponentPids.add("should-be-unsupported");
@@ -1252,10 +1292,10 @@ public class ConfigurationServiceTest {
     }
 
     private void thenContainsWireComponentsDefinitions(List<ComponentConfiguration> configs, boolean includesAsset) {
-        final String[] PIDS = { "org.eclipse.kura.wire.CloudPublisher", "org.eclipse.kura.wire.CloudSubscriber",
+        final String[] pids = { "org.eclipse.kura.wire.CloudPublisher", "org.eclipse.kura.wire.CloudSubscriber",
                 "org.eclipse.kura.wire.Fifo", "org.eclipse.kura.wire.Logger", "org.eclipse.kura.wire.RegexFilter",
                 "org.eclipse.kura.wire.Timer" };
-        for (final String pid : PIDS) {
+        for (final String pid : pids) {
             assertTrue(configs.stream()
                     .filter(config -> config.getPid().equals(pid) && config.getDefinition().getId().equals(pid))
                     .findAny().isPresent());
@@ -1272,10 +1312,6 @@ public class ConfigurationServiceTest {
 
     @Before
     public void cleanUp() {
-        // this.bundleContext = null;
-        // this.bundleContext =
-        // FrameworkUtil.getBundle(ConfigurationServiceTest.class).getBundleContext();
-
         this.exceptionOccurred = Optional.empty();
 
         try {
@@ -1288,7 +1324,7 @@ public class ConfigurationServiceTest {
     }
 
     private boolean snapshotContains(List<ComponentConfiguration> snapshot, String pid,
-            Map<String, Object> expectedProperties) throws KuraException {
+            Map<String, Object> expectedProperties) {
         boolean found = false;
 
         for (ComponentConfiguration cc : snapshot) {

@@ -24,10 +24,13 @@ public class CriticalComponentRegistration {
     private final long criticalComponentTimeoutNs;
     private volatile long updated;
 
-    public CriticalComponentRegistration(CriticalComponent criticalComponent) {
+    public CriticalComponentRegistration(
+            final CriticalComponent criticalComponent,
+            final String criticalComponentName,
+            final int criticalComponentTimeout) {
         this.criticalComponent = criticalComponent;
-        this.criticalComponentName = criticalComponent.getCriticalComponentName();
-        this.criticalComponentTimeout = criticalComponent.getCriticalComponentTimeout();
+        this.criticalComponentName = criticalComponentName;
+        this.criticalComponentTimeout = criticalComponentTimeout;
         this.criticalComponentTimeoutNs = TimeUnit.MILLISECONDS.toNanos(this.criticalComponentTimeout);
         this.updated = System.nanoTime();
     }

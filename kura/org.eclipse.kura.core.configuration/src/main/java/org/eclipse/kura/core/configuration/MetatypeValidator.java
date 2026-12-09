@@ -36,6 +36,7 @@ final class MetatypeValidator {
 
     private static final Logger logger = LoggerFactory.getLogger(MetatypeValidator.class);
     private static final Set<String> reportedInvalidBounds = ConcurrentHashMap.newKeySet();
+    private static final Set<String> reportedInvalidOptions = ConcurrentHashMap.newKeySet();
 
     private MetatypeValidator() {}
 
@@ -413,6 +414,10 @@ final class MetatypeValidator {
             try {
                 return this.parser.apply(option.getValue());
             } catch (final IllegalArgumentException e) {
+                if (reportedInvalidOptions.add(this.ad.getId() + "/" + option.getValue() + "/" + this.ad.getType())) {
+                    logger.error("Ignoring the option '{}' of attribute {}: it is not valid for type {}",
+                            option.getValue(), this.ad.getId(), this.ad.getType());
+                }
                 return null;
             }
         }

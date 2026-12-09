@@ -145,6 +145,32 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
     }
 
     @Test
+    public void keepsPermissionsOfReplacedFile() throws Exception {
+        givenPosixFileSystem();
+        givenWriterKeepingExistingPermissions("rw-r--r--");
+        givenTargetFile("run.sh", "old content");
+        givenTargetPermissions("rwxr-x---");
+
+        whenContentIsWritten(this.target, "new content");
+
+        thenNoExceptionIsThrown();
+        thenFileContains("run.sh", "new content");
+        thenFileHasPermissions("run.sh", "rwxr-x---");
+    }
+
+    @Test
+    public void usesNewFilePermissionsWhenNothingIsReplaced() throws Exception {
+        givenPosixFileSystem();
+        givenWriterKeepingExistingPermissions("rw-r--r--");
+        givenTargetFile("run.sh");
+
+        whenContentIsWritten(this.target, "new content");
+
+        thenNoExceptionIsThrown();
+        thenFileHasPermissions("run.sh", "rw-r--r--");
+    }
+
+    @Test
     public void rejectsNullPermissions() {
         whenWriterIsCreatedWithPermissions(null);
 
@@ -314,6 +340,10 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
 
     private void givenWriterWithPermissions(final String permissions) {
         this.writer = new AtomicFileWriter(PosixFilePermissions.fromString(permissions));
+    }
+
+    private void givenWriterKeepingExistingPermissions(final String newFilePermissions) {
+        this.writer = AtomicFileWriter.keepingExistingPermissions(PosixFilePermissions.fromString(newFilePermissions));
     }
 
     private void givenTargetPermissions(final String permissions) throws IOException {

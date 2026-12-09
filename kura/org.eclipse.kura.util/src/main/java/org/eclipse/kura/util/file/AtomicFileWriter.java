@@ -42,6 +42,7 @@ public class AtomicFileWriter {
     private static final String TEMP_FILE_SUFFIX = ".tmp";
 
     private final Set<PosixFilePermission> permissions;
+    private final boolean keepExistingPermissions;
 
     public interface ContentWriter<E extends Exception> {
 
@@ -53,10 +54,19 @@ public class AtomicFileWriter {
     }
 
     public AtomicFileWriter(final Set<PosixFilePermission> permissions) {
+        this(permissions, false);
+    }
+
+    private AtomicFileWriter(final Set<PosixFilePermission> permissions, final boolean keepExistingPermissions) {
         if (permissions == null) {
             throw new IllegalArgumentException("Permissions cannot be null");
         }
         this.permissions = Collections.unmodifiableSet(new HashSet<>(permissions));
+        this.keepExistingPermissions = keepExistingPermissions;
+    }
+
+    public static AtomicFileWriter keepingExistingPermissions(final Set<PosixFilePermission> newFilePermissions) {
+        return new AtomicFileWriter(newFilePermissions, true);
     }
 
     public synchronized <E extends Exception> void write(final Path target, final ContentWriter<E> content)
@@ -71,9 +81,10 @@ public class AtomicFileWriter {
         final Path absoluteTarget = resolveTarget(target);
         requireAbsentOrRegularFile(absoluteTarget);
 
+        final Set<PosixFilePermission> tempFilePermissions = permissionsFor(absoluteTarget);
         final Path tempFile = createTempFile(absoluteTarget);
         try {
-            writeTempFile(tempFile, content);
+            writeTempFile(tempFile, tempFilePermissions, content);
             moveDurably(tempFile, absoluteTarget);
         } catch (final Exception e) {
             deleteAfterFailure(tempFile, e);
@@ -117,9 +128,10 @@ public class AtomicFileWriter {
         return Files.createFile(tempFile);
     }
 
-    private <E extends Exception> void writeTempFile(final Path tempFile, final ContentWriter<E> content)
+    private <E extends Exception> void writeTempFile(
+            final Path tempFile, final Set<PosixFilePermission> tempFilePermissions, final ContentWriter<E> content)
             throws IOException, E {
-        setPermissions(tempFile);
+        setPermissions(tempFile, tempFilePermissions);
 
         try (FileOutputStream out = new FileOutputStream(tempFile.toFile())) {
             content.writeTo(new CloseShieldOutputStream(out));
@@ -186,10 +198,21 @@ public class AtomicFileWriter {
         }
     }
 
-    private void setPermissions(final Path file) throws IOException {
+    private Set<PosixFilePermission> permissionsFor(final Path absoluteTarget) throws IOException {
+        if (!this.keepExistingPermissions || !Files.exists(absoluteTarget)) {
+            return this.permissions;
+        }
+        final PosixFileAttributeView view = Files.getFileAttributeView(absoluteTarget, PosixFileAttributeView.class);
+        if (view == null) {
+            return this.permissions;
+        }
+        return view.readAttributes().permissions();
+    }
+
+    private static void setPermissions(final Path file, final Set<PosixFilePermission> permissions) throws IOException {
         final PosixFileAttributeView view = Files.getFileAttributeView(file, PosixFileAttributeView.class);
         if (view != null) {
-            view.setPermissions(this.permissions);
+            view.setPermissions(permissions);
         }
     }
 }

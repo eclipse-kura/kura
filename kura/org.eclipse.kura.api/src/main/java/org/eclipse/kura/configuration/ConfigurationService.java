@@ -232,7 +232,8 @@ public interface ConfigurationService {
      * it is first registered and then it is updated with the specified properties.
      * Before updating the component, the specified properties, merged with the current
      * configuration of the Component, are validated by the Configuration Service against
-     * the ObjectClassDefinition associated to the Component.
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
@@ -257,7 +258,8 @@ public interface ConfigurationService {
      * it is first registered and then it is updated with the specified properties.
      * Before updating the component, the specified properties, merged with the current
      * configuration of the Component, are validated by the Configuration Service against
-     * the ObjectClassDefinition associated to the Component.
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
@@ -287,7 +289,8 @@ public interface ConfigurationService {
      * it is first registered and then it is updated with the specified properties.
      * Before updating the component, the specified properties, merged with the current
      * configuration of the Component, are validated by the Configuration Service against
-     * the ObjectClassDefinition associated to the Component.
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
@@ -310,7 +313,8 @@ public interface ConfigurationService {
      * it is first registered and then it is updated with the specified properties.
      * Before updating the component, the specified properties, merged with the current
      * configuration of the Component, are validated by the Configuration Service against
-     * the ObjectClassDefinition associated to the Component.
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.

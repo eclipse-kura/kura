@@ -357,11 +357,12 @@ public interface ConfigurationService {
      * configurations or none of them.
      * <br>
      * Every configuration, merged with the current configuration of its Component, is validated against the
-     * ObjectClassDefinition associated to the Component before any of them is applied. If a configuration does not
-     * pass the validation, or the component is not tracked, no configuration is applied, no snapshot is taken and a
-     * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
-     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
-     * this call are restored.
+     * ObjectClassDefinition associated to the Component before any of them is applied; for a SelfConfiguringComponent,
+     * only the values that differ from its current configuration are validated. If a configuration does not pass the
+     * validation, or the component is not tracked or has no registered ObjectClassDefinition, no configuration is
+     * applied, no snapshot is taken and a {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid}
+     * of every rejected component. The reason of each rejection is logged. If a configuration cannot be stored, the
+     * configurations already applied by this call are restored.
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not
      * tracked creates a new instance of that factory.
@@ -387,11 +388,12 @@ public interface ConfigurationService {
      * them.
      * <br>
      * Every configuration, merged with the current configuration of its Component, is validated against the
-     * ObjectClassDefinition associated to the Component before any of them is applied. If a configuration does not
-     * pass the validation, or the component is not tracked, no configuration is applied, no snapshot is taken and a
-     * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
-     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
-     * this call are restored.
+     * ObjectClassDefinition associated to the Component before any of them is applied; for a SelfConfiguringComponent,
+     * only the values that differ from its current configuration are validated. If a configuration does not pass the
+     * validation, or the component is not tracked or has no registered ObjectClassDefinition, no configuration is
+     * applied, no snapshot is taken and a {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid}
+     * of every rejected component. The reason of each rejection is logged. If a configuration cannot be stored, the
+     * configurations already applied by this call are restored.
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not
      * tracked creates a new instance of that factory.

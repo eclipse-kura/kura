@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  * Copyright (c) 2026 Eurotech and/or its affiliates and others
  *

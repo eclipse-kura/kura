@@ -26,8 +26,8 @@ import java.io.ObjectOutputStream;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -263,7 +263,8 @@ public class ReadOnlyPropertiesTest {
     public void loadFromInputStreamIsRejected() {
         givenReadOnlyProperties();
 
-        whenAttemptingTo(() -> this.readOnly.load(new ByteArrayInputStream("z=x".getBytes(StandardCharsets.ISO_8859_1))));
+        whenAttemptingTo(
+                () -> this.readOnly.load(new ByteArrayInputStream("z=x".getBytes(StandardCharsets.ISO_8859_1))));
 
         thenModificationIsRejected();
     }

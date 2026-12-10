@@ -605,21 +605,22 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         return UNREGISTERED_CHECKIN_WARNING_INTERVAL_NS;
     }
 
+    @SuppressWarnings("java:S1181")
     private void runCriticalComponentsCheck() {
         try {
             checkCriticalComponents();
-        } catch (RuntimeException e) {
-            onSupervisionFailure(e);
+        } catch (Throwable t) {
+            onSupervisionFailure(t);
         }
     }
 
-    private void onSupervisionFailure(final RuntimeException e) {
+    private void onSupervisionFailure(final Throwable failure) {
         if (this.refreshDeadlineAfterRebootRequest == null) {
-            logger.error("Critical component supervision failed. System will reboot", e);
+            logger.error("Critical component supervision failed. System will reboot", failure);
             requestReboot(this.options, "Critical component supervision failed",
-                    SUPERVISION_FAILURE_CAUSE_PREFIX + e.getClass().getName());
+                    SUPERVISION_FAILURE_CAUSE_PREFIX + failure.getClass().getName());
         } else {
-            logger.debug("Critical component supervision failed after a reboot was requested", e);
+            logger.debug("Critical component supervision failed after a reboot was requested", failure);
         }
 
         refreshWatchdogUntilRebootDeadline();
@@ -714,6 +715,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private void refreshWatchdog() {
         try {
             final WatchdogDevice currentDevice = this.device.get();
@@ -722,8 +724,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
             }
             currentDevice.keepAlive();
             setLastRefreshTime(Instant.now());
-        } catch (IOException e) {
-            logger.error("Failed to refresh watchdog device", e);
+        } catch (Throwable t) {
+            logger.error("Failed to refresh watchdog device", t);
         }
     }
 

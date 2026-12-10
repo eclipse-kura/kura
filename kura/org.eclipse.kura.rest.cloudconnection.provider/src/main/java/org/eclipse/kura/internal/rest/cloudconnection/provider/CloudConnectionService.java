@@ -317,7 +317,7 @@ public class CloudConnectionService {
                         cc.getPid(), null, DTOUtil.dtosToConfigurationProperties(cc.getProperties())))
                 .collect(Collectors.toList());
 
-        this.configurationService.applyConfigurations(configs, takeSnapshot);
+        this.configurationService.updateConfigurations(configs, takeSnapshot);
     }
 
     private boolean isComponentManagedByFactory(final String pid) {

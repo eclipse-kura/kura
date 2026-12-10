@@ -775,7 +775,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<Throwable> causes = new ArrayList<>();
         List<ComponentConfiguration> configs = buildCurrentConfiguration(configsToUpdate);
 
-        updateConfigurationInternal(configsToUpdate, configs, causes);
+        updateExistingConfigurations(configsToUpdate, configs, causes);
 
         // this step creates any not yet existing factory configuration present in
         // configsToUpdate
@@ -807,7 +807,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void updateConfigurationInternal(
+    private void updateExistingConfigurations(
             List<ComponentConfiguration> configsToUpdate,
             List<ComponentConfiguration> configs,
             List<Throwable> causes) {

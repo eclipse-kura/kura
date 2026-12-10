@@ -17,9 +17,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,10 +35,11 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 
+import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.internal.json.marshaller.unmarshaller.JsonMarshallUnmarshallImpl;
@@ -180,7 +183,7 @@ public class WireGraphServiceImplTest {
 
         wireGraphService.update(wireGraphConfiguration);
 
-        verify(configurationService).applyConfigurations(captor.capture(), eq(true));
+        verify(configurationService).updateConfigurations(captor.capture(), eq(true));
 
         List<ComponentConfiguration> arguments = captor.getValue();
 
@@ -191,7 +194,7 @@ public class WireGraphServiceImplTest {
         verify(configurationService, times(0)).deleteFactoryConfiguration(ArgumentMatchers.anyString(), eq(false));
         verify(configurationService, times(2)).createFactoryConfiguration(ArgumentMatchers.anyString(), ArgumentMatchers.anyString(),
                 ArgumentMatchers.anyMap(), eq(false));
-        verify(configurationService, times(1)).applyConfigurations(ArgumentMatchers.anyList(), eq(true));
+        verify(configurationService, times(1)).updateConfigurations(ArgumentMatchers.anyList(), eq(true));
 
         for (ComponentConfiguration componentConfiguration : arguments) {
             if (componentConfiguration.getPid().equals(WIRE_SERVICE_PID)) {
@@ -230,19 +233,61 @@ public class WireGraphServiceImplTest {
 
         when(configurationService.getComponentConfiguration(WIRE_SERVICE_PID))
                 .thenReturn(new ComponentConfigurationImpl(WIRE_SERVICE_PID, null, new HashMap<>()));
-        doThrow(new KuraConfigurationUpdateException(Collections.singletonList(WIRE_SERVICE_PID), null))
-                .when(configurationService).applyConfigurations(ArgumentMatchers.anyList(), eq(true));
+        doThrow(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, WIRE_SERVICE_PID))
+                .when(configurationService).updateConfigurations(ArgumentMatchers.anyList(), eq(true));
 
         try {
             wireGraphService.update(wireGraphConfiguration);
             fail("Exception expected");
-        } catch (KuraConfigurationUpdateException e) {
-            assertEquals(Collections.singletonList(WIRE_SERVICE_PID), e.getFailedPids());
+        } catch (KuraException e) {
+            assertEquals(KuraErrorCode.CONFIGURATION_UPDATE, e.getCode());
         }
 
         verify(configurationService).deleteFactoryConfiguration("emitterPid", false);
         verify(configurationService).deleteFactoryConfiguration("receiverPid", false);
         assertEquals(0, wireGraphService.get().getWireComponentConfigurations().size());
+    }
+
+    @Test
+    public void testWireGraphUpdatePartiallyApplied() throws KuraException, NoSuchFieldException, InvalidSyntaxException {
+        ConfigurationService configurationService = mock(ConfigurationService.class);
+        WireAdmin wireAdmin = mock(WireAdmin.class);
+        when(wireAdmin.getWires(null)).thenReturn(new Wire[0]);
+
+        WireGraphServiceImpl wireGraphService = getWireGraphServiceImpl(new HashMap<>());
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put(WIRE_GRAPH_PROPERTY_NAME, DEFAULT_GRAPH);
+
+        TestUtil.setFieldValue(wireGraphService, "configurationService", configurationService);
+        TestUtil.setFieldValue(wireGraphService, "wireAdmin", wireAdmin);
+
+        wireGraphService.activate(mock(ComponentContext.class), properties);
+
+        TestUtil.setFieldValue(wireGraphService, "bundleContext", mock(BundleContext.class));
+        TestUtil.setFieldValue(wireGraphService, "wireComponentServiceTracker", mock(ServiceTracker.class));
+
+        List<WireComponentConfiguration> wireComponentConfigurations = new ArrayList<>();
+        wireComponentConfigurations.add(createEmitterWireComponentConfiguration());
+        wireComponentConfigurations.add(createReceiverWireComponentConfiguration());
+
+        WireGraphConfiguration wireGraphConfiguration = new WireGraphConfiguration(wireComponentConfigurations,
+                new ArrayList<>());
+
+        when(configurationService.getComponentConfiguration(WIRE_SERVICE_PID))
+                .thenReturn(new ComponentConfigurationImpl(WIRE_SERVICE_PID, null, new HashMap<>()));
+        doThrow(new KuraPartialSuccessException("updateConfigurations",
+                Collections.singletonList(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "pid"))))
+                .when(configurationService).updateConfigurations(ArgumentMatchers.anyList(), eq(true));
+
+        try {
+            wireGraphService.update(wireGraphConfiguration);
+            fail("Exception expected");
+        } catch (KuraPartialSuccessException e) {
+            assertEquals(KuraErrorCode.PARTIAL_SUCCESS, e.getCode());
+        }
+
+        verify(configurationService, never()).deleteFactoryConfiguration(ArgumentMatchers.anyString(), anyBoolean());
     }
 
     @Test
@@ -279,7 +324,7 @@ public class WireGraphServiceImplTest {
 
         wireGraphService.update(wireGraphConfiguration);
 
-        verify(configurationService).applyConfigurations(captor.capture(), eq(true));
+        verify(configurationService).updateConfigurations(captor.capture(), eq(true));
 
         List<ComponentConfiguration> arguments = captor.getValue();
 

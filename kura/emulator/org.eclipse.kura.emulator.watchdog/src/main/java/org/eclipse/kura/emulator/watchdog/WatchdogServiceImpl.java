@@ -98,6 +98,10 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     public void updated(Map<String, Object> properties) {
         logger.debug("updated...");
+        if (this.executor == null || this.executor.isShutdown()) {
+            logger.warn("WatchdogService is not active. Ignoring configuration update");
+            return;
+        }
         this.properties = properties;
         if (this.properties != null) {
 

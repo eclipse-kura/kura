@@ -595,20 +595,18 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<ComponentConfiguration> returnConfigs = new ArrayList<>();
 
         XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(sid);
-        if (xmlConfigs != null) {
-            List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
-            for (ComponentConfiguration config : configs) {
-                if (config != null) {
-                    try {
-                        decryptConfigurationProperties(config.getConfigurationProperties());
-                    } catch (Throwable t) {
-                        logger.warn("Error during snapshot password decryption");
-                    }
+        List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
+        for (ComponentConfiguration config : configs) {
+            if (config != null) {
+                try {
+                    decryptConfigurationProperties(config.getConfigurationProperties());
+                } catch (Throwable t) {
+                    logger.warn("Error during snapshot password decryption");
                 }
             }
-
-            returnConfigs.addAll(xmlConfigs.getConfigurations());
         }
+
+        returnConfigs.addAll(xmlConfigs.getConfigurations());
 
         return returnConfigs;
     }
@@ -974,7 +972,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 loadEncryptedSnapshotFileContent(snapshot);
                 return false;
             } catch (Exception e) {
-                // Do nothing...
+                if (isUnreadableSnapshot(e)) {
+                    return false;
+                }
             }
         }
         return true;
@@ -1373,13 +1373,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // Unmarshall
         logger.info("Loading init configurations from: {}...", lastestID);
 
-        List<ComponentConfiguration> configs = null;
+        List<ComponentConfiguration> configs = Collections.emptyList();
         try {
-            XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(lastestID);
-            if (xmlConfigs != null) {
-                configs = xmlConfigs.getConfigurations();
-            }
+            configs = loadEncryptedSnapshotFileContent(lastestID).getConfigurations();
         } catch (Exception e) {
+            if (isUnreadableSnapshot(e)) {
+                logger.warn("Unable to load snapshot {}", lastestID, e);
+                return Collections.emptyList();
+            }
             logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
             try {
                 if (allSnapshotsAreUnencrypted()) {
@@ -1394,6 +1395,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return configs;
     }
 
+    @SuppressWarnings("java:S6201")
+    private static boolean isUnreadableSnapshot(Exception e) {
+        return e instanceof KuraException
+                && ((KuraException) e).getCode() == KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING;
+    }
+
     XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
         File fSnapshot = getSnapshotFile(snapshotID);
         if (fSnapshot == null || !fSnapshot.exists()) {
@@ -1405,19 +1412,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try (InputStream fileStream = new FileInputStream(fSnapshot)) {
             return unmarshalSnapshot(this.cryptoService.aesDecryptingStream(fileStream));
         } catch (FileNotFoundException e) {
-            logger.error("Error loading file from disk", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         } catch (IOException e) {
             throw new KuraIOException(e);
         }
     }
 
-    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) {
+    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) throws KuraException {
         try {
             return unmarshal(decryptedStream, XmlComponentConfigurations.class);
         } catch (KuraException e) {
-            logger.warn("Error parsing xml", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
     }
 
@@ -1598,7 +1603,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // complete the returned configurations adding the snapshot configurations
         // of those components not yet in the list.
         List<ComponentConfiguration> snapshotConfigs = loadLatestSnapshotConfigurations();
-        if (snapshotConfigs != null && !snapshotConfigs.isEmpty()) {
+        if (!snapshotConfigs.isEmpty()) {
             for (ComponentConfiguration snapshotConfig : snapshotConfigs) {
                 boolean found = false;
                 for (ComponentConfiguration config : result) {
@@ -1829,7 +1834,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             return requireNonNull(this.xmlUnmarshaller.unmarshal(input, clazz));
         } catch (final Exception e) {
-            throw new KuraException(KuraErrorCode.DECODER_ERROR, "configuration", e);
+            throw new KuraException(KuraErrorCode.DECODER_ERROR, e, "configuration");
         }
     }
 
@@ -1837,7 +1842,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             this.xmlMarshaller.marshal(out, object);
         } catch (Exception e) {
-            throw new KuraException(KuraErrorCode.ENCODE_ERROR, "configuration", e);
+            throw new KuraException(KuraErrorCode.ENCODE_ERROR, e, "configuration");
         }
     }
 

@@ -221,6 +221,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         return mode.newBackend();
     }
 
+    @SuppressWarnings("java:S1181")
     private void tickActiveBackend() {
         final Optional<WatchdogBackend> backend = this.activeBackend.get();
         if (backend.isEmpty()) {
@@ -229,8 +230,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         try {
             backend.get().onTick(this.timedOutComponent).newRefreshInterval().ifPresent(this::reschedulePollTask);
-        } catch (RuntimeException e) {
-            logger.error("watchdog tick failed", e);
+        } catch (Throwable t) {
+            logger.error("watchdog tick failed", t);
         }
     }
 
@@ -360,6 +361,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         this.activeBackend.set(newActiveBackend);
     }
 
+    @SuppressWarnings("java:S1181")
     private void doTick() {
         if (this.options == null || !this.options.isEnabled()) {
             return;
@@ -367,18 +369,18 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         try {
             checkCriticalComponents();
-        } catch (RuntimeException e) {
-            onSupervisionFailure(e);
+        } catch (Throwable t) {
+            onSupervisionFailure(t);
         }
     }
 
-    private void onSupervisionFailure(final RuntimeException e) {
+    private void onSupervisionFailure(final Throwable failure) {
         if (this.timedOutComponent.isEmpty()) {
-            this.timedOutComponent =
-                    Optional.of(SUPERVISION_FAILURE_CAUSE_PREFIX + e.getClass().getName());
-            logger.error("Critical component supervision failed. System will reboot", e);
+            this.timedOutComponent = Optional.of(
+                    SUPERVISION_FAILURE_CAUSE_PREFIX + failure.getClass().getName());
+            logger.error("Critical component supervision failed. System will reboot", failure);
         } else {
-            logger.debug("Critical component supervision failed after a reboot was requested", e);
+            logger.debug("Critical component supervision failed after a reboot was requested", failure);
         }
 
         tickActiveBackend();

@@ -34,10 +34,21 @@ public class TickFailureResilienceTest {
     private final CountDownLatch secondTickDelivered = new CountDownLatch(1);
     private final AtomicInteger ticks = new AtomicInteger();
     private FailingTickWatchdogServiceImpl svc;
+    private RuntimeException firstTickException;
+    private Error firstTickError;
 
     @Test
     public void pollTaskKeepsTickingAfterBackendThrowsUnchecked() throws Exception {
-        givenServiceWhoseBackendFailsOnFirstTick();
+        givenServiceWhoseBackendFailsOnFirstTickWith(new IllegalStateException("simulated backend failure"));
+
+        whenWatchdogServiceIsActivated();
+
+        thenBackendReceivesTickAfterTheFailingOne();
+    }
+
+    @Test
+    public void pollTaskKeepsTickingAfterBackendThrowsError() throws Exception {
+        givenServiceWhoseBackendFailsOnFirstTickWith(new NoClassDefFoundError("simulated backend error"));
 
         whenWatchdogServiceIsActivated();
 
@@ -51,7 +62,13 @@ public class TickFailureResilienceTest {
         }
     }
 
-    private void givenServiceWhoseBackendFailsOnFirstTick() {
+    private void givenServiceWhoseBackendFailsOnFirstTickWith(final RuntimeException exception) {
+        this.firstTickException = exception;
+        this.svc = new FailingTickWatchdogServiceImpl();
+    }
+
+    private void givenServiceWhoseBackendFailsOnFirstTickWith(final Error error) {
+        this.firstTickError = error;
         this.svc = new FailingTickWatchdogServiceImpl();
     }
 
@@ -94,7 +111,10 @@ public class TickFailureResilienceTest {
         @Override
         public TickResult onTick(Optional<String> failedCriticalComponent) {
             if (TickFailureResilienceTest.this.ticks.incrementAndGet() == 1) {
-                throw new IllegalStateException("simulated backend failure");
+                if (TickFailureResilienceTest.this.firstTickError != null) {
+                    throw TickFailureResilienceTest.this.firstTickError;
+                }
+                throw TickFailureResilienceTest.this.firstTickException;
             }
             TickFailureResilienceTest.this.secondTickDelivered.countDown();
             return TickResult.unchanged();

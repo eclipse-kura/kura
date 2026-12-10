@@ -95,32 +95,67 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         final ScheduledExecutorService executor = this.pollExecutor;
 
         try {
-            executor.submit(() -> {
-                if (executor.isShutdown()) {
-                    logger.debug("Watchdog executor is shut down. Skipping update");
-                    return;
-                }
-
-                final Optional<WatchdogServiceOptions> acceptedOptions = checkPingInterval(newOptions);
-                if (acceptedOptions.isEmpty()) {
-                    return;
-                }
-
-                if (acceptedOptions.get().equals(this.options)) {
-                    logger.info("Watchdog configuration unchanged. Skipping update");
-                    return;
-                }
-
-                Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
-                cancelPollTask();
-                doUpdate(acceptedOptions.get());
-            });
+            executor.submit(() -> runUpdate(executor, newOptions));
         } catch (RejectedExecutionException e) {
             logger.debug("Watchdog executor is shut down. Skipping update");
         }
     }
 
-    private Optional<WatchdogServiceOptions> checkPingInterval(final WatchdogServiceOptions newOptions) {
+    @SuppressWarnings("java:S1181")
+    private void runUpdate(final ScheduledExecutorService executor, final WatchdogServiceOptions newOptions) {
+        final WatchdogServiceOptions previousOptions = this.options;
+        final long previousPollPeriodMs = this.pollTask != null ? this.pollPeriodMs : 0;
+
+        try {
+            applyUpdate(executor, newOptions);
+        } catch (Throwable t) {
+            logUpdateFailure(t);
+            keepPreviousConfiguration(previousOptions, previousPollPeriodMs);
+        }
+    }
+
+    private void applyUpdate(final ScheduledExecutorService executor, final WatchdogServiceOptions newOptions) {
+        if (executor.isShutdown()) {
+            logger.debug("Watchdog executor is shut down. Skipping update");
+            return;
+        }
+
+        final Optional<WatchdogServiceOptions> acceptedOptions = getAcceptedOptions(newOptions);
+        if (acceptedOptions.isEmpty()) {
+            return;
+        }
+
+        if (acceptedOptions.get().equals(this.options)) {
+            logger.info("Watchdog configuration unchanged. Skipping update");
+            return;
+        }
+
+        Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
+        cancelPollTask();
+        doUpdate(acceptedOptions.get());
+    }
+
+    protected void logUpdateFailure(final Throwable failure) {
+        logger.error("Watchdog reconfiguration failed. Keeping the previous configuration", failure);
+    }
+
+    @SuppressWarnings("java:S1181")
+    private void keepPreviousConfiguration(
+            final WatchdogServiceOptions previousOptions, final long previousPollPeriodMs) {
+        try {
+            this.options = previousOptions;
+            cancelPollTask();
+            if (previousPollPeriodMs > 0) {
+                schedulePollTask(0, previousPollPeriodMs);
+            } else {
+                publishSupervisedPollPeriod(0);
+            }
+        } catch (Throwable t) {
+            logger.error("Unable to restore the previous watchdog configuration", t);
+        }
+    }
+
+    private Optional<WatchdogServiceOptions> getAcceptedOptions(final WatchdogServiceOptions newOptions) {
         final int pingInterval = newOptions.getPingInterval();
         if (pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS) {
             return Optional.of(newOptions);

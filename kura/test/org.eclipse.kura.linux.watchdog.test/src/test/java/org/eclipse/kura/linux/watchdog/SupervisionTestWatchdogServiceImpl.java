@@ -21,7 +21,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.watchdog.CriticalComponent;
 
-class SupervisionTestWatchdogServiceImpl extends WatchdogServiceImpl {
+class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
     private static final long DEFAULT_GRACE_PERIOD_MS = 300000;
 

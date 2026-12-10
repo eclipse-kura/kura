@@ -34,8 +34,9 @@
             cardinality="0"
             required="true"
             default="10000"
+            min="1000"
             max="60000"
-            description="WatchdogService's refresh interval in ms of the Watchdog device. The value can be set between 1 and 60 seconds. If it is set to a value greater than half of the Watchdog device's timeout value, the WatchdogService will clamp the interval to half of the timeout."/>
+            description="WatchdogService's refresh interval in ms of the Watchdog device. The value can be set between 1 and 60 seconds. If it is set to a value greater than half of the Watchdog device's timeout value, the WatchdogService will clamp the interval to half of the timeout. A configuration with a value outside the allowed range is rejected and the previous configuration is kept; if there is no previous configuration, the default value is used."/>
 
         <AD id="watchdogDevice"
             name="Watchdog device path"

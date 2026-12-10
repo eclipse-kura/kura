@@ -160,8 +160,7 @@ public class DeploymentAgent implements DeploymentAgentService, ConfigurableComp
         }
         if (kuraProperties.getProperty(PACKAGES_PATH_PROPNAME) != null
                 && kuraProperties.getProperty(PACKAGES_PATH_PROPNAME).trim().equals("kura/packages")) {
-            kuraProperties.setProperty(PACKAGES_PATH_PROPNAME, "/opt/eclipse/kura/kura/packages");
-            this.packagesPath = kuraProperties.getProperty(PACKAGES_PATH_PROPNAME);
+            this.packagesPath = "/opt/eclipse/kura/kura/packages";
             logger.warn("Overridding invalid kura.packages location");
         }
 

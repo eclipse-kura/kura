@@ -65,6 +65,10 @@ public class AtomicFileWriter {
         this.keepExistingPermissions = keepExistingPermissions;
     }
 
+    public static String getTempFileSuffix() {
+        return TEMP_FILE_SUFFIX;
+    }
+
     public static AtomicFileWriter keepingExistingPermissions(final Set<PosixFilePermission> newFilePermissions) {
         return new AtomicFileWriter(newFilePermissions, true);
     }

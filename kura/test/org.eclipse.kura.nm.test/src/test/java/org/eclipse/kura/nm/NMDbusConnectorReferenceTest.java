@@ -16,26 +16,24 @@ package org.eclipse.kura.nm;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
 import org.freedesktop.NetworkManager;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
-import org.freedesktop.dbus.interfaces.Properties;
+import org.freedesktop.dbus.exceptions.DBusException;
 import org.freedesktop.networkmanager.Device;
 import org.junit.After;
 import org.junit.Test;
 
 public class NMDbusConnectorReferenceTest {
 
-    private final DBusConnection dbusConnection = mockConnection();
+    private final DBusConnection dbusConnection = DBusConnectionMocks.mockConnection();
     private NMDbusConnector connector;
-    private final DBusConnection newDbusConnection = mockConnection();
+    private final DBusConnection newDbusConnection = DBusConnectionMocks.mockConnection();
     private NMDbusConnector newConnector;
 
     @Test
@@ -78,6 +76,17 @@ public class NMDbusConnectorReferenceTest {
         whenReleased();
 
         thenTheSignalHandlersAreRemoved();
+    }
+
+    @Test
+    public void lastReleaseClosesTheConnectionWhenTheSignalHandlersCannotBeRemoved() throws Exception {
+        givenAcquiredConnector();
+        givenConfigurationEnforcementEnabled();
+        givenSignalHandlersThatCannotBeRemoved();
+
+        whenReleased();
+
+        thenTheConnectionIsDisconnected();
     }
 
     @Test
@@ -127,6 +136,12 @@ public class NMDbusConnectorReferenceTest {
         enable.invoke(this.connector);
     }
 
+    private void givenSignalHandlersThatCannotBeRemoved() throws Exception {
+        doThrow(new DBusException("removal failed"))
+                .when(this.dbusConnection)
+                .removeSigHandler(eq(Device.StateChanged.class), any());
+    }
+
     private void givenReleased() {
         whenReleased();
     }
@@ -162,18 +177,5 @@ public class NMDbusConnectorReferenceTest {
 
     private void thenTheSameConnectorIsReturned() {
         assertSame(this.connector, this.newConnector);
-    }
-
-    private static DBusConnection mockConnection() {
-        try {
-            final DBusConnection connection = mock(DBusConnection.class);
-            final Properties properties = mock(Properties.class);
-            when(connection.getRemoteObject(anyString(), anyString(), eq(Properties.class)))
-                    .thenReturn(properties);
-            when(properties.<String>Get(anyString(), anyString())).thenReturn("1.40.0");
-            return connection;
-        } catch (final Exception e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

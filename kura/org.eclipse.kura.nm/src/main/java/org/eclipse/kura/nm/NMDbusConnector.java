@@ -121,7 +121,7 @@ public class NMDbusConnector {
         return instance;
     }
 
-    static synchronized NMDbusConnector acquire(DBusConnection dbusConnection) throws DBusException {
+    public static synchronized NMDbusConnector acquire(DBusConnection dbusConnection) throws DBusException {
         if (Objects.isNull(instance)) {
             instance = new NMDbusConnector(dbusConnection);
         }

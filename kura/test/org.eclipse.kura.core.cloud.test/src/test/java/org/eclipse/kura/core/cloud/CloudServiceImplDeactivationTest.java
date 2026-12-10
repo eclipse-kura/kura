@@ -14,7 +14,7 @@
 package org.eclipse.kura.core.cloud;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -28,16 +28,16 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
 import org.eclipse.kura.cloudconnection.request.RequestHandler;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerContext;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.data.DataServiceImpl;
+import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.message.KuraPayload;
 import org.eclipse.kura.system.SystemAdminService;
 import org.eclipse.kura.system.SystemService;
-import org.eclipse.kura.core.testutil.TestUtil;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentMatchers;
@@ -50,27 +50,17 @@ public class CloudServiceImplDeactivationTest {
 
     private static final String CONTROL_PREFIX = "$EDC";
     private static final String APP_ID = "DEACTIVATION-TEST-V1";
+    private static final String CALLBACK_EXECUTOR = "callbackExecutor";
     private static final String CONTROL_TOPIC = CONTROL_PREFIX + "/account/client/" + APP_ID + "/GET/resource";
 
     private final CloudServiceImpl cloudService = new CloudServiceImpl();
-    private final DataServiceImpl dataService = mock(DataServiceImpl.class);
-    private final AtomicReference<Thread> requestHandlerThread = new AtomicReference<>();
+    private CloudServiceImpl otherCloudService;
+    private boolean cloudServiceActive;
     private final CountDownLatch requestHandled = new CountDownLatch(1);
 
     /*
      * Scenarios
      */
-
-    @Test
-    public void shouldReleaseTheRequestHandlerThreadsOnDeactivate() throws Exception {
-        givenActivatedCloudConnectionManager();
-        givenRegisteredRequestHandler();
-        givenControlMessageHandled();
-
-        whenDeactivated();
-
-        thenTheRequestHandlerThreadTerminates();
-    }
 
     @Test
     public void shouldReleaseTheBirthPublisherThreadOnDeactivate() throws Exception {
@@ -84,12 +74,26 @@ public class CloudServiceImplDeactivationTest {
     }
 
     @Test
-    public void shouldNotShareTheRequestHandlerExecutorBetweenInstances() throws Exception {
+    public void shouldShareTheRequestHandlerExecutorBetweenInstances() throws Exception {
         givenActivatedCloudConnectionManager();
 
-        whenDeactivated();
+        whenAnotherInstanceIsActivated();
 
-        thenAnotherInstanceHasALiveRequestHandlerExecutor();
+        thenBothInstancesUseTheSameRequestHandlerExecutor();
+        thenTheRequestHandlerExecutorIsRunning();
+    }
+
+    @Test
+    public void shouldKeepTheRequestHandlerExecutorWhileAnotherInstanceIsActive() throws Exception {
+        givenActivatedCloudConnectionManager();
+        givenAnotherActivatedInstance();
+        givenRequestHandlerRegisteredOnTheOtherInstance();
+
+        whenDeactivated();
+        whenAControlMessageArrivesOnTheOtherInstance();
+
+        thenTheRequestHandlerExecutorIsRunning();
+        thenTheRequestHandlerIsCalled();
     }
 
     /*
@@ -98,30 +102,44 @@ public class CloudServiceImplDeactivationTest {
 
     private void givenActivatedCloudConnectionManager() {
         this.cloudService.activate(getMockComponentContext(), getDefaultProperties());
+        this.cloudServiceActive = true;
+    }
+
+    private void givenAnotherActivatedInstance() {
+        whenAnotherInstanceIsActivated();
     }
 
     private void givenRegisteredRequestHandler() throws Exception {
+        registerRequestHandler(this.cloudService);
+    }
+
+    private void givenRequestHandlerRegisteredOnTheOtherInstance() throws Exception {
+        registerRequestHandler(this.otherCloudService);
+    }
+
+    private void registerRequestHandler(CloudServiceImpl instance) throws Exception {
         RequestHandler requestHandler = mock(RequestHandler.class);
         doAnswer(invocation -> {
-                    this.requestHandlerThread.set(Thread.currentThread());
                     this.requestHandled.countDown();
                     return null;
                 })
                 .when(requestHandler)
                 .doGet(any(RequestHandlerContext.class), any(KuraMessage.class));
 
-        this.cloudService.registerRequestHandler(APP_ID, requestHandler);
+        instance.registerRequestHandler(APP_ID, requestHandler);
     }
 
     private void givenControlMessageHandled() throws Exception {
+        sendControlMessage(this.cloudService);
+        thenTheRequestHandlerIsCalled();
+    }
+
+    private void sendControlMessage(CloudServiceImpl instance) throws Exception {
         KuraPayload request = new KuraPayload();
         request.addMetric(MessageHandlerCallable.METRIC_REQUEST_ID, "request-1");
         request.addMetric(MessageHandlerCallable.REQUESTER_CLIENT_ID, "requester");
 
-        this.cloudService.onMessageArrived(
-                CONTROL_TOPIC, this.cloudService.getBytes(request, false), 0, false);
-
-        assertTrue("the request handler was not called", this.requestHandled.await(10, TimeUnit.SECONDS));
+        instance.onMessageArrived(CONTROL_TOPIC, instance.getBytes(request, false), 0, false);
     }
 
     /*
@@ -130,22 +148,22 @@ public class CloudServiceImplDeactivationTest {
 
     private void whenDeactivated() {
         this.cloudService.deactivate(getMockComponentContext());
+        this.cloudServiceActive = false;
+    }
+
+    private void whenAControlMessageArrivesOnTheOtherInstance() throws Exception {
+        sendControlMessage(this.otherCloudService);
+    }
+
+    private void whenAnotherInstanceIsActivated() {
+        this.otherCloudService = new CloudServiceImpl();
+        setUpDependencies(this.otherCloudService);
+        this.otherCloudService.activate(getMockComponentContext(), getDefaultProperties());
     }
 
     /*
      * Then
      */
-
-    private void thenTheRequestHandlerThreadTerminates() throws InterruptedException {
-        Thread thread = this.requestHandlerThread.get();
-        assertNotNull(thread);
-
-        thread.join(TimeUnit.SECONDS.toMillis(5));
-
-        assertFalse(
-                "the request handler thread must not outlive the deactivated component: " + thread.getName(),
-                thread.isAlive());
-    }
 
     private void thenTheExecutorIsTerminated(String fieldName) throws Exception {
         ExecutorService executor = getExecutor(this.cloudService, fieldName);
@@ -155,11 +173,20 @@ public class CloudServiceImplDeactivationTest {
                 executor.awaitTermination(5, TimeUnit.SECONDS));
     }
 
-    private void thenAnotherInstanceHasALiveRequestHandlerExecutor() throws Exception {
-        ExecutorService otherExecutor = getExecutor(new CloudServiceImpl(), "callbackExecutor");
+    private void thenBothInstancesUseTheSameRequestHandlerExecutor() throws Exception {
+        assertSame(
+                getExecutor(this.cloudService, CALLBACK_EXECUTOR),
+                getExecutor(this.otherCloudService, CALLBACK_EXECUTOR));
+    }
 
+    private void thenTheRequestHandlerExecutorIsRunning() throws Exception {
         assertFalse(
-                "deactivating one instance must not shut down the executor of another one", otherExecutor.isShutdown());
+                "the request handler executor must stay running while an instance is active",
+                getExecutor(this.otherCloudService, CALLBACK_EXECUTOR).isShutdown());
+    }
+
+    private void thenTheRequestHandlerIsCalled() throws InterruptedException {
+        assertTrue("the request handler was not called", this.requestHandled.await(10, TimeUnit.SECONDS));
     }
 
     /*
@@ -168,18 +195,34 @@ public class CloudServiceImplDeactivationTest {
 
     @Before
     public void setUp() {
+        setUpDependencies(this.cloudService);
+    }
+
+    @After
+    public void tearDown() {
+        if (this.cloudServiceActive) {
+            whenDeactivated();
+        }
+        if (this.otherCloudService != null) {
+            this.otherCloudService.deactivate(getMockComponentContext());
+        }
+    }
+
+    private void setUpDependencies(CloudServiceImpl instance) {
+        DataServiceImpl instanceDataService = mock(DataServiceImpl.class);
+        when(instanceDataService.getConnectionInfo()).thenReturn(new HashMap<>());
         SystemService systemService = mock(SystemService.class);
         when(systemService.getDeviceName()).thenReturn("test-device");
         when(systemService.getKuraVersion()).thenReturn("develop");
 
-        when(this.dataService.getConnectionInfo()).thenReturn(new HashMap<>());
-        this.cloudService.setDataService(this.dataService);
-        this.cloudService.setSystemService(systemService);
-        this.cloudService.setSystemAdminService(mock(SystemAdminService.class));
-        this.cloudService.setEventAdmin(mock(EventAdmin.class));
+        instance.setDataService(instanceDataService);
+        instance.setSystemService(systemService);
+        instance.setSystemAdminService(mock(SystemAdminService.class));
+        instance.setEventAdmin(mock(EventAdmin.class));
     }
 
-    private static ExecutorService getExecutor(CloudServiceImpl instance, String fieldName) throws Exception {
+    private static ExecutorService getExecutor(CloudServiceImpl instance, String fieldName)
+            throws Exception {
         return (ExecutorService) TestUtil.getFieldValue(instance, fieldName);
     }
 

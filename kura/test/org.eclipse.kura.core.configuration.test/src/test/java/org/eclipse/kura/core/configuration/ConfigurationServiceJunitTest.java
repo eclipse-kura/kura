@@ -817,7 +817,7 @@ public class ConfigurationServiceJunitTest {
 
     @Test
     public void testUpdateConfigurationStringMapOfStringObjectBoolean() throws Throwable {
-        // the public applyConfigurations is not called, so the audit facade records the update only once
+        // the public updateConfigurations is not called, so the audit facade records the update only once
 
         final Map<String, Object> propertiesToUpdate = new HashMap<>();
         propertiesToUpdate.put("pass", new Password("pass"));
@@ -827,7 +827,7 @@ public class ConfigurationServiceJunitTest {
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
 
             @Override
-            public synchronized void applyConfigurations(List<ComponentConfiguration> configsToUpdate,
+            public synchronized void updateConfigurations(List<ComponentConfiguration> configsToUpdate,
                     boolean takeSnapshot) throws KuraException {
                 calls[0] = true;
             }
@@ -846,7 +846,7 @@ public class ConfigurationServiceJunitTest {
             assertNotNull(e);
         }
 
-        assertFalse("public applyConfigurations called", calls[0]);
+        assertFalse("public updateConfigurations called", calls[0]);
         verify(cryptoServiceMock, times(1)).decryptAes((char[]) any());
     }
 
@@ -899,7 +899,7 @@ public class ConfigurationServiceJunitTest {
 
         when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
 
-        // make updateConfigurationsInternal fail with NPE
+        // make the update fail with NPE
         TestUtil.setFieldValue(cs, "allActivatedPids", null);
 
         try {
@@ -907,76 +907,6 @@ public class ConfigurationServiceJunitTest {
             fail("Exception expected");
         } catch (NullPointerException e) {
             // OK
-        }
-
-        verify(cryptoServiceMock, times(1)).decryptAes((char[]) any());
-    }
-
-    @Test
-    public void testApplyConfigurationsListOfComponentConfiguration() throws KuraException, NoSuchFieldException {
-        // the public overload is not called, so the audit facade records the update only once
-
-        final List<ComponentConfiguration> configs = new ArrayList<>();
-        ComponentConfigurationImpl cfg = new ComponentConfigurationImpl();
-        cfg.setPid("pid");
-        Map<String, Object> props = new HashMap<>();
-        cfg.setProperties(props);
-        props.put("pass", new Password("pass"));
-        configs.add(cfg);
-
-        final boolean[] calls = { false };
-
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public synchronized void applyConfigurations(List<ComponentConfiguration> configsToApply,
-                    boolean takeSnapshot) throws KuraException {
-                calls[0] = true;
-            }
-        };
-
-        CryptoService cryptoServiceMock = mock(CryptoService.class);
-        cs.setCryptoService(cryptoServiceMock);
-        when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
-
-        TestUtil.setFieldValue(cs, "allActivatedPids", null);
-
-        try {
-            cs.applyConfigurations(configs);
-            fail("Exception expected");
-        } catch (NullPointerException e) {
-            assertNotNull(e);
-        }
-
-        assertFalse("public applyConfigurations(List, boolean) called", calls[0]);
-        verify(cryptoServiceMock, times(1)).decryptAes((char[]) any());
-    }
-
-    @Test
-    public void testApplyConfigurationsListOfComponentConfigurationBoolean()
-            throws KuraException, NoSuchFieldException {
-        final List<ComponentConfiguration> configs = new ArrayList<>();
-        ComponentConfigurationImpl cfg = new ComponentConfigurationImpl();
-        cfg.setPid("pid");
-        Map<String, Object> props = new HashMap<>();
-        cfg.setProperties(props);
-        props.put("pass", new Password("pass"));
-        configs.add(cfg);
-
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl();
-
-        CryptoService cryptoServiceMock = mock(CryptoService.class);
-        cs.setCryptoService(cryptoServiceMock);
-
-        when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
-
-        TestUtil.setFieldValue(cs, "allActivatedPids", null);
-
-        try {
-            cs.applyConfigurations(configs, false);
-            fail("Exception expected");
-        } catch (NullPointerException e) {
-            assertNotNull(e);
         }
 
         verify(cryptoServiceMock, times(1)).decryptAes((char[]) any());

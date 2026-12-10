@@ -74,29 +74,12 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
     }
 
     @Override
-    public synchronized void applyConfigurations(List<ComponentConfiguration> configs) throws KuraException {
-        audit(() -> super.applyConfigurations(configs), "Apply configurations: " + formatConfigurationPids(configs));
-        postConfigurationChangedEvent(formatConfigurationPids(configs));
-    }
-
-    @Override
-    public synchronized void applyConfigurations(List<ComponentConfiguration> configs, boolean takeSnapshot)
-            throws KuraException {
-        audit(
-                () -> super.applyConfigurations(configs, takeSnapshot),
-                "Apply configurations: " + formatConfigurationPids(configs));
-        postConfigurationChangedEvent(formatConfigurationPids(configs));
-    }
-
-    @Override
-    @Deprecated
     public synchronized void updateConfigurations(List<ComponentConfiguration> configs) throws KuraException {
         audit(() -> super.updateConfigurations(configs), "Update configurations: " + formatConfigurationPids(configs));
         postConfigurationChangedEvent(formatConfigurationPids(configs));
     }
 
     @Override
-    @Deprecated
     public synchronized void updateConfigurations(List<ComponentConfiguration> configs, boolean takeSnapshot)
             throws KuraException {
         audit(() -> super.updateConfigurations(configs, takeSnapshot),

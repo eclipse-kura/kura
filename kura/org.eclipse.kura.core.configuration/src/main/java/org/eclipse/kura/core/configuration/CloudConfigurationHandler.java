@@ -558,7 +558,7 @@ class UpdateConfigurationsCallable implements Callable<Void> {
 
             if (this.pid == null) {
                 // update all the configurations provided
-                this.configurationService.applyConfigurations(configs);
+                this.configurationService.updateConfigurations(configs);
             } else {
                 // update only the configuration with the provided id
                 for (ComponentConfiguration config : configs) {

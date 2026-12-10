@@ -40,6 +40,7 @@ import java.util.stream.Stream;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
@@ -399,7 +400,9 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
         componentConfigurations.add(wireGraphServiceComponentConfig);
 
         try {
-            this.configurationService.applyConfigurations(componentConfigurations, true);
+            this.configurationService.updateConfigurations(componentConfigurations, true);
+        } catch (final KuraPartialSuccessException e) {
+            throw e;
         } catch (final KuraException e) {
             deleteConfigurations(createdPids);
             openWireComponentTracker();

@@ -85,7 +85,8 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
 
         whenUpdateIsRequestedWith("STRING", "\"20\"");
 
-        thenResponseCodeIs(500);
+        thenResponseCodeIs(400);
+        thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
         thenPoolMaxSizeIs(this.initialPoolMaxSize);
         thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
     }
@@ -101,39 +102,6 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         thenConfigurationAdminHoldsInteger(20);
     }
 
-    @Test
-    public void numericStringForIntegerPropertyIsRejectedByApplyOverRest() throws Exception {
-        givenCurrentPoolMaxSize();
-        givenSnapshotsAreRemembered();
-
-        whenApplyIsRequestedWith("STRING", "\"20\"");
-
-        thenResponseCodeIs(400);
-        thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
-        thenPoolMaxSizeIs(this.initialPoolMaxSize);
-        thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
-        thenNoSnapshotIsTaken();
-    }
-
-    @Test
-    public void integerForIntegerPropertyIsAppliedByApplyOverRest() throws Exception {
-        givenCurrentPoolMaxSize();
-
-        whenApplyIsRequestedWith("INTEGER", "20");
-
-        thenRequestSucceeds();
-        thenPoolMaxSizeIs(20);
-        thenConfigurationAdminHoldsInteger(20);
-    }
-
-    private void givenSnapshotsAreRemembered() throws Exception {
-        this.snapshotsBeforeUpdate = new TreeSet<>(getConfigurationService().getSnapshots());
-    }
-
-    private void thenNoSnapshotIsTaken() throws Exception {
-        assertEquals(this.snapshotsBeforeUpdate, new TreeSet<>(getConfigurationService().getSnapshots()));
-    }
-
     private void givenCurrentPoolMaxSize() throws Exception {
         final Object value = getCurrentPoolMaxSize();
 
@@ -147,14 +115,6 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
                 "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
                         + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue
                         + "}}}],\"takeSnapshot\":false}");
-    }
-
-    private void whenApplyIsRequestedWith(final String type, final String jsonValue) {
-        whenRequestIsPerformed(
-                new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
-                "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
-                        + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue + "}}}]}");
     }
 
     private void thenResponseBodyReportsRejectedPid(final String pid) {

@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
@@ -42,9 +43,9 @@ import org.junit.Test;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
-public class ApplyConfigurationsTest {
+public class UpdateConfigurationsAllOrNothingTest {
 
-    private static final String UNTRACKED_PID = "org.eclipse.kura.test.apply.untracked.component";
+    private static final String UNTRACKED_PID = "org.eclipse.kura.test.update.untracked.component";
     private static final String FACTORY_INSTANCE_PID = "applyFactoryInstance";
 
     private IsolatedConfigurationService isolated;
@@ -55,7 +56,7 @@ public class ApplyConfigurationsTest {
     public void validConfigurationsAreAllAppliedWithOneSnapshot() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
                 configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
 
@@ -71,7 +72,7 @@ public class ApplyConfigurationsTest {
     public void oneInvalidConfigurationRejectsTheWholeRequest() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 11)),
                 configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
 
@@ -85,7 +86,7 @@ public class ApplyConfigurationsTest {
     public void everyRejectedComponentIsReportedInTheOrderOfTheRequest() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")),
                 configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")),
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 0)));
@@ -99,7 +100,7 @@ public class ApplyConfigurationsTest {
     public void invalidFactoryInstanceRejectsTheWholeRequest() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
                 factoryConfiguration(FACTORY_INSTANCE_PID, 11));
 
@@ -113,7 +114,7 @@ public class ApplyConfigurationsTest {
     public void validFactoryInstanceIsCreatedAndSaved() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(factoryConfiguration(FACTORY_INSTANCE_PID, 7));
+        whenConfigurationsAreUpdated(factoryConfiguration(FACTORY_INSTANCE_PID, 7));
 
         thenNoExceptionWasThrown();
         thenFactoryInstanceCountIs(1);
@@ -126,7 +127,7 @@ public class ApplyConfigurationsTest {
         givenActivatedServiceWithInitialSnapshot();
         givenConfigAdminUpdateFailsFor(REQUIRED_PID);
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
                 configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
 
@@ -140,7 +141,7 @@ public class ApplyConfigurationsTest {
         givenActivatedServiceWithInitialSnapshot();
         givenConfigAdminUpdateFailsFor(REQUIRED_PID);
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 factoryConfiguration(FACTORY_INSTANCE_PID, 7),
                 configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
 
@@ -153,7 +154,7 @@ public class ApplyConfigurationsTest {
     public void noSnapshotIsTakenWhenItIsNotRequested() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreAppliedWithoutSnapshot(
+        whenConfigurationsAreUpdatedWithoutSnapshot(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)));
 
         thenNoExceptionWasThrown();
@@ -166,7 +167,7 @@ public class ApplyConfigurationsTest {
         givenActivatedServiceWithInitialSnapshot();
         givenConfigurationValidationDisabled();
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 11)),
                 configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
 
@@ -176,23 +177,24 @@ public class ApplyConfigurationsTest {
     }
 
     @Test
-    public void untrackedComponentIsRejectedWhenValidationIsDisabled() throws Throwable {
+    public void untrackedComponentIsReportedAndTheOthersAreAppliedWhenValidationIsDisabled() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
         givenConfigurationValidationDisabled();
 
-        whenConfigurationsAreApplied(
+        whenConfigurationsAreUpdated(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
                 configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
 
-        thenUpdateWasRejectedFor(UNTRACKED_PID);
-        thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, INT_DEFAULT);
+        thenPartialSuccessWasReported();
+        thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, 8);
+        thenOneSnapshotWasWritten();
     }
 
     @Test
     public void rejectionDoesNotDiscloseTheRejectedValues() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 4711)));
+        whenConfigurationsAreUpdated(configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 4711)));
 
         thenUpdateWasRejectedFor(VALIDATED_PID);
         thenRejectionNames(VALIDATED_PID);
@@ -204,7 +206,7 @@ public class ApplyConfigurationsTest {
     public void nullListIsRejectedWithInvalidParameter() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenNullListIsApplied();
+        whenNullListIsUpdated();
 
         thenKuraExceptionWasThrownWith(KuraErrorCode.INVALID_PARAMETER);
         thenNoSnapshotWasWritten();
@@ -214,7 +216,7 @@ public class ApplyConfigurationsTest {
     public void nullElementIsRejectedWithInvalidParameter() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
-        whenConfigurationsAreApplied(configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 9)), null);
+        whenConfigurationsAreUpdated(configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 9)), null);
 
         thenKuraExceptionWasThrownWith(KuraErrorCode.INVALID_PARAMETER);
         thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, INT_DEFAULT);
@@ -230,8 +232,9 @@ public class ApplyConfigurationsTest {
     }
 
     private void givenActivatedServiceWithInitialSnapshot() throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(ApplyConfigurationsTest.class).getBundleContext());
+        this.isolated =
+                new IsolatedConfigurationService(FrameworkUtil.getBundle(UpdateConfigurationsAllOrNothingTest.class)
+                        .getBundleContext());
         this.isolated.activate();
         this.isolated.getService().registerComponentConfiguration(VALIDATED_PID, VALIDATED_PID, null);
         this.isolated.getService().registerComponentConfiguration(REQUIRED_PID, REQUIRED_PID, null);
@@ -247,25 +250,25 @@ public class ApplyConfigurationsTest {
         this.isolated.failUpdatesFor(servicePid);
     }
 
-    private void whenConfigurationsAreApplied(final ComponentConfiguration... configurations) {
+    private void whenConfigurationsAreUpdated(final ComponentConfiguration... configurations) {
         try {
-            this.isolated.getService().applyConfigurations(Arrays.asList(configurations));
+            this.isolated.getService().updateConfigurations(Arrays.asList(configurations));
         } catch (final Throwable t) {
             this.caught = t;
         }
     }
 
-    private void whenConfigurationsAreAppliedWithoutSnapshot(final ComponentConfiguration... configurations) {
+    private void whenConfigurationsAreUpdatedWithoutSnapshot(final ComponentConfiguration... configurations) {
         try {
-            this.isolated.getService().applyConfigurations(Arrays.asList(configurations), false);
+            this.isolated.getService().updateConfigurations(Arrays.asList(configurations), false);
         } catch (final Throwable t) {
             this.caught = t;
         }
     }
 
-    private void whenNullListIsApplied() {
+    private void whenNullListIsUpdated() {
         try {
-            this.isolated.getService().applyConfigurations(null, true);
+            this.isolated.getService().updateConfigurations(null, true);
         } catch (final Throwable t) {
             this.caught = t;
         }
@@ -286,6 +289,12 @@ public class ApplyConfigurationsTest {
                 this.caught instanceof KuraConfigurationUpdateException);
         assertEquals(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED, ((KuraException) this.caught).getCode());
         assertEquals(Arrays.asList(pids), ((KuraConfigurationUpdateException) this.caught).getFailedPids());
+    }
+
+    private void thenPartialSuccessWasReported() {
+        assertTrue(
+                "Expected KuraPartialSuccessException, got " + this.caught,
+                this.caught instanceof KuraPartialSuccessException);
     }
 
     private void thenRejectionNames(final String text) {

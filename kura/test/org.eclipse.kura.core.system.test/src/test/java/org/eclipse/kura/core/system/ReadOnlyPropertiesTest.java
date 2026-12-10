@@ -263,7 +263,8 @@ public class ReadOnlyPropertiesTest {
     public void loadFromInputStreamIsRejected() {
         givenReadOnlyProperties();
 
-        whenAttemptingTo(() -> this.readOnly.load(new ByteArrayInputStream("z=x".getBytes(StandardCharsets.ISO_8859_1))));
+        whenAttemptingTo(
+                () -> this.readOnly.load(new ByteArrayInputStream("z=x".getBytes(StandardCharsets.ISO_8859_1))));
 
         thenModificationIsRejected();
     }

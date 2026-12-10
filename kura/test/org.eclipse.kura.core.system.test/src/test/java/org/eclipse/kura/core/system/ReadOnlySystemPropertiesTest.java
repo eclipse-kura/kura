@@ -128,7 +128,8 @@ public class ReadOnlySystemPropertiesTest {
         givenNoExecutorInteractionsRecorded();
 
         whenAttemptingTo(() -> this.kuraProperties.remove(SystemService.KEY_COMMAND_USER));
-        whenAttemptingTo(() -> this.kuraProperties.put(SystemService.KEY_COMMAND_USER + ".provider", "touch /tmp/injected"));
+        whenAttemptingTo(
+                () -> this.kuraProperties.put(SystemService.KEY_COMMAND_USER + ".provider", "touch /tmp/injected"));
 
         thenModificationsAreRejected(2);
         thenCommandUserIs("kuraadmin");

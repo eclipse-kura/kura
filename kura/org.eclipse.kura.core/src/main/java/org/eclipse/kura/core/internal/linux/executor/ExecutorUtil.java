@@ -55,15 +55,26 @@ public class ExecutorUtil {
     private static final String FAILED_TO_GET_PID_MESSAGE = "Failed to get pid for command '{}'";
     private static final File TEMP_DIR = new File(System.getProperty("java.io.tmpdir"));
     private static final String DEFAULT_COMMAND_USERNAME = "kura";
+    private static final int DEFAULT_TIMEOUT_GRACE_SECONDS = 5;
+    private static final long DEFAULT_OUTPUT_DRAIN_MILLIS = 10000L;
+    private static final long HELPER_TIMEOUT_MILLIS = 10000L;
 
     private String commandUsername;
+    private final int timeoutGraceSeconds;
+    private final long outputDrainMillis;
 
     public ExecutorUtil() {
-        this.commandUsername = DEFAULT_COMMAND_USERNAME;
+        this(DEFAULT_COMMAND_USERNAME);
     }
 
     public ExecutorUtil(String commandUsername) {
+        this(commandUsername, DEFAULT_TIMEOUT_GRACE_SECONDS, DEFAULT_OUTPUT_DRAIN_MILLIS);
+    }
+
+    protected ExecutorUtil(String commandUsername, int timeoutGraceSeconds, long outputDrainMillis) {
         this.commandUsername = commandUsername;
+        this.timeoutGraceSeconds = timeoutGraceSeconds;
+        this.outputDrainMillis = outputDrainMillis;
     }
 
     public String getCommandUsername() {
@@ -86,12 +97,12 @@ public class ExecutorUtil {
 
     public CommandStatus executePrivileged(Command command) {
         CommandLine commandLine = buildPrivilegedCommand(command);
-        return executeSync(command, commandLine, false);
+        return executeSync(command, commandLine, usesTimeoutCommand(command));
     }
 
     public void executePrivileged(Command command, Consumer<CommandStatus> callback) {
         CommandLine commandLine = buildPrivilegedCommand(command);
-        executeAsync(command, commandLine, callback, false);
+        executeAsync(command, commandLine, callback, usesTimeoutCommand(command));
     }
 
     public boolean stopUnprivileged(Pid pid, Signal signal) {
@@ -141,15 +152,9 @@ public class ExecutorUtil {
         String pidString = ((Integer) pid.getPid()).toString();
         String psCommand = "ps -p " + pidString;
         CommandLine commandLine = CommandLine.parse(psCommand);
-        Executor executor = getExecutor();
-
         final ByteArrayOutputStream out = createStream();
         final ByteArrayOutputStream err = createStream();
-        final PumpStreamHandler handler = new PumpStreamHandler(out, err);
-
-        executor.setStreamHandler(handler);
-        executor.setWorkingDirectory(TEMP_DIR);
-        executor.setExitValue(0);
+        Executor executor = configureHelperExecutor(out, err);
         int exitValue;
         try {
             exitValue = executor.execute(commandLine);
@@ -157,7 +162,15 @@ public class ExecutorUtil {
                 isRunning = true;
             }
         } catch (IOException e) {
-            logger.warn("Failed to check if process with pid {} is running", pidString);
+            if (isHelperTimedOut(executor)) {
+                logger.warn(
+                        "Command {} did not complete within {} ms, reporting process with pid {} as not running",
+                        commandLine,
+                        HELPER_TIMEOUT_MILLIS,
+                        pidString);
+            } else {
+                logger.warn("Failed to check if process with pid {} is running", pidString);
+            }
         }
         return isRunning;
     }
@@ -170,25 +183,43 @@ public class ExecutorUtil {
         Map<String, Pid> pids = new HashMap<>();
         CommandLine psCommandLine = new CommandLine("ps");
         psCommandLine.addArgument("-ax");
-        Executor executor = getExecutor();
-
         final ByteArrayOutputStream out = createStream();
         final ByteArrayOutputStream err = createStream();
-        final PumpStreamHandler handler = new PumpStreamHandler(out, err);
-
-        executor.setStreamHandler(handler);
-        executor.setWorkingDirectory(TEMP_DIR);
-        executor.setExitValue(0);
+        Executor executor = configureHelperExecutor(out, err);
         int exitValue = 1;
         try {
             exitValue = executor.execute(psCommandLine);
         } catch (IOException e) {
-            logger.debug(FAILED_TO_GET_PID_MESSAGE, commandLine, e);
+            if (isHelperTimedOut(executor)) {
+                logger.warn(
+                        "Command {} did not complete within {} ms, reporting no pids for command '{}'",
+                        psCommandLine,
+                        HELPER_TIMEOUT_MILLIS,
+                        String.join(" ", commandLine));
+            } else {
+                logger.debug(FAILED_TO_GET_PID_MESSAGE, commandLine, e);
+            }
         }
         if (exitValue == 0) {
             pids = parsePids(out, commandLine);
         }
         return pids;
+    }
+
+    private Executor configureHelperExecutor(ByteArrayOutputStream out, ByteArrayOutputStream err) {
+        Executor executor = getExecutor();
+        final PumpStreamHandler handler = new PumpStreamHandler(out, err);
+        handler.setStopTimeout(HELPER_TIMEOUT_MILLIS);
+        executor.setStreamHandler(handler);
+        executor.setWatchdog(new ExecuteWatchdog(HELPER_TIMEOUT_MILLIS));
+        executor.setWorkingDirectory(TEMP_DIR);
+        executor.setExitValue(0);
+        return executor;
+    }
+
+    private static boolean isHelperTimedOut(Executor executor) {
+        ExecuteWatchdog watchdog = executor.getWatchdog();
+        return watchdog != null && watchdog.killedProcess();
     }
 
     public static void requireNonNullArgument(Object argument, String name) {
@@ -269,11 +300,7 @@ public class ExecutorUtil {
 
     private Executor configureExecutor(Command command) {
         Executor executor = getExecutor();
-        int timeout = command.getTimeout();
-        ExecuteWatchdog watchdog = timeout <= 0
-                ? new ExecuteWatchdog(ExecuteWatchdog.INFINITE_TIMEOUT)
-                : new ExecuteWatchdog(timeout * 1000L);
-        executor.setWatchdog(watchdog);
+        executor.setWatchdog(new ExecuteWatchdog(ExecuteWatchdog.INFINITE_TIMEOUT));
 
         OutputStream out = command.getOutputStream();
         OutputStream err = command.getErrorStream();
@@ -288,6 +315,7 @@ public class ExecutorUtil {
         } else {
             handler = new FlushPumpStreamHandler(new NullOutputStream(), new NullOutputStream(), in);
         }
+        handler.setOutputDrainTimeout(this.outputDrainMillis);
         executor.setStreamHandler(handler);
 
         String directory = command.getDirectory();
@@ -340,7 +368,7 @@ public class ExecutorUtil {
 
     private CommandLine buildUnprivilegedCommand(Command command) {
         // Build the command as follows:
-        // su <command_user> -c "VARS... timeout -s <signal> <timeout> <command>"
+        // su <command_user> -c "VARS... timeout -k <grace> -s <signal> <timeout> <command>"
         // When the command is executed in a shell, <command> is replaced by /bin/sh -c '<command>'
         // The timeout command is added because the commons-exec doesn't allow to set the signal to send for killing a
         // process after a timeout
@@ -354,12 +382,7 @@ public class ExecutorUtil {
             env.entrySet().stream().forEach(entry -> c.add(entry.getKey() + "=" + entry.getValue()));
         }
 
-        if (usesTimeoutCommand(command)) {
-            c.add("timeout");
-            c.add("-s");
-            c.add(((LinuxSignal) command.getSignal()).name());
-            c.add(Integer.toString(command.getTimeout()));
-        }
+        addTimeoutCommand(c, command);
 
         if (command.isExecutedInAShell()) {
             c.add("/bin/sh");
@@ -373,6 +396,26 @@ public class ExecutorUtil {
         return commandLine;
     }
 
+    private void addTimeoutCommand(List<String> tokens, Command command) {
+        if (usesTimeoutCommand(command)) {
+            tokens.add("timeout");
+            tokens.add("-k");
+            tokens.add(Integer.toString(this.timeoutGraceSeconds));
+            tokens.add("-s");
+            tokens.add(signalName(command.getSignal()));
+            tokens.add(Integer.toString(command.getTimeout()));
+        }
+    }
+
+    private static String signalName(Signal signal) {
+        if (signal == null) {
+            return LinuxSignal.SIGTERM.name();
+        }
+        return signal instanceof LinuxSignal linuxSignal
+                ? linuxSignal.name()
+                : Integer.toString(signal.getSignalNumber());
+    }
+
     private static boolean usesTimeoutCommand(Command command) {
         return command.getTimeout() > 0;
     }
@@ -382,17 +425,18 @@ public class ExecutorUtil {
     }
 
     private CommandLine buildPrivilegedCommand(Command command) {
-        CommandLine commandLine;
+        List<String> tokens = new ArrayList<>();
+        addTimeoutCommand(tokens, command);
         if (command.isExecutedInAShell()) {
-            commandLine = new CommandLine("/bin/sh");
-            commandLine.addArgument("-c");
-            commandLine.addArgument(command.toString(), false);
+            tokens.add("/bin/sh");
+            tokens.add("-c");
+            tokens.add(command.toString());
         } else {
-            String[] tokens = command.getCommandLine();
-            commandLine = new CommandLine(tokens[0]);
-            for (int i = 1; i < tokens.length; i++) {
-                commandLine.addArgument(tokens[i], false);
-            }
+            tokens.addAll(Arrays.asList(command.getCommandLine()));
+        }
+        CommandLine commandLine = new CommandLine(tokens.get(0));
+        for (int i = 1; i < tokens.size(); i++) {
+            commandLine.addArgument(tokens.get(i), false);
         }
         return commandLine;
     }

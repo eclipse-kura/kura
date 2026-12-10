@@ -38,6 +38,7 @@ public class ExecutorUtilTimeoutTest {
 
     private static final int TIMEOUT_COMMAND_EXIT_VALUE = 124;
     private static final int SIGTERM_EXIT_VALUE = 143;
+    private static final int SIGKILL_EXIT_VALUE = 137;
     private static final int COMMAND_TIMEOUT_SECONDS = 5;
 
     private final DefaultExecutor executor = mock(DefaultExecutor.class);
@@ -75,6 +76,49 @@ public class ExecutorUtilTimeoutTest {
     public void privilegedTimeoutExitWithoutWatchdogKillIsNotTimedOut() {
         givenWatchdogKilledProcess(false);
         givenProcessExitsWith(TIMEOUT_COMMAND_EXIT_VALUE);
+
+        whenExecutedPrivileged();
+
+        thenTimedOutIs(false);
+    }
+
+    @Test
+    public void privilegedTimeoutExitWithCommandTimeoutIsTimedOut() {
+        givenCommandTimeout(COMMAND_TIMEOUT_SECONDS);
+        givenWatchdogKilledProcess(false);
+        givenProcessExitsWith(TIMEOUT_COMMAND_EXIT_VALUE);
+
+        whenExecutedPrivileged();
+
+        thenTimedOutIs(true);
+    }
+
+    @Test
+    public void privilegedAsyncKillExitWithCommandTimeoutIsTimedOut() {
+        givenCommandTimeout(COMMAND_TIMEOUT_SECONDS);
+        givenWatchdogKilledProcess(false);
+        givenProcessExitsWith(SIGKILL_EXIT_VALUE);
+
+        whenExecutedPrivilegedAsync();
+
+        thenTimedOutIs(true);
+    }
+
+    @Test
+    public void unprivilegedKillExitWithCommandTimeoutIsTimedOut() {
+        givenCommandTimeout(COMMAND_TIMEOUT_SECONDS);
+        givenWatchdogKilledProcess(false);
+        givenProcessExitsWith(SIGKILL_EXIT_VALUE);
+
+        whenExecutedUnprivileged();
+
+        thenTimedOutIs(true);
+    }
+
+    @Test
+    public void privilegedKillExitWithoutCommandTimeoutIsNotTimedOut() {
+        givenWatchdogKilledProcess(false);
+        givenProcessExitsWith(SIGKILL_EXIT_VALUE);
 
         whenExecutedPrivileged();
 

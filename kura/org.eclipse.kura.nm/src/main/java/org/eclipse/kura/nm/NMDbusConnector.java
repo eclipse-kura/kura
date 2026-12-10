@@ -93,6 +93,7 @@ public class NMDbusConnector {
     private static final long MAX_SCAN_TIME_SECONDS = 30L;
 
     private static NMDbusConnector instance;
+    private static int references;
     private final DBusConnection dbusConnection;
     private final NetworkManagerDbusWrapper networkManager;
     private final ModemManagerDbusWrapper modemManager;
@@ -112,25 +113,45 @@ public class NMDbusConnector {
         this.wpaSupplicant = new WpaSupplicantDbusWrapper(this.dbusConnection);
     }
 
-    public static synchronized NMDbusConnector getInstance() throws DBusException {
-        return getInstance(DBusConnection.getConnection(DBusConnection.DEFAULT_SYSTEM_BUS_ADDRESS));
+    public static synchronized NMDbusConnector acquire() throws DBusException {
+        if (Objects.isNull(instance)) {
+            instance = new NMDbusConnector(DBusConnection.getConnection(DBusConnection.DEFAULT_SYSTEM_BUS_ADDRESS));
+        }
+        references++;
+        return instance;
     }
 
-    public static synchronized void shutdown() {
+    static synchronized NMDbusConnector acquire(DBusConnection dbusConnection) throws DBusException {
+        if (Objects.isNull(instance)) {
+            instance = new NMDbusConnector(dbusConnection);
+        }
+        references++;
+        return instance;
+    }
+
+    public static synchronized void release() {
         if (Objects.isNull(instance)) {
             return;
         }
 
-        instance.dbusConnection.disconnect();
-        instance = null;
-    }
-
-    public static synchronized NMDbusConnector getInstance(DBusConnection dbusConnection) throws DBusException {
-        if (Objects.isNull(instance)) {
-            instance = new NMDbusConnector(dbusConnection);
+        references--;
+        if (references > 0) {
+            return;
         }
 
-        return instance;
+        instance.close();
+        instance = null;
+        references = 0;
+    }
+
+    private void close() {
+        try {
+            configurationEnforcementDisable();
+        } catch (DBusException | DBusExecutionException e) {
+            logger.warn("Cannot remove the configuration enforcement signal handlers", e);
+        }
+        this.dbusConnection.disconnect();
+        logger.info("NetworkManager DBus connection closed");
     }
 
     public DBusConnection getDbusConnection() {

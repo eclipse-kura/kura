@@ -15,6 +15,7 @@ package org.eclipse.kura.nm;
 
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -22,67 +23,120 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Method;
+import org.freedesktop.NetworkManager;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
 import org.freedesktop.dbus.interfaces.Properties;
+import org.freedesktop.networkmanager.Device;
 import org.junit.After;
 import org.junit.Test;
 
-public class NMDbusConnectorShutdownTest {
+public class NMDbusConnectorReferenceTest {
 
     private final DBusConnection dbusConnection = mockConnection();
     private NMDbusConnector connector;
+    private final DBusConnection newDbusConnection = mockConnection();
     private NMDbusConnector newConnector;
 
     @Test
-    public void shutdownDisconnectsTheDbusConnection() throws Exception {
-        givenConnector();
+    public void lastReleaseDisconnectsTheDbusConnection() throws Exception {
+        givenAcquiredConnector();
 
-        whenShutdown();
+        whenReleased();
 
         thenTheConnectionIsDisconnected();
     }
 
     @Test
-    public void shutdownReleasesTheInstance() throws Exception {
-        givenConnector();
+    public void releaseWithOtherReferencesKeepsTheDbusConnection() throws Exception {
+        givenAcquiredConnector();
+        givenAcquiredConnector();
 
-        whenShutdown();
-        whenAConnectorIsRequestedAgain();
+        whenReleased();
+        whenAConnectorIsAcquiredAgain();
+
+        thenTheConnectionIsNotDisconnected();
+        thenTheSameConnectorIsReturned();
+    }
+
+    @Test
+    public void everyReferenceMustBeReleasedToDisconnect() throws Exception {
+        givenAcquiredConnector();
+        givenAcquiredConnector();
+
+        whenReleased();
+        whenReleased();
+
+        thenTheConnectionIsDisconnected();
+    }
+
+    @Test
+    public void lastReleaseRemovesTheSignalHandlers() throws Exception {
+        givenAcquiredConnector();
+        givenConfigurationEnforcementEnabled();
+
+        whenReleased();
+
+        thenTheSignalHandlersAreRemoved();
+    }
+
+    @Test
+    public void acquireAfterTheLastReleaseCreatesANewConnector() throws Exception {
+        givenAcquiredConnector();
+
+        whenReleased();
+        whenAConnectorIsAcquiredAgain();
 
         thenANewConnectorIsCreated();
     }
 
     @Test
-    public void shutdownWithoutAConnectorDoesNothing() throws Exception {
-        whenShutdown();
+    public void releaseWithoutAConnectorDoesNothing() {
+        whenReleased();
 
         thenTheConnectionIsNotDisconnected();
     }
 
     @Test
-    public void theConnectorIsSharedUntilShutdown() throws Exception {
-        givenConnector();
+    public void anExtraReleaseDoesNotCloseTheNextConnector() throws Exception {
+        givenAcquiredConnector();
+        givenReleased();
+        givenReleased();
 
-        whenAConnectorIsRequestedAgain();
+        whenAConnectorIsAcquiredAgain();
+        whenAConnectorIsAcquiredAgain();
+        whenReleased();
 
-        thenTheSameConnectorIsReturned();
+        thenTheNewConnectionIsNotDisconnected();
     }
 
     @After
     public void tearDown() {
-        NMDbusConnector.shutdown();
+        for (int i = 0; i < 3; i++) {
+            NMDbusConnector.release();
+        }
     }
 
-    private void givenConnector() throws Exception {
-        this.connector = NMDbusConnector.getInstance(this.dbusConnection);
+    private void givenAcquiredConnector() throws Exception {
+        this.connector = NMDbusConnector.acquire(this.dbusConnection);
     }
 
-    private void whenShutdown() {
-        NMDbusConnector.shutdown();
+    private void givenConfigurationEnforcementEnabled() throws Exception {
+        final Method enable = NMDbusConnector.class.getDeclaredMethod("configurationEnforcementEnable");
+        enable.setAccessible(true);
+        enable.invoke(this.connector);
     }
 
-    private void whenAConnectorIsRequestedAgain() throws Exception {
-        this.newConnector = NMDbusConnector.getInstance(mockConnection());
+    private void givenReleased() {
+        whenReleased();
+    }
+
+    private void whenReleased() {
+        NMDbusConnector.release();
+    }
+
+    private void whenAConnectorIsAcquiredAgain() throws Exception {
+        this.newConnector = NMDbusConnector.acquire(this.newDbusConnection);
     }
 
     private void thenTheConnectionIsDisconnected() {
@@ -91,6 +145,15 @@ public class NMDbusConnectorShutdownTest {
 
     private void thenTheConnectionIsNotDisconnected() {
         verify(this.dbusConnection, never()).disconnect();
+    }
+
+    private void thenTheNewConnectionIsNotDisconnected() {
+        verify(this.newDbusConnection, never()).disconnect();
+    }
+
+    private void thenTheSignalHandlersAreRemoved() throws Exception {
+        verify(this.dbusConnection).removeSigHandler(eq(Device.StateChanged.class), any());
+        verify(this.dbusConnection).removeSigHandler(eq(NetworkManager.DeviceAdded.class), any());
     }
 
     private void thenANewConnectorIsCreated() {

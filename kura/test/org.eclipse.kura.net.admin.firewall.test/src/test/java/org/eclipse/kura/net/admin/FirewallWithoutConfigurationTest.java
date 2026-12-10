@@ -16,6 +16,7 @@ package org.eclipse.kura.net.admin;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,7 +32,7 @@ import org.junit.Test;
 import org.osgi.service.component.ComponentContext;
 import org.osgi.service.event.EventAdmin;
 
-public class FirewallActivationWithoutConfigurationTest {
+public class FirewallWithoutConfigurationTest {
 
     private final EventAdmin eventAdmin = mock(EventAdmin.class);
     private final Map<String, Object> properties = new HashMap<>();
@@ -82,6 +83,42 @@ public class FirewallActivationWithoutConfigurationTest {
         thenTheRulesAreReplaced();
     }
 
+    @Test
+    public void activationWithOnlyIPv6PropertiesKeepsTheCurrentIPv4Rules() throws Exception {
+        givenIPv4FirewallService();
+        givenComponentPropertiesOnly();
+        givenProperty("firewall.ipv6.open.ports", "");
+
+        whenActivated();
+
+        thenTheRulesAreNotReplaced();
+        thenNoChangeEventIsPosted();
+    }
+
+    @Test
+    public void updateWithoutConfigurationKeepsTheCurrentRules() throws Exception {
+        givenIPv4FirewallService();
+        givenComponentPropertiesOnly();
+        givenProperty("firewall.open.ports", "");
+        givenActivated();
+
+        whenUpdatedWithComponentPropertiesOnly();
+
+        thenTheRulesAreReplacedOnlyOnActivation();
+    }
+
+    @Test
+    public void updateWithoutConfigurationKeepsTheCurrentIPv6Rules() throws Exception {
+        givenIPv6FirewallService();
+        givenComponentPropertiesOnly();
+        givenProperty("firewall.ipv6.open.ports", "");
+        givenActivated();
+
+        whenUpdatedWithComponentPropertiesOnly();
+
+        thenTheRulesAreReplacedOnlyOnActivation();
+    }
+
     private void givenIPv4FirewallService() {
         final LinuxFirewall mockFirewall = mock(LinuxFirewall.class);
         this.linuxFirewall = mockFirewall;
@@ -120,6 +157,10 @@ public class FirewallActivationWithoutConfigurationTest {
         this.properties.put(key, value);
     }
 
+    private void givenActivated() {
+        whenActivated();
+    }
+
     private void whenActivated() {
         final ComponentContext componentContext = mock(ComponentContext.class);
         final Dictionary<String, Object> componentProperties = new Hashtable<>();
@@ -129,12 +170,26 @@ public class FirewallActivationWithoutConfigurationTest {
         this.firewallService.activate(componentContext, this.properties);
     }
 
+    private void whenUpdatedWithComponentPropertiesOnly() {
+        final Map<String, Object> componentProperties = new HashMap<>();
+        componentProperties.put("kura.service.pid", "firewall");
+        componentProperties.put("component.name", "firewall");
+        componentProperties.put("component.id", 42L);
+
+        this.firewallService.updated(componentProperties);
+    }
+
     private void thenTheRulesAreNotReplaced() throws Exception {
         verify(this.linuxFirewall, never()).deleteAllLocalRules();
     }
 
     private void thenTheRulesAreReplaced() throws Exception {
         verify(this.linuxFirewall).deleteAllLocalRules();
+    }
+
+    private void thenTheRulesAreReplacedOnlyOnActivation() throws Exception {
+        verify(this.linuxFirewall, times(1)).deleteAllLocalRules();
+        verify(this.eventAdmin, times(1)).postEvent(any());
     }
 
     private void thenNoChangeEventIsPosted() {

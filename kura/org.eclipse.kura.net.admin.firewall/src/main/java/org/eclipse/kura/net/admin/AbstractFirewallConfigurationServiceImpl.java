@@ -67,19 +67,16 @@ public abstract class AbstractFirewallConfigurationServiceImpl<U extends IPAddre
         logger.info("Activating FirewallConfigurationService...");
 
         this.firewall = getLinuxFirewall();
-
-        if (hasFirewallConfiguration(properties)) {
-            updated(properties);
-        } else {
-            logger.warn("The firewall has no configuration: the current firewall rules are kept");
-        }
+        updated(properties);
 
         logger.info("Activating FirewallConfigurationService... Done.");
     }
 
-    private static boolean hasFirewallConfiguration(final Map<String, Object> properties) {
-        return properties != null && properties.keySet().stream().anyMatch(key -> key.startsWith("firewall."));
+    private boolean hasFirewallConfiguration(final Map<String, Object> properties) {
+        return properties != null && getFirewallPropertyNames().stream().anyMatch(properties::containsKey);
     }
+
+    protected abstract List<String> getFirewallPropertyNames();
 
     protected void deactivate(ComponentContext componentContext) {
         logger.info("Deactivating FirewallConfigurationService...");
@@ -87,6 +84,11 @@ public abstract class AbstractFirewallConfigurationServiceImpl<U extends IPAddre
     }
 
     public synchronized void updated(Map<String, Object> properties) {
+        if (!hasFirewallConfiguration(properties)) {
+            logger.warn("The firewall has no configuration: the current firewall rules are kept");
+            return;
+        }
+
         if (logger.isDebugEnabled()) {
             logger.debug("updated()");
             for (Entry<String, Object> entry : properties.entrySet()) {

@@ -541,7 +541,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         List<ComponentConfiguration> configs = buildCurrentConfiguration(null);
 
-        return saveSnapshot(configs);
+        return createSnapshot(configs);
     }
 
     @Override
@@ -565,29 +565,22 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     public void rollback(long id) throws KuraException {
         logger.info("Rolling back to snapshot {}...", id);
 
-        List<Throwable> causes = new ArrayList<>();
-        final Map<String, ComponentConfiguration> snapshotConfigs = getSnapshotConfigs(id);
-        final Map<String, Configuration> currentConfigs = getCurrentConfigs();
-        Iterator<Entry<String, Configuration>> currentConfigsIterator = currentConfigs.entrySet().iterator();
+        final Map<String, ComponentConfiguration> snapshotConfigs = loadSnapshotConfigsByPid(id);
+        final Map<String, Configuration> configAdminConfigs = loadConfigAdminConfigsByPid();
+        final List<Throwable> failures = new ArrayList<>();
 
-        while (currentConfigsIterator.hasNext()) {
-            manageCurrentConfigs(causes, snapshotConfigs, currentConfigsIterator);
-        }
-
-        for (final ComponentConfiguration snapshotConfig : snapshotConfigs.values()) {
-            manageSnapshotConfigs(causes, currentConfigs, snapshotConfig);
-        }
+        deleteFactoryInstancesNotInSnapshot(failures, snapshotConfigs, configAdminConfigs);
+        resetSingletonsNotInSnapshotToDefaults(failures, snapshotConfigs, configAdminConfigs);
+        applySnapshotConfigs(failures, snapshotConfigs, configAdminConfigs);
 
         this.pendingDeletePids.clear();
 
-        if (!causes.isEmpty()) {
-            throw new KuraPartialSuccessException("Rollback", causes);
+        if (!failures.isEmpty()) {
+            throw new KuraPartialSuccessException("Rollback", failures);
         }
 
-        final SortedSet<Long> snapshotIds = getSnapshotsInternal();
-
-        if (snapshotIds.isEmpty() || id != snapshotIds.last()) {
-            saveSnapshot(snapshotConfigs.values());
+        if (!isLatestSnapshot(id)) {
+            createSnapshot(snapshotConfigs.values());
         }
 
     }
@@ -780,7 +773,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<Throwable> causes = new ArrayList<>();
         List<ComponentConfiguration> configs = buildCurrentConfiguration(configsToUpdate);
 
-        updateConfigurationInternal(configsToUpdate, configs, causes);
+        updateExistingConfigurations(configsToUpdate, configs, causes);
 
         // this step creates any not yet existing factory configuration present in configsToUpdate
         for (ComponentConfiguration config : configsToUpdate) {
@@ -802,8 +795,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             }
         }
 
-        if (takeSnapshot && configs != null && !configs.isEmpty()) {
-            saveSnapshot(configs);
+        if (takeSnapshot && !configs.isEmpty()) {
+            createSnapshot(configs);
         }
 
         if (!causes.isEmpty()) {
@@ -811,7 +804,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void updateConfigurationInternal(List<ComponentConfiguration> configsToUpdate,
+    private void updateExistingConfigurations(List<ComponentConfiguration> configsToUpdate,
             List<ComponentConfiguration> configs, List<Throwable> causes) {
         for (ComponentConfiguration config : configs) {
             for (ComponentConfiguration configToUpdate : configsToUpdate) {
@@ -1022,35 +1015,34 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private long saveSnapshot(Collection<? extends ComponentConfiguration> configs) throws KuraException {
-        List<ComponentConfiguration> configsToSave = configs.stream()
+    private long createSnapshot(Collection<? extends ComponentConfiguration> configs) throws KuraException {
+        final long sid = nextSnapshotId();
+        writeSnapshot(sid, toSnapshotContent(configs));
+        garbageCollectionOldSnapshots();
+        return sid;
+    }
+
+    private long nextSnapshotId() throws KuraException {
+        final long now = new Date().getTime();
+        final SortedSet<Long> snapshotIds = (SortedSet<Long>) getSnapshots();
+
+        if (snapshotIds == null || snapshotIds.isEmpty() || now > snapshotIds.last()) {
+            return now;
+        }
+
+        final long latestId = snapshotIds.last();
+        logger.warn("Snapshot ID: {} is in the past. Adjusting ID to: {} + 1", now, latestId);
+        return latestId + 1;
+    }
+
+    private static XmlComponentConfigurations toSnapshotContent(Collection<? extends ComponentConfiguration> configs) {
+        final List<ComponentConfiguration> configsToSave = configs.stream()
                 .map(cc -> new ComponentConfigurationImpl(cc.getPid(), null, cc.getConfigurationProperties()))
                 .collect(Collectors.toList());
 
-        // Build the XML structure
-        XmlComponentConfigurations conf = new XmlComponentConfigurations();
-        conf.setConfigurations(configsToSave);
-
-        // Write it to disk: marshall
-        long sid = new Date().getTime();
-
-        // Do not save the snapshot in the past
-        SortedSet<Long> snapshotIDs = (SortedSet<Long>) getSnapshots();
-        if (snapshotIDs != null && !snapshotIDs.isEmpty()) {
-            Long lastestID = snapshotIDs.last();
-
-            if (lastestID != null && sid <= lastestID) {
-                logger.warn("Snapshot ID: {} is in the past. Adjusting ID to: {} + 1", sid, lastestID);
-                sid = lastestID + 1;
-            }
-        }
-
-        // Write snapshot
-        writeSnapshot(sid, conf);
-
-        // Garbage Collector for number of Snapshots Saved
-        garbageCollectionOldSnapshots();
-        return sid;
+        final XmlComponentConfigurations content = new XmlComponentConfigurations();
+        content.setConfigurations(configsToSave);
+        return content;
     }
 
     private void writeSnapshot(long sid, XmlComponentConfigurations conf) throws KuraException {
@@ -1796,54 +1788,90 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void manageSnapshotConfigs(List<Throwable> causes, final Map<String, Configuration> currentConfigs,
-            final ComponentConfiguration snapshotConfig) {
-        final Optional<Configuration> optionalCurrentConfig = Optional
-                .ofNullable(currentConfigs.get(snapshotConfig.getPid()));
+    private void applySnapshotConfigs(
+            final List<Throwable> failures,
+            final Map<String, ComponentConfiguration> snapshotConfigs,
+            final Map<String, Configuration> configAdminConfigs) {
+        for (final ComponentConfiguration snapshotConfig : snapshotConfigs.values()) {
+            final Optional<Configuration> optionalCurrentConfig =
+                    Optional.ofNullable(configAdminConfigs.get(snapshotConfig.getPid()));
 
-        try {
-            logger.info("Processing configuration rollback for component with pid {}...", snapshotConfig.getPid());
-            rollbackConfigurationInternal(snapshotConfig, optionalCurrentConfig);
-        } catch (IOException e) {
-            logger.warn("Failed to rollback configuration for pid {}", snapshotConfig.getPid(), e);
-            causes.add(e);
+            try {
+                logger.info("Processing configuration rollback for component with pid {}...", snapshotConfig.getPid());
+                rollbackConfigurationInternal(snapshotConfig, optionalCurrentConfig);
+            } catch (IOException e) {
+                logger.warn("Failed to rollback configuration for pid {}", snapshotConfig.getPid(), e);
+                failures.add(e);
+            }
         }
     }
 
-    private void manageCurrentConfigs(List<Throwable> causes, final Map<String, ComponentConfiguration> snapshotConfigs,
-            Iterator<Entry<String, Configuration>> currentConfigsIterator) {
-        final Entry<String, Configuration> currentConfigEntry = currentConfigsIterator.next();
-        final Optional<ComponentConfiguration> optionalSnapshotConfig = Optional
-                .ofNullable(snapshotConfigs.get(currentConfigEntry.getKey()));
+    private void deleteFactoryInstancesNotInSnapshot(
+            final List<Throwable> failures,
+            final Map<String, ComponentConfiguration> snapshotConfigs,
+            final Map<String, Configuration> configAdminConfigs) {
+        final Iterator<Entry<String, Configuration>> configAdminConfigsIterator =
+                configAdminConfigs.entrySet().iterator();
 
-        if (!isFactoryComponent(currentConfigEntry)) {
+        while (configAdminConfigsIterator.hasNext()) {
+            final Entry<String, Configuration> currentConfigEntry = configAdminConfigsIterator.next();
 
-            if (!optionalSnapshotConfig.isPresent() && this.allActivatedPids.contains(currentConfigEntry.getKey())) {
+            if (isFactoryComponent(currentConfigEntry)
+                    && !isSameFactoryInstanceInSnapshot(currentConfigEntry, snapshotConfigs)) {
+                try {
+                    deleteFactoryComponent(configAdminConfigsIterator, currentConfigEntry);
+                } catch (IOException e) {
+                    logger.warn("Failed to delete configuration {}", currentConfigEntry.getKey(), e);
+                    failures.add(e);
+                }
+            }
+        }
+    }
+
+    private void resetSingletonsNotInSnapshotToDefaults(
+            final List<Throwable> failures,
+            final Map<String, ComponentConfiguration> snapshotConfigs,
+            final Map<String, Configuration> configAdminConfigs) {
+        for (final Entry<String, Configuration> currentConfigEntry : configAdminConfigs.entrySet()) {
+            final String pid = currentConfigEntry.getKey();
+
+            if (!isFactoryComponent(currentConfigEntry)
+                    && !snapshotConfigs.containsKey(pid)
+                    && this.allActivatedPids.contains(pid)) {
                 try {
                     rollbackToDefaultConfig(currentConfigEntry);
                 } catch (IOException e) {
-                    logger.warn("Failed to revert to factory configuration {}", currentConfigEntry.getKey(), e);
-                    causes.add(e);
+                    logger.warn("Failed to revert to factory configuration {}", pid, e);
+                    failures.add(e);
                 }
-            }
-
-        } else if (!optionalSnapshotConfig.isPresent() || !Objects.equals(currentConfigEntry.getValue().getFactoryPid(),
-                optionalSnapshotConfig.get().getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID))) {
-
-            try {
-                deleteFactoryComponent(currentConfigsIterator, currentConfigEntry);
-            } catch (IOException e) {
-                logger.warn("Failed to delete configuration {}", currentConfigEntry.getKey(), e);
-                causes.add(e);
             }
         }
     }
 
-    private void rollbackConfigurationInternal(final ComponentConfiguration snapshotConfig,
-            final Optional<Configuration> existingConfig) throws IOException {
-        final Optional<String> factoryPid = Optional
-                .ofNullable(snapshotConfig.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID))
-                .filter(String.class::isInstance).map(String.class::cast);
+    private boolean isSameFactoryInstanceInSnapshot(
+            final Entry<String, Configuration> currentConfigEntry,
+            final Map<String, ComponentConfiguration> snapshotConfigs) {
+        final ComponentConfiguration snapshotConfig = snapshotConfigs.get(currentConfigEntry.getKey());
+
+        return snapshotConfig != null
+                && Objects.equals(
+                        currentConfigEntry.getValue().getFactoryPid(),
+                        snapshotConfig.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID));
+    }
+
+    private boolean isLatestSnapshot(long id) {
+        final SortedSet<Long> snapshotIds = getSnapshotsInternal();
+
+        return !snapshotIds.isEmpty() && snapshotIds.last() == id;
+    }
+
+    private void rollbackConfigurationInternal(
+            final ComponentConfiguration snapshotConfig, final Optional<Configuration> existingConfig)
+            throws IOException {
+        final Optional<String> factoryPid = Optional.ofNullable(
+                        snapshotConfig.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID))
+                .filter(String.class::isInstance)
+                .map(String.class::cast);
 
         final Map<String, Object> result = snapshotConfig.getConfigurationProperties();
 
@@ -1909,23 +1937,24 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return currentConfigEntry.getValue().getFactoryPid() != null;
     }
 
-    private Map<String, Configuration> getCurrentConfigs() throws KuraException {
+    private Map<String, Configuration> loadConfigAdminConfigsByPid() throws KuraException {
 
-        Map<String, Configuration> currentConfigs = new HashMap<>();
+        Map<String, Configuration> configAdminConfigs = new HashMap<>();
 
         try {
             Configuration[] currentKuraServiceConfigs = this.configurationAdmin
                     .listConfigurations("(" + KURA_SERVICE_PID + "=*)");
 
             if (currentKuraServiceConfigs != null) {
-                currentConfigs = Arrays.stream(currentKuraServiceConfigs).filter(this::isKuraServicePidString)
+                configAdminConfigs = Arrays.stream(currentKuraServiceConfigs)
+                        .filter(this::isKuraServicePidString)
                         .collect(Collectors.toMap(this::getKuraServicePid, Function.identity()));
             }
 
         } catch (final IOException | InvalidSyntaxException e) {
             throw new KuraException(KuraErrorCode.IO_ERROR, e);
         }
-        return currentConfigs;
+        return configAdminConfigs;
     }
 
     private boolean isKuraServicePidString(Configuration config) {
@@ -1936,7 +1965,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return (String) config.getProperties().get(KURA_SERVICE_PID);
     }
 
-    private Map<String, ComponentConfiguration> getSnapshotConfigs(long id) throws KuraException {
+    private Map<String, ComponentConfiguration> loadSnapshotConfigsByPid(long id) throws KuraException {
         XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(id);
         List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
 

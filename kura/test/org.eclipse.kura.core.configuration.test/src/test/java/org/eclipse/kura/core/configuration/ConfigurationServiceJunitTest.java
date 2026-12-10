@@ -1960,7 +1960,7 @@ public class ConfigurationServiceJunitTest {
         XmlComponentConfigurations snapshot = prepareSnapshot();
         List<ComponentConfiguration> configs = snapshot.getConfigurations();
 
-        Long sid = (Long) TestUtil.invokePrivate(cs, "saveSnapshot", configs);
+        Long sid = (Long) TestUtil.invokePrivate(cs, "createSnapshot", configs);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
@@ -2044,7 +2044,7 @@ public class ConfigurationServiceJunitTest {
         BundleContext bundleContext = mock(BundleContext.class);
         TestUtil.setFieldValue(cs, "bundleContext", bundleContext);
 
-        Long sid = (Long) TestUtil.invokePrivate(cs, "saveSnapshot", configs);
+        Long sid = (Long) TestUtil.invokePrivate(cs, "createSnapshot", configs);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
@@ -2126,7 +2126,7 @@ public class ConfigurationServiceJunitTest {
         XmlComponentConfigurations snapshot = prepareSnapshot();
         List<ComponentConfiguration> configs = snapshot.getConfigurations();
 
-        Long sid = (Long) TestUtil.invokePrivate(cs, "saveSnapshot", configs);
+        Long sid = (Long) TestUtil.invokePrivate(cs, "createSnapshot", configs);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
@@ -2836,7 +2836,7 @@ public class ConfigurationServiceJunitTest {
 
         when(bundleMock.getResource(ArgumentMatchers.anyString())).thenThrow(new NullPointerException("test"));
 
-        Configuration[] configurations = new Configuration[] {};
+        Configuration[] configurations = {};
         ConfigurationAdmin cfgAdminMock = mock(ConfigurationAdmin.class);
         when(cfgAdminMock.listConfigurations(null)).thenReturn(configurations);
         when(cfgAdminMock.getConfiguration(ppid)).thenThrow(IOException.class);

@@ -522,7 +522,7 @@ public class ConfigurationServiceTest {
 
         whenUpdateConfigurations();
 
-        thenKuraExceptionOccurred(KuraErrorCode.PARTIAL_SUCCESS);
+        thenKuraExceptionOccurred(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
         thenSnapshotsIncreasedBy(0);
     }
 

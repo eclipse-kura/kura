@@ -62,7 +62,7 @@ public class CloudConfigurationPutValidationTest {
         }
 
         @Override
-        public synchronized void applyConfigurations(final List<ComponentConfiguration> configs) {
+        public synchronized void updateConfigurations(final List<ComponentConfiguration> configs) {
             CloudConfigurationPutValidationTest.this.updateApplied.countDown();
         }
 

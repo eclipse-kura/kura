@@ -119,7 +119,8 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
 
         whenUpdateIsRequestedWith("STRING", "\"20\"");
 
-        thenResponseCodeIs(500);
+        thenResponseCodeIs(400);
+        thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
         thenPoolMaxSizeIs(this.initialPoolMaxSize);
         thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
         thenNoSnapshotIsTaken();
@@ -130,31 +131,6 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         givenCurrentPoolMaxSize();
 
         whenUpdateIsRequestedWith("INTEGER", "20");
-
-        thenRequestSucceeds();
-        thenPoolMaxSizeIs(20);
-        thenConfigurationAdminHoldsInteger(20);
-    }
-
-    @Test
-    public void numericStringForIntegerPropertyIsRejectedByApplyOverRest() throws Exception {
-        givenCurrentPoolMaxSize();
-        givenSnapshotsAreRemembered();
-
-        whenApplyIsRequestedWith("STRING", "\"20\"");
-
-        thenResponseCodeIs(400);
-        thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
-        thenPoolMaxSizeIs(this.initialPoolMaxSize);
-        thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
-        thenNoSnapshotIsTaken();
-    }
-
-    @Test
-    public void integerForIntegerPropertyIsAppliedByApplyOverRest() throws Exception {
-        givenCurrentPoolMaxSize();
-
-        whenApplyIsRequestedWith("INTEGER", "20");
 
         thenRequestSucceeds();
         thenPoolMaxSizeIs(20);
@@ -178,14 +154,6 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         whenRequestIsPerformed(
                 new MethodSpec("PUT"),
                 "/configurableComponents/configurations/_update",
-                "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
-                        + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue + "}}}]}");
-    }
-
-    private void whenApplyIsRequestedWith(final String type, final String jsonValue) {
-        whenRequestIsPerformed(
-                new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
                 "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
                         + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue + "}}}]}");
     }

@@ -307,17 +307,35 @@ public interface ConfigurationService {
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
      * <br>
      *
+     * <br>
+     * When strict configuration validation is enabled ({@code kura.configuration.validation=true}, the default), the
+     * update applies either all the configurations or none of them. Every configuration, merged with the current
+     * configuration of its Component, is validated against the ObjectClassDefinition associated to the Component
+     * before any of them is applied; for a SelfConfiguringComponent, only the values that differ from its current
+     * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
+     * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
+     * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
+     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
+     * this call are restored.
+     * <br>
+     * When strict configuration validation is disabled, the configurations that can be stored are applied and the
+     * others are reported with a {@link org.eclipse.kura.KuraPartialSuccessException}.
+     * <br>
+     * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
+     * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
+     * that would create a factory instance whose PID already exists, is rejected. Callers that apply the content of a
+     * snapshot should leave out the configurations of the components that are no longer available.
+     *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
+     * @throws KuraConfigurationUpdateException
+     *             if strict validation is enabled and one or more components cannot be updated; no configuration is
+     *             applied
      * @throws KuraException
      *             if {@code configs}, any entry, its PID or its properties is {@code null}
-     *             ({@code INVALID_PARAMETER}), or if one or more components cannot be updated
-     *             (untracked PID, missing ObjectClassDefinition, validation or update failure)
-     * @deprecated since 3.0, use {@link #applyConfigurations(List)}, which applies either all the configurations or
-     *             none of them. This method applies the valid configurations and rejects the others with a
-     *             {@link org.eclipse.kura.KuraPartialSuccessException}.
+     *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more components cannot
+     *             be updated ({@link org.eclipse.kura.KuraPartialSuccessException})
      */
-    @Deprecated
     public void updateConfigurations(List<ComponentConfiguration> configs) throws KuraException;
 
     /**
@@ -335,86 +353,40 @@ public interface ConfigurationService {
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
      * <br>
      *
+     * <br>
+     * When strict configuration validation is enabled ({@code kura.configuration.validation=true}, the default), the
+     * update applies either all the configurations or none of them. Every configuration, merged with the current
+     * configuration of its Component, is validated against the ObjectClassDefinition associated to the Component
+     * before any of them is applied; for a SelfConfiguringComponent, only the values that differ from its current
+     * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
+     * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
+     * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
+     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
+     * this call are restored.
+     * <br>
+     * When strict configuration validation is disabled, the configurations that can be stored are applied and the
+     * others are reported with a {@link org.eclipse.kura.KuraPartialSuccessException}.
+     * <br>
+     * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
+     * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
+     * that would create a factory instance whose PID already exists, is rejected. Callers that apply the content of a
+     * snapshot should leave out the configurations of the components that are no longer available.
+     *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
      * @param takeSnapshot
      *            defines whether or not this configuration update should trigger a snapshot.
+     * @throws KuraConfigurationUpdateException
+     *             if strict validation is enabled and one or more components cannot be updated; no configuration is
+     *             applied
      * @throws KuraException
      *             if {@code configs}, any entry, its PID or its properties is {@code null}
-     *             ({@code INVALID_PARAMETER}), or if one or more components cannot be updated
-     *             (untracked PID, missing ObjectClassDefinition, validation or update failure)
+     *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more components cannot
+     *             be updated ({@link org.eclipse.kura.KuraPartialSuccessException})
      *
      * @since 1.0.8
-     * @deprecated since 3.0, use {@link #applyConfigurations(List, boolean)}, which applies either all the
-     *             configurations or none of them. This method applies the valid configurations and rejects the
-     *             others with a {@link org.eclipse.kura.KuraPartialSuccessException}.
      */
-    @Deprecated
     public void updateConfigurations(List<ComponentConfiguration> configs, boolean takeSnapshot) throws KuraException;
-
-    /**
-     * Updates the Configuration of the registered components and takes a snapshot, applying either all the
-     * configurations or none of them.
-     * <br>
-     * Every configuration, merged with the current configuration of its Component, is validated against the
-     * ObjectClassDefinition associated to the Component before any of them is applied; for a SelfConfiguringComponent,
-     * only the values that differ from its current configuration are validated. If a configuration does not pass the
-     * validation, or the component is not tracked or has no registered ObjectClassDefinition, no configuration is
-     * applied, no snapshot is taken and a {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid}
-     * of every rejected component. The reason of each rejection is logged. If a configuration cannot be stored, the
-     * configurations already applied by this call are restored.
-     * <br>
-     * A configuration whose properties contain {@code service.factoryPid} and whose PID is not
-     * tracked creates a new instance of that factory.
-     * <br>
-     * A configuration whose PID is not tracked and has no {@code service.factoryPid}, or that would create a factory
-     * instance whose PID already exists, rejects the whole request like an invalid one. Callers that apply the
-     * content of a snapshot should leave out the configurations of the components that are no longer available.
-     *
-     * @param configs
-     *            The list of ComponentConfiguration whose update is requested.
-     * @throws KuraConfigurationUpdateException
-     *             if one or more components cannot be updated; no configuration is applied
-     * @throws KuraException
-     *             if {@code configs}, any entry, its PID or its properties is {@code null}
-     *             ({@code INVALID_PARAMETER})
-     *
-     * @since 3.0
-     */
-    public void applyConfigurations(List<ComponentConfiguration> configs) throws KuraException;
-
-    /**
-     * Updates the Configuration of the registered components, applying either all the configurations or none of
-     * them.
-     * <br>
-     * Every configuration, merged with the current configuration of its Component, is validated against the
-     * ObjectClassDefinition associated to the Component before any of them is applied; for a SelfConfiguringComponent,
-     * only the values that differ from its current configuration are validated. If a configuration does not pass the
-     * validation, or the component is not tracked or has no registered ObjectClassDefinition, no configuration is
-     * applied, no snapshot is taken and a {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid}
-     * of every rejected component. The reason of each rejection is logged. If a configuration cannot be stored, the
-     * configurations already applied by this call are restored.
-     * <br>
-     * A configuration whose properties contain {@code service.factoryPid} and whose PID is not
-     * tracked creates a new instance of that factory.
-     * <br>
-     * A configuration whose PID is not tracked and has no {@code service.factoryPid}, or that would create a factory
-     * instance whose PID already exists, rejects the whole request like an invalid one. Callers that apply the
-     * content of a snapshot should leave out the configurations of the components that are no longer available.
-     *
-     * @param configs
-     *            The list of ComponentConfiguration whose update is requested.
-     * @param takeSnapshot
-     *            defines whether or not this configuration update should trigger a snapshot.
-     * @throws KuraConfigurationUpdateException
-     *             if one or more components cannot be updated; no configuration is applied
-     * @throws KuraException
-     *             if {@code configs}, any entry, its PID or its properties is {@code null}
-     *             ({@code INVALID_PARAMETER})
-     *
-     * @since 3.0
-     */
-    public void applyConfigurations(List<ComponentConfiguration> configs, boolean takeSnapshot) throws KuraException;
 
     /**
      * Returns the ID of all the snapshots taken by the ConfigurationService.

@@ -400,7 +400,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         encryptUpdateInputs(configs);
 
         try {
-            applyConfigurationsInternal(configs, takeSnapshot);
+            updateConfigurationsAllOrNothing(configs, takeSnapshot);
         } catch (KuraConfigurationUpdateException e) {
             throw getSingleCause(e);
         }
@@ -416,34 +416,21 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     // Don't perform internal calls to this method
     @Override
-    @Deprecated
     public synchronized void updateConfigurations(List<ComponentConfiguration> configsToUpdate) throws KuraException {
         updateConfigurations(configsToUpdate, true);
     }
 
     @Override
-    @Deprecated
     public synchronized void updateConfigurations(List<ComponentConfiguration> configsToUpdate, boolean takeSnapshot)
             throws KuraException { // don't call this method internally
         encryptUpdateInputs(configsToUpdate);
 
         // only encrypted properties are passed to internal methods
-        updateConfigurationsInternal(configsToUpdate, takeSnapshot);
-    }
-
-    @Override
-    public synchronized void applyConfigurations(List<ComponentConfiguration> configsToApply) throws KuraException {
-        encryptUpdateInputs(configsToApply);
-
-        applyConfigurationsInternal(configsToApply, true);
-    }
-
-    @Override
-    public synchronized void applyConfigurations(List<ComponentConfiguration> configsToApply, boolean takeSnapshot)
-            throws KuraException {
-        encryptUpdateInputs(configsToApply);
-
-        applyConfigurationsInternal(configsToApply, takeSnapshot);
+        if (isConfigurationValidationEnabled()) {
+            updateConfigurationsAllOrNothing(configsToUpdate, takeSnapshot);
+        } else {
+            updateConfigurationsPartially(configsToUpdate, takeSnapshot);
+        }
     }
 
     private void encryptUpdateInputs(final List<ComponentConfiguration> configs) throws KuraException {
@@ -919,7 +906,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     //
     // ----------------------------------------------------------------
 
-    private synchronized void updateConfigurationsInternal(
+    private synchronized void updateConfigurationsPartially(
             List<ComponentConfiguration> configsToUpdate, boolean takeSnapshot) throws KuraException {
         List<Throwable> causes = new ArrayList<>();
         Map<String, ComponentConfiguration> previousConfigs = new HashMap<>();
@@ -1024,7 +1011,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return -1;
     }
 
-    private synchronized void applyConfigurationsInternal(
+    private synchronized void updateConfigurationsAllOrNothing(
             final List<ComponentConfiguration> configsToApply, final boolean takeSnapshot) throws KuraException {
         rejectInvalid(configsToApply);
 

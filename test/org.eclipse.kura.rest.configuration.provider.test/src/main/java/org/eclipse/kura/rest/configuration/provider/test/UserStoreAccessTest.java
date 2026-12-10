@@ -199,33 +199,6 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     }
 
     @Test
-    public void nonAdminCannotApplyUserStore() {
-        givenIdentityWithPermissions(CONFIG_ONLY_USER, CONFIG_ONLY_PASSWORD, "rest.configuration");
-        givenCurrentUserStoreConfiguration();
-
-        whenRequestIsPerformed(
-                new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
-                "{\"configs\":[{\"pid\":\"" + USER_STORE_PID
-                        + "\",\"properties\":{\"users.config\":{\"type\":\"STRING\",\"value\":\"[]\"}}}],"
-                        + "\"takeSnapshot\":false}");
-
-        thenResponseCodeIs(403);
-        thenUserStoreConfigurationIsUnchanged();
-    }
-
-    @Test
-    public void adminCanApplyUserStore() {
-        givenAdminCredentials();
-        givenCurrentUserStoreConfiguration();
-
-        whenUserStoreIsAppliedWithCurrentValue();
-
-        thenRequestSucceeds();
-        thenUserStoreConfigurationIsUnchanged();
-    }
-
-    @Test
     public void adminCanUpdateUserStore() {
         givenAdminCredentials();
         givenCurrentUserStoreConfiguration();
@@ -323,17 +296,6 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
         whenRequestIsPerformed(
                 new MethodSpec("PUT"),
                 "/configurableComponents/configurations/_update",
-                "{\"configs\":[{\"pid\":\"" + USER_STORE_PID
-                        + "\",\"properties\":{\"users.config\":{\"type\":\"STRING\",\"value\":" + value
-                        + "}}}],\"takeSnapshot\":false}");
-    }
-
-    private void whenUserStoreIsAppliedWithCurrentValue() {
-        final String value =
-                Json.value((String) this.userStoreConfigBeforeRequest).toString();
-        whenRequestIsPerformed(
-                new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
                 "{\"configs\":[{\"pid\":\"" + USER_STORE_PID
                         + "\",\"properties\":{\"users.config\":{\"type\":\"STRING\",\"value\":" + value
                         + "}}}],\"takeSnapshot\":false}");

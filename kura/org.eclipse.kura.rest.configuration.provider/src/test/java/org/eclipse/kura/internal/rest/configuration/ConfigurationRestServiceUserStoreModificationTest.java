@@ -18,9 +18,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -243,10 +245,15 @@ public class ConfigurationRestServiceUserStoreModificationTest {
 
     private void thenNoConfigurationIsUpdated() throws KuraException {
         verify(this.configurationService, never()).updateConfiguration(anyString(), anyMap(), anyBoolean());
+        verify(this.configurationService, never()).updateConfigurations(anyList(), anyBoolean());
     }
 
     private void thenConfigurationIsUpdatedFor(final String pid) throws KuraException {
-        verify(this.configurationService).updateConfiguration(eq(pid), anyMap(), eq(false));
+        verify(this.configurationService)
+                .updateConfigurations(
+                        argThat(configs ->
+                                configs.size() == 1 && pid.equals(configs.get(0).getPid())),
+                        eq(false));
     }
 
     /*

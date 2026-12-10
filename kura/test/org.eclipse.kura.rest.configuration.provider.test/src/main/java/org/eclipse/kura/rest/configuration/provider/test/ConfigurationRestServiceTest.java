@@ -49,6 +49,7 @@ import java.util.stream.Collectors;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
@@ -453,8 +454,8 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
     }
 
     @Test
-    public void shouldNotTakeASnapshotWhenEveryUpdateIsRejected() throws KuraException {
-        givenMockUpdateConfigurationReturnException();
+    public void shouldReportThePartialFailuresWhenValidationIsDisabled() throws KuraException {
+        givenMockUpdateConfigurationsReportsPartialSuccess();
 
         whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update",
                 "{\"configs\":[" + "{\"pid\":\"foo\","
@@ -465,54 +466,42 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
     }
 
     @Test
-    public void shouldTakeASnapshotWhenAnUpdateIsApplied() throws KuraException {
-        givenMockSnapshotReturnOne(10);
-
-        whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update",
-                "{\"configs\":[" + "{\"pid\":\"foo\","
-                        + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}" + "}" + "]}");
-
-        thenRequestSucceeds();
-        thenSnapshotIsTaken();
-    }
-
-    @Test
-    public void shouldApplyEveryConfigurationOfTheRequestInOneCall() throws KuraException {
+    public void shouldUpdateEveryConfigurationOfTheRequestInOneCall() throws KuraException {
         whenRequestIsPerformed(
                 new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
+                "/configurableComponents/configurations/_update",
                 "{\"configs\":[" + "{\"pid\":\"foo\","
                         + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}},"
                         + "{\"pid\":\"bar\","
                         + "properties: {\"otherProp\":{\"type\":\"STRING\",\"value\":\"baz\"}}}" + "]}");
 
         thenRequestSucceeds();
-        thenConfigurationsAreAppliedTogether(true);
+        thenConfigurationsAreUpdatedTogether(true);
         thenAppliedPropertyIs("foo", "testProp", 15);
         thenAppliedPropertyIs("bar", "otherProp", "baz");
         thenNoComponentIsUpdatedOneByOne();
     }
 
     @Test
-    public void shouldApplyConfigurationsWithoutSnapshotWhenItIsNotRequested() throws KuraException {
+    public void shouldUpdateConfigurationsWithoutSnapshotWhenItIsNotRequested() throws KuraException {
         whenRequestIsPerformed(
                 new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
+                "/configurableComponents/configurations/_update",
                 "{\"configs\":[" + "{\"pid\":\"foo\","
                         + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}" + "],"
                         + "\"takeSnapshot\":false}");
 
         thenRequestSucceeds();
-        thenConfigurationsAreAppliedTogether(false);
+        thenConfigurationsAreUpdatedTogether(false);
     }
 
     @Test
     public void shouldReportTheRejectedPidsWhenTheConfigurationsAreRejected() throws KuraException {
-        givenMockApplyConfigurationsRejects("foo", "bar");
+        givenMockUpdateConfigurationsRejects("foo", "bar");
 
         whenRequestIsPerformed(
                 new MethodSpec("PUT"),
-                "/configurableComponents/configurations/_apply",
+                "/configurableComponents/configurations/_update",
                 "{\"configs\":[" + "{\"pid\":\"foo\","
                         + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}},"
                         + "{\"pid\":\"bar\","
@@ -525,11 +514,11 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
     }
 
     @Test
-    public void shouldRejectAnApplyRequestWithoutConfigurations() throws KuraException {
-        whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_apply", "{}");
+    public void shouldRejectAnUpdateRequestWithoutConfigurations() throws KuraException {
+        whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update", "{}");
 
         thenResponseCodeIs(400);
-        thenConfigurationsAreNeverApplied();
+        thenConfigurationsAreNeverUpdated();
     }
 
     @Test
@@ -1286,6 +1275,12 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         Mockito.doAnswer(configurationUpdateAnswer).when(configurationService).updateConfiguration(
                 ArgumentMatchers.any(),
                 ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+        Mockito.doAnswer(i -> {
+            final List<ComponentConfiguration> configs = i.getArgument(0, List.class);
+            configs.forEach(
+                    config -> this.receivedConfigsByPid.put(config.getPid(), config.getConfigurationProperties()));
+            return null;
+        }).when(configurationService).updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }
 
     private void thenResponseElementIs(final JsonValue expected, final JsonProjection projection) {
@@ -1505,28 +1500,29 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         when(configurationService.getSnapshot(snapshotId)).thenReturn(configs);
     }
 
-    private void givenMockUpdateConfigurationReturnException() throws KuraException {
-        Mockito.doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "testProp", "15", "invalid"))
-                .when(configurationService)
-                .updateConfiguration(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
-    }
-
     private void givenMockCreateFactoryConfigurationReturnException() throws KuraException {
         Mockito.doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "testProp", "15", "invalid"))
                 .when(configurationService).createFactoryConfiguration(ArgumentMatchers.any(), ArgumentMatchers.any(),
                         ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }
 
-    private void givenMockApplyConfigurationsRejects(final String... pids) throws KuraException {
+    private void givenMockUpdateConfigurationsReportsPartialSuccess() throws KuraException {
+        doThrow(new KuraPartialSuccessException("updateConfigurations",
+                Collections.singletonList(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "foo"))))
+                        .when(configurationService)
+                        .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+    }
+
+    private void givenMockUpdateConfigurationsRejects(final String... pids) throws KuraException {
         doThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), null))
                 .when(configurationService)
-                .applyConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }
 
     @SuppressWarnings("unchecked")
-    private void thenConfigurationsAreAppliedTogether(final boolean takeSnapshot) throws KuraException {
+    private void thenConfigurationsAreUpdatedTogether(final boolean takeSnapshot) throws KuraException {
         final ArgumentCaptor<List<ComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
-        Mockito.verify(configurationService).applyConfigurations(captor.capture(), ArgumentMatchers.eq(takeSnapshot));
+        Mockito.verify(configurationService).updateConfigurations(captor.capture(), ArgumentMatchers.eq(takeSnapshot));
         this.appliedConfigurations = captor.getValue();
     }
 
@@ -1544,9 +1540,9 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         Mockito.verify(configurationService, Mockito.never()).snapshot();
     }
 
-    private void thenConfigurationsAreNeverApplied() throws KuraException {
+    private void thenConfigurationsAreNeverUpdated() throws KuraException {
         Mockito.verify(configurationService, Mockito.never())
-                .applyConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }
 
     private void thenRejectedPidsAre(final String... expectedPids) {

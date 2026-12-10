@@ -51,9 +51,9 @@ public class UpdateConfigurationResultTest {
     private Throwable caught;
 
     @Test
-    public void updateConfigurationsReportsPartialSuccessAndKeepsPreviousValuesWhenConfigAdminUpdateFails()
-            throws Throwable {
+    public void updateConfigurationsReportsPartialSuccessWhenConfigAdminUpdateFailsAndValidationIsDisabled() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
+        givenConfigurationValidationDisabled();
         givenConfigAdminUpdateFailsFor(REQUIRED_PID);
 
         whenUpdateConfigurationsIsCalledWith(
@@ -67,8 +67,9 @@ public class UpdateConfigurationResultTest {
     }
 
     @Test
-    public void updateConfigurationsKeepsPreviousValuesWhenConfigAdminLookupFails() throws Throwable {
+    public void updateConfigurationsKeepsPreviousValuesWhenConfigAdminLookupFailsAndValidationIsDisabled() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
+        givenConfigurationValidationDisabled();
         givenConfigAdminLookupFailsAfterInitialReadsFor(REQUIRED_PID);
 
         whenUpdateConfigurationsIsCalledWith(
@@ -103,8 +104,9 @@ public class UpdateConfigurationResultTest {
     }
 
     @Test
-    public void updateConfigurationsReportsPartialSuccessWhenOneComponentIsUntracked() throws Throwable {
+    public void updateConfigurationsReportsPartialSuccessWhenOneComponentIsUntrackedAndValidationIsDisabled() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
+        givenConfigurationValidationDisabled();
 
         whenUpdateConfigurationsIsCalledWith(
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 6)),

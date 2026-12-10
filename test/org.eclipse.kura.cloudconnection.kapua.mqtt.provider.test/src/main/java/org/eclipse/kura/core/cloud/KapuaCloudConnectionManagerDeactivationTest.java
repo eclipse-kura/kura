@@ -14,7 +14,7 @@
 package org.eclipse.kura.core.cloud;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -28,7 +28,6 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
 import org.eclipse.kura.cloudconnection.request.RequestHandler;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerContext;
@@ -38,6 +37,7 @@ import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.message.KuraPayload;
 import org.eclipse.kura.system.SystemAdminService;
 import org.eclipse.kura.system.SystemService;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentMatchers;
@@ -50,27 +50,17 @@ public class KapuaCloudConnectionManagerDeactivationTest {
 
     private static final String CONTROL_PREFIX = "$EDC";
     private static final String APP_ID = "DEACTIVATION-TEST-V1";
+    private static final String CALLBACK_EXECUTOR = "callbackExecutor";
     private static final String CONTROL_TOPIC = CONTROL_PREFIX + "/account/client/" + APP_ID + "/GET/resource";
 
     private final KapuaCloudConnectionManager cloudConnectionManager = new KapuaCloudConnectionManager();
-    private final DataServiceImpl dataService = mock(DataServiceImpl.class);
-    private final AtomicReference<Thread> requestHandlerThread = new AtomicReference<>();
+    private KapuaCloudConnectionManager otherCloudConnectionManager;
+    private boolean cloudConnectionManagerActive;
     private final CountDownLatch requestHandled = new CountDownLatch(1);
 
     /*
      * Scenarios
      */
-
-    @Test
-    public void shouldReleaseTheRequestHandlerThreadsOnDeactivate() throws Exception {
-        givenActivatedCloudConnectionManager();
-        givenRegisteredRequestHandler();
-        givenControlMessageHandled();
-
-        whenDeactivated();
-
-        thenTheRequestHandlerThreadTerminates();
-    }
 
     @Test
     public void shouldReleaseTheBirthPublisherThreadOnDeactivate() throws Exception {
@@ -84,12 +74,26 @@ public class KapuaCloudConnectionManagerDeactivationTest {
     }
 
     @Test
-    public void shouldNotShareTheRequestHandlerExecutorBetweenInstances() throws Exception {
+    public void shouldShareTheRequestHandlerExecutorBetweenInstances() throws Exception {
         givenActivatedCloudConnectionManager();
 
-        whenDeactivated();
+        whenAnotherInstanceIsActivated();
 
-        thenAnotherInstanceHasALiveRequestHandlerExecutor();
+        thenBothInstancesUseTheSameRequestHandlerExecutor();
+        thenTheRequestHandlerExecutorIsRunning();
+    }
+
+    @Test
+    public void shouldKeepTheRequestHandlerExecutorWhileAnotherInstanceIsActive() throws Exception {
+        givenActivatedCloudConnectionManager();
+        givenAnotherActivatedInstance();
+        givenRequestHandlerRegisteredOnTheOtherInstance();
+
+        whenDeactivated();
+        whenAControlMessageArrivesOnTheOtherInstance();
+
+        thenTheRequestHandlerExecutorIsRunning();
+        thenTheRequestHandlerIsCalled();
     }
 
     /*
@@ -98,30 +102,44 @@ public class KapuaCloudConnectionManagerDeactivationTest {
 
     private void givenActivatedCloudConnectionManager() {
         this.cloudConnectionManager.activate(getMockComponentContext(), getDefaultProperties());
+        this.cloudConnectionManagerActive = true;
+    }
+
+    private void givenAnotherActivatedInstance() {
+        whenAnotherInstanceIsActivated();
     }
 
     private void givenRegisteredRequestHandler() throws Exception {
+        registerRequestHandler(this.cloudConnectionManager);
+    }
+
+    private void givenRequestHandlerRegisteredOnTheOtherInstance() throws Exception {
+        registerRequestHandler(this.otherCloudConnectionManager);
+    }
+
+    private void registerRequestHandler(KapuaCloudConnectionManager instance) throws Exception {
         RequestHandler requestHandler = mock(RequestHandler.class);
         doAnswer(invocation -> {
-                    this.requestHandlerThread.set(Thread.currentThread());
                     this.requestHandled.countDown();
                     return null;
                 })
                 .when(requestHandler)
                 .doGet(any(RequestHandlerContext.class), any(KuraMessage.class));
 
-        this.cloudConnectionManager.registerRequestHandler(APP_ID, requestHandler);
+        instance.registerRequestHandler(APP_ID, requestHandler);
     }
 
     private void givenControlMessageHandled() throws Exception {
+        sendControlMessage(this.cloudConnectionManager);
+        thenTheRequestHandlerIsCalled();
+    }
+
+    private void sendControlMessage(KapuaCloudConnectionManager instance) throws Exception {
         KuraPayload request = new KuraPayload();
         request.addMetric(MessageHandlerCallable.METRIC_REQUEST_ID, "request-1");
         request.addMetric(MessageHandlerCallable.REQUESTER_CLIENT_ID, "requester");
 
-        this.cloudConnectionManager.onMessageArrived(
-                CONTROL_TOPIC, this.cloudConnectionManager.getBytes(request, false), 0, false);
-
-        assertTrue("the request handler was not called", this.requestHandled.await(10, TimeUnit.SECONDS));
+        instance.onMessageArrived(CONTROL_TOPIC, instance.getBytes(request, false), 0, false);
     }
 
     /*
@@ -130,22 +148,22 @@ public class KapuaCloudConnectionManagerDeactivationTest {
 
     private void whenDeactivated() {
         this.cloudConnectionManager.deactivate(getMockComponentContext());
+        this.cloudConnectionManagerActive = false;
+    }
+
+    private void whenAControlMessageArrivesOnTheOtherInstance() throws Exception {
+        sendControlMessage(this.otherCloudConnectionManager);
+    }
+
+    private void whenAnotherInstanceIsActivated() {
+        this.otherCloudConnectionManager = new KapuaCloudConnectionManager();
+        setUpDependencies(this.otherCloudConnectionManager);
+        this.otherCloudConnectionManager.activate(getMockComponentContext(), getDefaultProperties());
     }
 
     /*
      * Then
      */
-
-    private void thenTheRequestHandlerThreadTerminates() throws InterruptedException {
-        Thread thread = this.requestHandlerThread.get();
-        assertNotNull(thread);
-
-        thread.join(TimeUnit.SECONDS.toMillis(5));
-
-        assertFalse(
-                "the request handler thread must not outlive the deactivated component: " + thread.getName(),
-                thread.isAlive());
-    }
 
     private void thenTheExecutorIsTerminated(String fieldName) throws Exception {
         ExecutorService executor = getExecutor(this.cloudConnectionManager, fieldName);
@@ -155,11 +173,20 @@ public class KapuaCloudConnectionManagerDeactivationTest {
                 executor.awaitTermination(5, TimeUnit.SECONDS));
     }
 
-    private void thenAnotherInstanceHasALiveRequestHandlerExecutor() throws Exception {
-        ExecutorService otherExecutor = getExecutor(new KapuaCloudConnectionManager(), "callbackExecutor");
+    private void thenBothInstancesUseTheSameRequestHandlerExecutor() throws Exception {
+        assertSame(
+                getExecutor(this.cloudConnectionManager, CALLBACK_EXECUTOR),
+                getExecutor(this.otherCloudConnectionManager, CALLBACK_EXECUTOR));
+    }
 
+    private void thenTheRequestHandlerExecutorIsRunning() throws Exception {
         assertFalse(
-                "deactivating one instance must not shut down the executor of another one", otherExecutor.isShutdown());
+                "the request handler executor must stay running while an instance is active",
+                getExecutor(this.otherCloudConnectionManager, CALLBACK_EXECUTOR).isShutdown());
+    }
+
+    private void thenTheRequestHandlerIsCalled() throws InterruptedException {
+        assertTrue("the request handler was not called", this.requestHandled.await(10, TimeUnit.SECONDS));
     }
 
     /*
@@ -168,15 +195,30 @@ public class KapuaCloudConnectionManagerDeactivationTest {
 
     @Before
     public void setUp() {
+        setUpDependencies(this.cloudConnectionManager);
+    }
+
+    @After
+    public void tearDown() {
+        if (this.cloudConnectionManagerActive) {
+            whenDeactivated();
+        }
+        if (this.otherCloudConnectionManager != null) {
+            this.otherCloudConnectionManager.deactivate(getMockComponentContext());
+        }
+    }
+
+    private void setUpDependencies(KapuaCloudConnectionManager instance) {
+        DataServiceImpl instanceDataService = mock(DataServiceImpl.class);
+        when(instanceDataService.getConnectionInfo()).thenReturn(new HashMap<>());
         SystemService systemService = mock(SystemService.class);
         when(systemService.getDeviceName()).thenReturn("test-device");
         when(systemService.getKuraVersion()).thenReturn("develop");
 
-        when(this.dataService.getConnectionInfo()).thenReturn(new HashMap<>());
-        this.cloudConnectionManager.setDataService(this.dataService);
-        this.cloudConnectionManager.setSystemService(systemService);
-        this.cloudConnectionManager.setSystemAdminService(mock(SystemAdminService.class));
-        this.cloudConnectionManager.setEventAdmin(mock(EventAdmin.class));
+        instance.setDataService(instanceDataService);
+        instance.setSystemService(systemService);
+        instance.setSystemAdminService(mock(SystemAdminService.class));
+        instance.setEventAdmin(mock(EventAdmin.class));
     }
 
     private static ExecutorService getExecutor(KapuaCloudConnectionManager instance, String fieldName)

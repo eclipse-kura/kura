@@ -101,18 +101,61 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                     return;
                 }
 
-                if (newOptions.equals(this.options)) {
+                final Optional<WatchdogServiceOptions> acceptedOptions = checkPingInterval(newOptions);
+                if (acceptedOptions.isEmpty()) {
+                    return;
+                }
+
+                if (acceptedOptions.get().equals(this.options)) {
                     logger.info("Watchdog configuration unchanged. Skipping update");
                     return;
                 }
 
                 Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
                 cancelPollTask();
-                doUpdate(newOptions);
+                doUpdate(acceptedOptions.get());
             });
         } catch (RejectedExecutionException e) {
             logger.debug("Watchdog executor is shut down. Skipping update");
         }
+    }
+
+    private Optional<WatchdogServiceOptions> checkPingInterval(final WatchdogServiceOptions newOptions) {
+        final int pingInterval = newOptions.getPingInterval();
+        if (pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS) {
+            return Optional.of(newOptions);
+        }
+
+        if (this.options != null) {
+            logRejectedPingInterval(pingInterval);
+            return Optional.empty();
+        }
+
+        logDefaultPingIntervalUsed(pingInterval);
+        return Optional.of(newOptions.withDefaultPingInterval());
+    }
+
+    protected int getMinPingInterval() {
+        return WatchdogServiceOptions.MIN_PING_INTERVAL_MS;
+    }
+
+    protected void logRejectedPingInterval(final int pingInterval) {
+        logger.error(
+                "Watchdog configuration rejected: the refresh interval of {} ms is outside the allowed range of {} to {}"
+                        + " ms. Keeping the previous configuration",
+                pingInterval,
+                getMinPingInterval(),
+                WatchdogServiceOptions.MAX_PING_INTERVAL_MS);
+    }
+
+    protected void logDefaultPingIntervalUsed(final int pingInterval) {
+        logger.error(
+                "The watchdog refresh interval of {} ms is outside the allowed range of {} to {} ms and there is no"
+                        + " previous configuration. Using the default refresh interval of {} ms",
+                pingInterval,
+                getMinPingInterval(),
+                WatchdogServiceOptions.MAX_PING_INTERVAL_MS,
+                WatchdogServiceOptions.DEFAULT_PING_INTERVAL_MS);
     }
 
     @Deactivate

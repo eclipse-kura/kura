@@ -107,24 +107,64 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         final boolean toggleRequired = isWatchdogToggleRequired(newOptions);
         final boolean pingIntervalChanged = isPingIntervalChanged(newOptions);
+        final WatchdogServiceOptions previousOptions = this.options;
         this.options = newOptions;
-        this.pollExecutor.submit(() -> {
-            Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
-            if (!toggleRequired && this.device.get() != null) {
-                logger.debug(
-                        "Watchdog device and enablement unchanged. Updating configuration without toggling the watchdog");
-                if (pingIntervalChanged) {
-                    cancelPollTask();
-                    scheduleCriticalComponentsCheck(newOptions);
-                }
-                return;
+        this.pollExecutor.submit(() -> runUpdate(newOptions, previousOptions, toggleRequired, pingIntervalChanged));
+    }
+
+    @SuppressWarnings("java:S1181")
+    private void runUpdate(final WatchdogServiceOptions newOptions, final WatchdogServiceOptions previousOptions,
+            final boolean toggleRequired, final boolean pingIntervalChanged) {
+        final long previousPollPeriodMs = this.pollTask != null ? this.supervisedPollPeriodMs : 0;
+
+        try {
+            applyUpdate(newOptions, toggleRequired, pingIntervalChanged);
+        } catch (Throwable t) {
+            logUpdateFailure(t);
+            keepPreviousConfiguration(newOptions, previousOptions, previousPollPeriodMs);
+        }
+    }
+
+    private void applyUpdate(final WatchdogServiceOptions newOptions, final boolean toggleRequired,
+            final boolean pingIntervalChanged) {
+        Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
+        if (!toggleRequired && this.device.get() != null) {
+            logger.debug(
+                    "Watchdog device and enablement unchanged. Updating configuration without toggling the watchdog");
+            if (pingIntervalChanged) {
+                cancelPollTask();
+                scheduleCriticalComponentsCheck(newOptions);
+            }
+            return;
+        }
+        cancelPollTask();
+        if (this.device.get() != null) {
+            disableWatchdog();
+        }
+        doUpdate(newOptions);
+    }
+
+    protected void logUpdateFailure(final Throwable failure) {
+        logger.error("Watchdog reconfiguration failed. Keeping the previous configuration", failure);
+    }
+
+    @SuppressWarnings("java:S1181")
+    private void keepPreviousConfiguration(final WatchdogServiceOptions failedOptions,
+            final WatchdogServiceOptions previousOptions, final long previousPollPeriodMs) {
+        try {
+            if (this.options == failedOptions) {
+                // a configuration received after the failed one is already the current one: keep it
+                this.options = previousOptions;
             }
             cancelPollTask();
-            if (this.device.get() != null) {
-                disableWatchdog();
+            if (previousPollPeriodMs > 0) {
+                schedulePollTask(previousPollPeriodMs);
+            } else {
+                publishSupervisedPollPeriod(0);
             }
-            doUpdate(newOptions);
-        });
+        } catch (Throwable t) {
+            logger.error("Unable to restore the previous watchdog configuration", t);
+        }
     }
 
     private Optional<WatchdogServiceOptions> checkPingInterval(final WatchdogServiceOptions newOptions) {
@@ -258,7 +298,10 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     private void scheduleCriticalComponentsCheck(final WatchdogServiceOptions newOptions) {
-        final long refreshInterval = getRefreshInterval(newOptions);
+        schedulePollTask(getRefreshInterval(newOptions));
+    }
+
+    private void schedulePollTask(final long refreshInterval) {
         setRefreshInterval(refreshInterval);
 
         this.pollTask = this.pollExecutor.scheduleAtFixedRate(() -> {

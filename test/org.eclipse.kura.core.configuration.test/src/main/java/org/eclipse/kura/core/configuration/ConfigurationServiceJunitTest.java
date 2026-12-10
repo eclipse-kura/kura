@@ -2937,7 +2937,7 @@ public class ConfigurationServiceJunitTest {
 
         when(bundleMock.getResource(ArgumentMatchers.anyString())).thenThrow(new NullPointerException("test"));
 
-        Configuration[] configurations = new Configuration[] {};
+        Configuration[] configurations = {};
         ConfigurationAdmin cfgAdminMock = mock(ConfigurationAdmin.class);
         when(cfgAdminMock.listConfigurations(null)).thenReturn(configurations);
         when(cfgAdminMock.getConfiguration(ppid)).thenThrow(IOException.class);

@@ -817,10 +817,10 @@ public class ConfigurationServiceJunitTest {
 
     @Test
     public void testUpdateConfigurationStringMapOfStringObjectBoolean() throws Throwable {
-        // test delegation
+        // the public updateConfigurations is not called, so the audit facade records the update only once
 
-        final String pid = "pid";
         final Map<String, Object> propertiesToUpdate = new HashMap<>();
+        propertiesToUpdate.put("pass", new Password("pass"));
 
         final boolean[] calls = { false };
 
@@ -829,23 +829,25 @@ public class ConfigurationServiceJunitTest {
             @Override
             public synchronized void updateConfigurations(List<ComponentConfiguration> configsToUpdate,
                     boolean takeSnapshot) throws KuraException {
-
                 calls[0] = true;
-
-                assertEquals("one configuration added", 1, configsToUpdate.size());
-
-                ComponentConfiguration cfg = configsToUpdate.get(0);
-                assertNotNull("new config initialized", cfg);
-                assertEquals("pid matches", pid, cfg.getPid());
-                assertEquals("properties match", propertiesToUpdate, cfg.getConfigurationProperties());
-
-                assertTrue("take snapshot - true", takeSnapshot);
             }
         };
 
-        cs.updateConfiguration(pid, propertiesToUpdate, true);
+        CryptoService cryptoServiceMock = mock(CryptoService.class);
+        cs.setCryptoService(cryptoServiceMock);
+        when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
 
-        assertTrue("method called", calls[0]);
+        TestUtil.setFieldValue(cs, "allActivatedPids", null);
+
+        try {
+            cs.updateConfiguration("pid", propertiesToUpdate, true);
+            fail("Exception expected");
+        } catch (NullPointerException e) {
+            assertNotNull(e);
+        }
+
+        assertFalse("public updateConfigurations called", calls[0]);
+        verify(cryptoServiceMock, times(1)).decryptAes((char[]) any());
     }
 
     @Test
@@ -883,8 +885,8 @@ public class ConfigurationServiceJunitTest {
 
         boolean takeSnapshot = false;
         final List<ComponentConfiguration> configs = new ArrayList<>();
-        configs.add(null);
         ComponentConfigurationImpl cfg = new ComponentConfigurationImpl();
+        cfg.setPid("pid");
         Map<String, Object> props = new HashMap<>();
         cfg.setProperties(props);
         props.put("pass", new Password("pass"));
@@ -897,7 +899,7 @@ public class ConfigurationServiceJunitTest {
 
         when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
 
-        // make updateConfigurationsInternal fail with NPE
+        // make the update fail with NPE
         TestUtil.setFieldValue(cs, "allActivatedPids", null);
 
         try {

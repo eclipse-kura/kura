@@ -24,7 +24,6 @@ import org.eclipse.kura.core.testutil.service.ServiceUtil;
 final class WaitUtil {
 
     private static final long TIMEOUT_MS = 30000;
-    private static final long POLL_INTERVAL_MS = 100;
 
     private WaitUtil() {
     }
@@ -34,17 +33,6 @@ final class WaitUtil {
     }
 
     static void waitUntil(final String description, final BooleanSupplier condition) {
-        final long deadline = System.currentTimeMillis() + TIMEOUT_MS;
-
-        while (!condition.getAsBoolean() && System.currentTimeMillis() < deadline) {
-            try {
-                Thread.sleep(POLL_INTERVAL_MS);
-            } catch (final InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
-
-        assertTrue(description, condition.getAsBoolean());
+        assertTrue(description, ServiceUtil.waitUntil(condition, TIMEOUT_MS, TimeUnit.MILLISECONDS));
     }
 }

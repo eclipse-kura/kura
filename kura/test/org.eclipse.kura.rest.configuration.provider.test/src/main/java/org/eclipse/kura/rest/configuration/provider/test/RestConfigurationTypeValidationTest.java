@@ -20,6 +20,8 @@ import static org.junit.Assert.fail;
 
 import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -43,6 +45,7 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
     private static final long REST_SERVICE_READY_TIMEOUT_MS = 30000;
 
     private Integer initialPoolMaxSize;
+    private Set<Long> snapshotsBeforeUpdate;
 
     public RestConfigurationTypeValidationTest() {
         super(new RestTransport("configuration/v2"));
@@ -82,7 +85,8 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
 
         whenUpdateIsRequestedWith("STRING", "\"20\"");
 
-        thenResponseCodeIs(500);
+        thenResponseCodeIs(400);
+        thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
         thenPoolMaxSizeIs(this.initialPoolMaxSize);
         thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
     }
@@ -111,6 +115,11 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
                 "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
                         + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue
                         + "}}}],\"takeSnapshot\":false}");
+    }
+
+    private void thenResponseBodyReportsRejectedPid(final String pid) {
+        final String body = expectResponse().getBody().orElseThrow(() -> new IllegalStateException("expected body"));
+        assertTrue(body, body.contains("\"failedPids\":[\"" + pid + "\"]"));
     }
 
     private void thenPoolMaxSizeIs(final int expected) throws Exception {

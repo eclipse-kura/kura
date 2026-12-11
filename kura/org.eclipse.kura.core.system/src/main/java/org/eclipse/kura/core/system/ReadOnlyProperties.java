@@ -74,6 +74,7 @@ final class ReadOnlyProperties extends Properties {
     }
 
     @Override
+    @SuppressWarnings("java:S2975")
     public synchronized Object clone() {
         return new ReadOnlyProperties(this.defaults, this);
     }

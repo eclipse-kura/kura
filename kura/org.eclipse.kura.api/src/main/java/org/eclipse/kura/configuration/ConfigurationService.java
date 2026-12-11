@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2011, 2025 Eurotech and/or its affiliates and others
+ * Copyright (c) 2011, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -345,6 +345,9 @@ public interface ConfigurationService {
      *            - ID of the snapshot to be loaded
      * @return List of ComponentConfigurations contained in the snapshot
      * @throws KuraException
+     *             with code {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_NOT_FOUND} if the snapshot
+     *             does not exist, or {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
+     *             snapshot cannot be read or parsed
      */
     public List<ComponentConfiguration> getSnapshot(long sid) throws KuraException;
 
@@ -372,7 +375,9 @@ public interface ConfigurationService {
      * @param id
      *            ID of the snapshot we need to rollback to
      * @throws KuraException
-     *             if the snapshot is not found
+     *             with code {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_NOT_FOUND} if the snapshot
+     *             does not exist, or {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
+     *             snapshot cannot be read or parsed
      */
     public void rollback(long id) throws KuraException;
 }

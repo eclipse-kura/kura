@@ -51,8 +51,8 @@ public class CommandStatus {
     public CommandStatus(Command command, ExitStatus exitStatus) {
         this.command = command;
         this.exitStatus = exitStatus;
-        this.outputStream = new NullOutputStream();
-        this.errorStream = new NullOutputStream();
+        this.outputStream = NullOutputStream.INSTANCE;
+        this.errorStream = NullOutputStream.INSTANCE;
         this.isTimedout = false;
         this.isOutputIncomplete = false;
     }

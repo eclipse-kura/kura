@@ -26,7 +26,6 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
-
 import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.system.SystemService;
 import org.junit.After;
@@ -38,12 +37,20 @@ import org.osgi.service.component.ComponentContext;
 
 public class ReadOnlySystemPropertiesTest {
 
-    private static final String[] MANAGED_SYSTEM_PROPERTIES = { SystemService.KURA_CONFIG,
-            SystemService.KURA_CUSTOM_CONFIG, SystemService.KEY_KURA_HOME_DIR,
-            SystemService.KEY_KURA_FRAMEWORK_CONFIG_DIR, SystemService.KEY_KURA_USER_CONFIG_DIR,
-            SystemService.KEY_KURA_SNAPSHOTS_DIR, SystemService.KEY_KURA_SNAPSHOTS_COUNT,
-            SystemService.KEY_KURA_TMP_DIR, SystemService.KEY_COMMAND_USER, SystemService.KEY_KURA_HAVE_NET_ADMIN,
-            SystemService.KEY_KURA_HAVE_WEB_INTER, SystemService.KEY_KURA_VERSION };
+    private static final String[] MANAGED_SYSTEM_PROPERTIES = {
+        SystemService.KURA_CONFIG,
+        SystemService.KURA_CUSTOM_CONFIG,
+        SystemService.KEY_KURA_HOME_DIR,
+        SystemService.KEY_KURA_FRAMEWORK_CONFIG_DIR,
+        SystemService.KEY_KURA_USER_CONFIG_DIR,
+        SystemService.KEY_KURA_SNAPSHOTS_DIR,
+        SystemService.KEY_KURA_SNAPSHOTS_COUNT,
+        SystemService.KEY_KURA_TMP_DIR,
+        SystemService.KEY_COMMAND_USER,
+        SystemService.KEY_KURA_HAVE_NET_ADMIN,
+        SystemService.KEY_KURA_HAVE_WEB_INTER,
+        SystemService.KEY_KURA_VERSION
+    };
 
     @Rule
     public TemporaryFolder temporaryFolder = new TemporaryFolder();

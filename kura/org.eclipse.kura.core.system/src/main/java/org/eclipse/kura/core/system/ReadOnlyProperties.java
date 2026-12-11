@@ -23,7 +23,6 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,8 +48,8 @@ final class ReadOnlyProperties extends Properties {
     }
 
     private static UnsupportedOperationException reject(final String operation) {
-        final UnsupportedOperationException exception = new UnsupportedOperationException(
-                "Kura properties are read-only: " + operation);
+        final UnsupportedOperationException exception =
+                new UnsupportedOperationException("Kura properties are read-only: " + operation);
         logger.warn("Attempt to modify read-only Kura properties: {}", operation, exception);
         return exception;
     }
@@ -160,8 +159,8 @@ final class ReadOnlyProperties extends Properties {
     }
 
     @Override
-    public synchronized Object compute(final Object key,
-            final BiFunction<? super Object, ? super Object, ?> remappingFunction) {
+    public synchronized Object compute(
+            final Object key, final BiFunction<? super Object, ? super Object, ?> remappingFunction) {
         throw reject("compute");
     }
 
@@ -171,15 +170,16 @@ final class ReadOnlyProperties extends Properties {
     }
 
     @Override
-    public synchronized Object computeIfPresent(final Object key,
-            final BiFunction<? super Object, ? super Object, ?> remappingFunction) {
+    public synchronized Object computeIfPresent(
+            final Object key, final BiFunction<? super Object, ? super Object, ?> remappingFunction) {
         throw reject("computeIfPresent");
     }
 
     @Override
-    public synchronized Object merge(final Object key, final Object value,
+    public synchronized Object merge(
+            final Object key,
+            final Object value,
             final BiFunction<? super Object, ? super Object, ?> remappingFunction) {
         throw reject("merge");
     }
-
 }

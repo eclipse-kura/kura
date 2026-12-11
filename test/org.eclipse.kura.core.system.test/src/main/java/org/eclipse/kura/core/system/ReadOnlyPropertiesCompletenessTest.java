@@ -26,15 +26,32 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-
 import org.junit.Test;
 
 public class ReadOnlyPropertiesCompletenessTest {
 
-    private static final Set<String> READ_ONLY_METHOD_NAMES = Collections.unmodifiableSet(new HashSet<String>(
-            Arrays.asList("get", "getProperty", "getOrDefault", "containsKey", "containsValue", "contains", "size",
-                    "isEmpty", "keys", "elements", "propertyNames", "stringPropertyNames", "store", "storeToXML",
-                    "list", "save", "forEach", "equals", "hashCode", "toString")));
+    private static final Set<String> READ_ONLY_METHOD_NAMES =
+            Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+                    "get",
+                    "getProperty",
+                    "getOrDefault",
+                    "containsKey",
+                    "containsValue",
+                    "contains",
+                    "size",
+                    "isEmpty",
+                    "keys",
+                    "elements",
+                    "propertyNames",
+                    "stringPropertyNames",
+                    "store",
+                    "storeToXML",
+                    "list",
+                    "save",
+                    "forEach",
+                    "equals",
+                    "hashCode",
+                    "toString")));
 
     private final List<Method> candidateMethods = new ArrayList<Method>();
     private final List<String> missingOverrides = new ArrayList<String>();
@@ -52,7 +69,9 @@ public class ReadOnlyPropertiesCompletenessTest {
         for (final Class<?> type : types) {
             for (final Method method : type.getDeclaredMethods()) {
                 final int modifiers = method.getModifiers();
-                if (!Modifier.isPublic(modifiers) || Modifier.isStatic(modifiers) || method.isSynthetic()
+                if (!Modifier.isPublic(modifiers)
+                        || Modifier.isStatic(modifiers)
+                        || method.isSynthetic()
                         || method.isBridge()) {
                     continue;
                 }
@@ -75,7 +94,8 @@ public class ReadOnlyPropertiesCompletenessTest {
     }
 
     private void thenNoMethodIsMissing() {
-        assertTrue("Methods not overridden by ReadOnlyProperties: " + this.missingOverrides,
+        assertTrue(
+                "Methods not overridden by ReadOnlyProperties: " + this.missingOverrides,
                 this.missingOverrides.isEmpty());
     }
 }

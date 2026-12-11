@@ -33,7 +33,6 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Properties;
-
 import org.junit.Test;
 
 public class ReadOnlyPropertiesTest {
@@ -313,7 +312,9 @@ public class ReadOnlyPropertiesTest {
     public void entrySetRemoveIsRejected() {
         givenReadOnlyProperties();
 
-        whenAttemptingTo(() -> this.readOnly.entrySet().remove(this.readOnly.entrySet().iterator().next()));
+        whenAttemptingTo(() -> this.readOnly
+                .entrySet()
+                .remove(this.readOnly.entrySet().iterator().next()));
 
         thenModificationIsRejected();
     }
@@ -426,7 +427,7 @@ public class ReadOnlyPropertiesTest {
     }
 
     private void thenReadOnlyAndPlainPropertiesGiveSameResults() {
-        for (final String key : new String[] { "a", "b", "c", "flag", "missing" }) {
+        for (final String key : new String[] {"a", "b", "c", "flag", "missing"}) {
             assertEquals(key, this.plain.getProperty(key), this.readOnly.getProperty(key));
             assertEquals(key, this.plain.getProperty(key, "dflt"), this.readOnly.getProperty(key, "dflt"));
             assertEquals(key, this.plain.containsKey(key), this.readOnly.containsKey(key));

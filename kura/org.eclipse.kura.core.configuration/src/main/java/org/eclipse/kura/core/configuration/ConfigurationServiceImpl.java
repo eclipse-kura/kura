@@ -1019,7 +1019,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         if (takeSnapshot && !configs.isEmpty()) {
-            saveSnapshot(configs);
+            createSnapshot(configs);
         }
     }
 

@@ -89,7 +89,7 @@ public class NMConfigurationServiceImpl implements SelfConfiguringComponent {
     private LinuxNetworkUtil linuxNetworkUtil;
     private NetworkProperties networkProperties;
 
-    private NMDbusConnector nmDbusConnector;
+    private volatile NMDbusConnector nmDbusConnector;
     private final boolean acquiresNmDbusConnector;
 
     // ----------------------------------------------------------------
@@ -180,22 +180,29 @@ public class NMConfigurationServiceImpl implements SelfConfiguringComponent {
             }
         }
 
-        if (Objects.nonNull(this.nmDbusConnector)) {
-            try {
-                this.nmDbusConnector.checkPermissions();
-            } catch (DBusExecutionException e) {
-                logger.error("Cannot check NetworkManager permissions due to: ", e);
+        try {
+            if (Objects.nonNull(this.nmDbusConnector)) {
+                try {
+                    this.nmDbusConnector.checkPermissions();
+                } catch (DBusExecutionException e) {
+                    logger.error("Cannot check NetworkManager permissions due to: ", e);
+                }
+            } else {
+                logger.warn(
+                        "Detected null NMDbusConnector, some network configuration functionalities will not work.");
             }
-        } else {
-            logger.warn("Detected null NMDbusConnector, some network configuration functionalities will not work.");
-        }
 
-        if (properties == null) {
-            logger.debug("Received null properties...");
-        } else {
-            logger.debug("Properties... {}", properties);
-            this.networkProperties = new NetworkProperties(discardModifiedNetworkInterfaces(new HashMap<>(properties)));
-            update(this.networkProperties.getProperties());
+            if (properties == null) {
+                logger.debug("Received null properties...");
+            } else {
+                logger.debug("Properties... {}", properties);
+                this.networkProperties = new NetworkProperties(
+                        discardModifiedNetworkInterfaces(new HashMap<>(properties)));
+                update(this.networkProperties.getProperties());
+            }
+        } catch (RuntimeException e) {
+            releaseNmDbusConnector();
+            throw e;
         }
 
         logger.info("Activate NetworkConfigurationService... Done.");
@@ -209,12 +216,16 @@ public class NMConfigurationServiceImpl implements SelfConfiguringComponent {
         this.dnsServerMonitor.stop();
         this.dnsServerMonitor.clear();
 
+        releaseNmDbusConnector();
+
+        logger.info("Deactivate NetworkConfigurationService... Done.");
+    }
+
+    private void releaseNmDbusConnector() {
         if (this.acquiresNmDbusConnector && Objects.nonNull(this.nmDbusConnector)) {
             this.nmDbusConnector = null;
             NMDbusConnector.release();
         }
-
-        logger.info("Deactivate NetworkConfigurationService... Done.");
     }
 
     public synchronized void update(Map<String, Object> receivedProperties) {
@@ -425,13 +436,14 @@ public class NMConfigurationServiceImpl implements SelfConfiguringComponent {
     }
 
     private void writeNetworkConfigurationSettings(Map<String, Object> networkProperties) {
-        if (Objects.isNull(this.nmDbusConnector)) {
+        final NMDbusConnector connector = this.nmDbusConnector;
+        if (Objects.isNull(connector)) {
             logger.error("Found null NMDbusConnector. Couldn't apply network configuration settings.");
             return;
         }
 
         try {
-            this.nmDbusConnector.apply(networkProperties);
+            connector.apply(networkProperties);
         } catch (DBusExecutionException | DBusException e) {
             logger.error("Couldn't apply network configuration settings due to: ", e);
         }
@@ -467,8 +479,11 @@ public class NMConfigurationServiceImpl implements SelfConfiguringComponent {
         // string.
         // We should wait until the connection is up, before applying the nat rule.
         String interfaceName = "";
+        final NMDbusConnector connector = this.nmDbusConnector;
         try {
-            interfaceName = this.nmDbusConnector.getInterfaceName(interfaceId);
+            if (Objects.nonNull(connector)) {
+                interfaceName = connector.getInterfaceName(interfaceId);
+            }
         } catch (DBusException e) {
             logger.debug("Cannot retrieve information for {} interface", interfaceId, e);
         }

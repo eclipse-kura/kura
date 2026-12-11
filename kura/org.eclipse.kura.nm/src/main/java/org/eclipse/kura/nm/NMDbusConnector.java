@@ -139,12 +139,15 @@ public class NMDbusConnector {
             return;
         }
 
-        instance.close();
-        instance = null;
-        references = 0;
+        try {
+            instance.close();
+        } finally {
+            instance = null;
+            references = 0;
+        }
     }
 
-    private void close() {
+    private synchronized void close() {
         try {
             configurationEnforcementDisable();
         } catch (DBusException | DBusExecutionException e) {

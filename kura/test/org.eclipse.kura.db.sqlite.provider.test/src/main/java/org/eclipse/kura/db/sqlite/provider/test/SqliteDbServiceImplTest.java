@@ -96,7 +96,7 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
     @Test
     public void shouldSupportWalCheckpoint()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        givenSqliteDbService(map( //
+        givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(map( //
                 "db.mode", "PERSISTED", //
                 "db.journal.mode", "WAL", //
                 "db.path", temporaryDirectory() + "/test.sqlite", //
@@ -118,7 +118,7 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
     @Test
     public void shouldDisableWalCheckpoint()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        givenSqliteDbService(map( //
+        givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(map( //
                 "db.mode", "PERSISTED", //
                 "db.journal.mode", "WAL", //
                 "db.path", temporaryDirectory() + "/test.sqlite", //
@@ -140,7 +140,7 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
     @Test
     public void shouldSupporDefragInRollbackJournalMode()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        givenSqliteDbService(map( //
+        givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(map( //
                 "db.mode", "PERSISTED", //
                 "db.journal.mode", "ROLLBACK_JOURNAL", //
                 "db.path", temporaryDirectory() + "/test.sqlite", //
@@ -163,7 +163,7 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
     @Test
     public void shouldDisableDefragInRollbackJournalMode()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        givenSqliteDbService(map( //
+        givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(map( //
                 "db.mode", "PERSISTED", //
                 "db.journal.mode", "ROLLBACK_JOURNAL", //
                 "db.path", temporaryDirectory() + "/test.sqlite", //
@@ -187,7 +187,7 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
     @Test
     public void shouldDisableDefragInWalMode()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        givenSqliteDbService(map( //
+        givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(map( //
                 "db.mode", "PERSISTED", //
                 "db.journal.mode", "WAL", //
                 "db.path", temporaryDirectory() + "/waldefrag.sqlite", //
@@ -213,7 +213,7 @@ public class SqliteDbServiceImplTest extends SqliteDbServiceTestBase {
     @Test
     public void shouldSupporDefragInWalMode()
             throws InterruptedException, ExecutionException, TimeoutException, IOException {
-        givenSqliteDbService(map( //
+        givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(map( //
                 "db.mode", "PERSISTED", //
                 "db.journal.mode", "WAL", //
                 "db.path", temporaryDirectory() + "/waldefrag.sqlite", //

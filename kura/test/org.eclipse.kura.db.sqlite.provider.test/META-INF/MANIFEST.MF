@@ -16,5 +16,6 @@ Import-Package: org.apache.felix.service.command;version="1.0.0",
  org.mockito;version="4.8.1",
  org.mockito.invocation;version="4.8.1",
  org.mockito.stubbing;version="4.8.1",
- org.osgi.framework;version="1.10.0"
+ org.osgi.framework;version="1.10.0",
+ org.osgi.service.cm;version="1.6.0"
 Fragment-Host: org.eclipse.kura.db.sqlite.provider

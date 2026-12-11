@@ -99,7 +99,7 @@ final class IsolatedConfigurationService {
     }
 
     long saveSnapshot(final List<ComponentConfiguration> configurations) throws Throwable {
-        return (Long) TestUtil.invokePrivate(this.service, "saveSnapshot", new Class<?>[] { Collection.class },
+        return (Long) TestUtil.invokePrivate(this.service, "createSnapshot", new Class<?>[] { Collection.class },
                 configurations);
     }
 

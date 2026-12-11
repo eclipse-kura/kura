@@ -161,6 +161,11 @@ public interface SystemService {
     public static final String KEY_INTERNET_CONNECTION_STATUS_CHECK_IP = "kura.internet.check.ip";
 
     /**
+     * @since 3.0
+     */
+    public static final String KEY_KURA_CONFIGURATION_VALIDATION = "kura.configuration.validation";
+
+    /**
      * Gets the primary MAC address of the system
      *
      * @return
@@ -638,4 +643,13 @@ public interface SystemService {
      * @return the hostname address used to check the internet connection. Default value is eclipse.org
      */
     public String getInternetConnectionStatusCheckHost();
+
+    /**
+     * Returns true if strict configuration validation against component metatypes is enabled.
+     * The default is true.
+     *
+     * @since 3.0
+     * @return true if strict configuration validation is enabled
+     */
+    public boolean isConfigurationValidationEnabled();
 }

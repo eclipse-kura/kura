@@ -158,7 +158,10 @@ public class KapuaCloudConnectionManager
 
     private static final int NUM_CONCURRENT_CALLBACKS = 2;
 
-    private static ExecutorService callbackExecutor = Executors.newFixedThreadPool(NUM_CONCURRENT_CALLBACKS);
+    private static final SharedExecutor SHARED_CALLBACK_EXECUTOR =
+            new SharedExecutor(() -> Executors.newFixedThreadPool(NUM_CONCURRENT_CALLBACKS));
+
+    private ExecutorService callbackExecutor;
 
     private ComponentContext ctx;
 
@@ -410,6 +413,8 @@ public class KapuaCloudConnectionManager
         this.ownPid = (String) properties.get(ConfigurationService.KURA_SERVICE_PID);
         logger.info("activate {}...", this.ownPid);
 
+        this.callbackExecutor = SHARED_CALLBACK_EXECUTOR.acquire();
+
         //
         // save the bundle context and the properties
         this.ctx = componentContext;
@@ -494,6 +499,9 @@ public class KapuaCloudConnectionManager
 
         this.cloudServiceRegistration.unregister();
         this.notificationPublisherRegistration.unregister();
+
+        SHARED_CALLBACK_EXECUTOR.release();
+        this.scheduledBirthPublisher.shutdownNow();
     }
 
     @Override
@@ -704,7 +712,7 @@ public class KapuaCloudConnectionManager
                 return;
             }
 
-            callbackExecutor.submit(new MessageHandlerCallable(
+            this.callbackExecutor.submit(new MessageHandlerCallable(
                     cloudlet, applicationId, kuraTopic.getApplicationTopic(), kuraPayload, this));
         }
 

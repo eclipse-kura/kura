@@ -61,6 +61,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     private static final String SUPERVISION_FAILURE_CAUSE_PREFIX = "watchdog-poll-failure: ";
 
+    private static final long MIN_TIMEOUT_TO_POLL_PERIOD_RATIO = 2;
+
     private static final Logger logger = LoggerFactory.getLogger(WatchdogServiceImpl.class);
 
     private final Object registrationLock = new Object();
@@ -70,6 +72,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private final ScheduledExecutorService pollExecutor = Executors.newSingleThreadScheduledExecutor();
     private ScheduledFuture<?> pollTask;
     private long pollPeriodMs;
+    private volatile long supervisedPollPeriodMs;
     private WatchdogServiceOptions options;
     private final Map<WatchdogMode, WatchdogBackend> backends = new EnumMap<>(WatchdogMode.class);
     private final AtomicReference<Optional<WatchdogBackend>> activeBackend = new AtomicReference<>(Optional.empty());
@@ -172,6 +175,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         configureBackends(newOptions);
 
         if (this.activeBackend.get().isEmpty()) {
+            publishSupervisedPollPeriod(0);
             return;
         }
 
@@ -204,9 +208,36 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                     initialDelayMs,
                     period,
                     TimeUnit.MILLISECONDS);
+            publishSupervisedPollPeriod(this.options.isEnabled() ? period : 0);
         } catch (RejectedExecutionException e) {
             logger.debug("Watchdog executor is shut down. Poll task not scheduled");
         }
+    }
+
+    private void publishSupervisedPollPeriod(final long periodMs) {
+        final long previousPeriodMs = this.supervisedPollPeriodMs;
+        this.supervisedPollPeriodMs = periodMs;
+        if (periodMs > 0 && periodMs != previousPeriodMs) {
+            for (CriticalComponentRegistration ccr : this.criticalComponentRegistrations) {
+                warnIfTimeoutIsTooShort(ccr, periodMs);
+            }
+        }
+    }
+
+    protected boolean warnIfTimeoutIsTooShort(final CriticalComponentRegistration ccr, final long pollPeriodMs) {
+        final int timeoutMs = ccr.getCriticalComponentTimeout();
+        if (timeoutMs >= MIN_TIMEOUT_TO_POLL_PERIOD_RATIO * pollPeriodMs) {
+            return false;
+        }
+        logger.warn(
+                "Critical component '{}' has a timeout of {} ms, shorter than {} times the watchdog refresh interval"
+                        + " of {} ms: a missed check-in can be detected up to {} ms after the last check-in",
+                ccr.getCriticalComponentName(),
+                timeoutMs,
+                MIN_TIMEOUT_TO_POLL_PERIOD_RATIO,
+                pollPeriodMs,
+                timeoutMs + pollPeriodMs);
+        return true;
     }
 
     private void reschedulePollTask(final Duration refreshInterval) {
@@ -290,7 +321,25 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public void registerCriticalComponent(CriticalComponent criticalComponent) {
-        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(criticalComponent);
+        if (criticalComponent == null) {
+            throw new IllegalArgumentException(
+                    "Critical component registration rejected: the critical component is null");
+        }
+        final String name = criticalComponent.getCriticalComponentName();
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component "
+                    + criticalComponent.getClass().getName()
+                    + " has a null or blank name");
+        }
+        final int timeout = criticalComponent.getCriticalComponentTimeout();
+        if (timeout <= 0) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component '"
+                    + name
+                    + "' has a timeout of "
+                    + timeout
+                    + " ms, it must be greater than 0");
+        }
+        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(criticalComponent, name, timeout);
         synchronized (this.registrationLock) {
             boolean found = this.criticalComponentRegistrations.stream()
                     .anyMatch(existing -> existing.getCriticalComponent() == criticalComponent);
@@ -299,6 +348,10 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                 return;
             }
             this.criticalComponentRegistrations.add(ccr);
+        }
+        final long pollPeriod = this.supervisedPollPeriodMs;
+        if (pollPeriod > 0) {
+            warnIfTimeoutIsTooShort(ccr, pollPeriod);
         }
     }
 

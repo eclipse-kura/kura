@@ -158,11 +158,6 @@ public class DeploymentAgent implements DeploymentAgentService, ConfigurableComp
         if (this.packagesPath == null || this.packagesPath.isEmpty()) {
             throw new ComponentException("The value of '" + PACKAGES_PATH_PROPNAME + "' is not defined");
         }
-        if (kuraProperties.getProperty(PACKAGES_PATH_PROPNAME) != null
-                && kuraProperties.getProperty(PACKAGES_PATH_PROPNAME).trim().equals("kura/packages")) {
-            this.packagesPath = "/opt/eclipse/kura/kura/packages";
-            logger.warn("Overridding invalid kura.packages location");
-        }
 
         String sConnTimeout = kuraProperties.getProperty(CONN_TIMEOUT_PROPNAME);
         if (sConnTimeout != null) {

@@ -23,7 +23,10 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.internal.linux.executor.ExecutorUtilFailureReportingTest;
+import org.eclipse.kura.core.internal.linux.executor.ExecutorUtilHelperTimeoutTest;
 import org.eclipse.kura.core.internal.linux.executor.ExecutorUtilTimeoutTest;
+import org.eclipse.kura.core.internal.linux.executor.PrivilegedCommandTimeoutBoundTest;
+import org.eclipse.kura.core.internal.linux.executor.PrivilegedTimeoutCommandLineTest;
 import org.eclipse.kura.core.internal.linux.executor.PumpFailureClassificationTest;
 import org.eclipse.kura.core.internal.linux.executor.UnprivilegedShellCommandTest;
 import org.eclipse.kura.core.linux.executor.ExecutorServiceNullArgumentsTest;
@@ -52,7 +55,10 @@ import org.slf4j.LoggerFactory;
     ExecutorUtilTimeoutTest.class,
     ExecutorServiceNullArgumentsTest.class,
     PumpFailureClassificationTest.class,
-    UnprivilegedShellCommandTest.class
+    UnprivilegedShellCommandTest.class,
+    PrivilegedTimeoutCommandLineTest.class,
+    PrivilegedCommandTimeoutBoundTest.class,
+    ExecutorUtilHelperTimeoutTest.class
 })
 public class AllCoreTests {
 

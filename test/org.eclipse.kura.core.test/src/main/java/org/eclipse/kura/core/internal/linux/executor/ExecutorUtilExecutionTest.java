@@ -133,10 +133,10 @@ public class ExecutorUtilExecutionTest {
         CommandStatus csFailure = new CommandStatus(this.command, new LinuxExitStatus(1));
         String executableUnprivileged = "su";
         String[] argumentsUnprivileged = {
-            "kura", "-c", "ENV1=VALUE1 timeout -s SIGHUP 1000 /bin/sh -c '" + COMMAND_STRING + "'"
+            "kura", "-c", "ENV1=VALUE1 timeout -k 5 -s SIGHUP 1000 /bin/sh -c '" + COMMAND_STRING + "'"
         };
-        String executablePrivileged = "/bin/sh";
-        String[] argumentsPrivileged = {"-c", COMMAND_STRING};
+        String executablePrivileged = "timeout";
+        String[] argumentsPrivileged = {"-k", "5", "-s", "SIGHUP", "1000", "/bin/sh", "-c", COMMAND_STRING};
         try {
             when(deMock.execute(
                             argThat(new CommandLineMatcher(executableUnprivileged, argumentsUnprivileged)), anyMap()))

@@ -35,6 +35,7 @@ public class CriticalComponentRegistrationSnapshotTest {
     private static final String REBOOT_CAUSE_FILE = "target/registrationSnapshotRebootCause";
     private static final int PING_INTERVAL_MS = 20;
     private static final int LONG_TIMEOUT_MS = 60000;
+    private static final int SHORTEST_TIMEOUT_MS = 1;
     private static final long REBOOT_WAIT_TIMEOUT_MS = 10000;
     private static final long OBSERVATION_TIME_MS = 300;
 
@@ -61,7 +62,7 @@ public class CriticalComponentRegistrationSnapshotTest {
         givenWatchdogServiceIsActivated();
         givenComponentIsRegistered();
 
-        whenComponentTimeoutChangesTo(0);
+        whenComponentTimeoutChangesTo(SHORTEST_TIMEOUT_MS);
         whenComponentIsRegisteredAgain();
 
         thenRebootIsRequested();
@@ -71,7 +72,7 @@ public class CriticalComponentRegistrationSnapshotTest {
     @Test
     public void nameChangedAfterRegistrationIsNotUsedAsRebootCause() throws Exception {
         givenComponentName("nameAtRegistration");
-        givenComponentTimeout(0);
+        givenComponentTimeout(SHORTEST_TIMEOUT_MS);
         givenDisabledWatchdogServiceIsActivated();
         givenComponentIsRegistered();
 

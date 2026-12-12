@@ -124,7 +124,7 @@ public class CriticalComponentRebootTest {
 
             @Override
             public int getCriticalComponentTimeout() {
-                return 0;
+                return 1;
             }
         });
     }

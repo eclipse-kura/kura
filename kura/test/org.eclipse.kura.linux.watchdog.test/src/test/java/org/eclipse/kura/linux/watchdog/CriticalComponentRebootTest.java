@@ -124,7 +124,7 @@ public class CriticalComponentRebootTest {
 
             @Override
             public int getCriticalComponentTimeout() {
-                return 0;
+                return 1;
             }
         });
     }
@@ -213,7 +213,7 @@ public class CriticalComponentRebootTest {
         }
     }
 
-    private class RebootWatchdogServiceImpl extends WatchdogServiceImpl {
+    private class RebootWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
         private int rebootRequests;
 

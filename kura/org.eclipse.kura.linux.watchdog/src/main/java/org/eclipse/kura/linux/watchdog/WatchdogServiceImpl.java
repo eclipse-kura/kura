@@ -54,6 +54,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private static final long REBOOT_RETRY_INTERVAL = Duration.ofMinutes(1).toMillis();
     private static final long UNREGISTERED_CHECKIN_WARNING_INTERVAL_NS = TimeUnit.MINUTES.toNanos(1);
     private static final String SUPERVISION_FAILURE_CAUSE_PREFIX = "watchdog-poll-failure: ";
+    private static final long MIN_TIMEOUT_TO_POLL_PERIOD_RATIO = 2;
 
     private final Object registrationLock = new Object();
     private final AtomicLong nextUnregisteredCheckinWarningNs = new AtomicLong(System.nanoTime());
@@ -62,6 +63,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private List<CriticalComponentRegistration> criticalComponentRegistrations;
     private ScheduledExecutorService pollExecutor;
     private ScheduledFuture<?> pollTask;
+    private volatile long supervisedPollPeriodMs;
     private final AtomicReference<WatchdogDevice> device = new AtomicReference<>();
     private WatchdogServiceOptions options;
 
@@ -90,7 +92,13 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     public void updated(Map<String, Object> properties) {
-        WatchdogServiceOptions newOptions = new WatchdogServiceOptions(properties);
+        final Optional<WatchdogServiceOptions> acceptedOptions = checkPingInterval(
+                new WatchdogServiceOptions(properties));
+        if (!acceptedOptions.isPresent()) {
+            return;
+        }
+
+        final WatchdogServiceOptions newOptions = acceptedOptions.get();
 
         if (newOptions.equals(this.options)) {
             logger.info("Watchdog configuration unchanged. Skipping update");
@@ -99,24 +107,98 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
         final boolean toggleRequired = isWatchdogToggleRequired(newOptions);
         final boolean pingIntervalChanged = isPingIntervalChanged(newOptions);
+        final WatchdogServiceOptions previousOptions = this.options;
         this.options = newOptions;
-        this.pollExecutor.submit(() -> {
-            Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
-            if (!toggleRequired && this.device.get() != null) {
-                logger.debug(
-                        "Watchdog device and enablement unchanged. Updating configuration without toggling the watchdog");
-                if (pingIntervalChanged) {
-                    cancelPollTask();
-                    scheduleCriticalComponentsCheck(newOptions);
-                }
-                return;
+        this.pollExecutor.submit(() -> runUpdate(newOptions, previousOptions, toggleRequired, pingIntervalChanged));
+    }
+
+    @SuppressWarnings("java:S1181")
+    private void runUpdate(final WatchdogServiceOptions newOptions, final WatchdogServiceOptions previousOptions,
+            final boolean toggleRequired, final boolean pingIntervalChanged) {
+        final long previousPollPeriodMs = this.pollTask != null ? this.supervisedPollPeriodMs : 0;
+
+        try {
+            applyUpdate(newOptions, toggleRequired, pingIntervalChanged);
+        } catch (Throwable t) {
+            logUpdateFailure(t);
+            keepPreviousConfiguration(newOptions, previousOptions, previousPollPeriodMs);
+        }
+    }
+
+    private void applyUpdate(final WatchdogServiceOptions newOptions, final boolean toggleRequired,
+            final boolean pingIntervalChanged) {
+        Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
+        if (!toggleRequired && this.device.get() != null) {
+            logger.debug(
+                    "Watchdog device and enablement unchanged. Updating configuration without toggling the watchdog");
+            if (pingIntervalChanged) {
+                cancelPollTask();
+                scheduleCriticalComponentsCheck(newOptions);
+            }
+            return;
+        }
+        cancelPollTask();
+        if (this.device.get() != null) {
+            disableWatchdog();
+        }
+        doUpdate(newOptions);
+    }
+
+    protected void logUpdateFailure(final Throwable failure) {
+        logger.error("Watchdog reconfiguration failed. Keeping the previous configuration", failure);
+    }
+
+    @SuppressWarnings("java:S1181")
+    private void keepPreviousConfiguration(final WatchdogServiceOptions failedOptions,
+            final WatchdogServiceOptions previousOptions, final long previousPollPeriodMs) {
+        try {
+            if (this.options == failedOptions) {
+                // a configuration received after the failed one is already the current one: keep it
+                this.options = previousOptions;
             }
             cancelPollTask();
-            if (this.device.get() != null) {
-                disableWatchdog();
+            if (previousPollPeriodMs > 0) {
+                schedulePollTask(previousPollPeriodMs);
+            } else {
+                publishSupervisedPollPeriod(0);
             }
-            doUpdate(newOptions);
-        });
+        } catch (Throwable t) {
+            logger.error("Unable to restore the previous watchdog configuration", t);
+        }
+    }
+
+    private Optional<WatchdogServiceOptions> checkPingInterval(final WatchdogServiceOptions newOptions) {
+        final int pingInterval = newOptions.getPingInterval();
+        if (pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS) {
+            return Optional.of(newOptions);
+        }
+
+        if (this.options != null) {
+            logRejectedPingInterval(pingInterval);
+            return Optional.empty();
+        }
+
+        logDefaultPingIntervalUsed(pingInterval);
+        return Optional.of(newOptions.withDefaultPingInterval());
+    }
+
+    protected int getMinPingInterval() {
+        return WatchdogServiceOptions.MIN_PING_INTERVAL_MS;
+    }
+
+    protected void logRejectedPingInterval(final int pingInterval) {
+        logger.error(
+                "Watchdog configuration rejected: the refresh interval of {} ms is outside the allowed range of {} to {}"
+                        + " ms. Keeping the previous configuration",
+                pingInterval, getMinPingInterval(), WatchdogServiceOptions.MAX_PING_INTERVAL_MS);
+    }
+
+    protected void logDefaultPingIntervalUsed(final int pingInterval) {
+        logger.error(
+                "The watchdog refresh interval of {} ms is outside the allowed range of {} to {} ms and there is no"
+                        + " previous configuration. Using the default refresh interval of {} ms",
+                pingInterval, getMinPingInterval(), WatchdogServiceOptions.MAX_PING_INTERVAL_MS,
+                WatchdogServiceOptions.DEFAULT_PING_INTERVAL_MS);
     }
 
     private boolean isWatchdogToggleRequired(final WatchdogServiceOptions newOptions) {
@@ -161,6 +243,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         resetStatus(newOptions);
 
         if (!newOptions.isEnabled()) {
+            publishSupervisedPollPeriod(0);
             deleteWatchdogEnabledTemporaryFile(newOptions);
             return;
         }
@@ -215,13 +298,43 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     private void scheduleCriticalComponentsCheck(final WatchdogServiceOptions newOptions) {
-        final long refreshInterval = getRefreshInterval(newOptions);
+        schedulePollTask(getRefreshInterval(newOptions));
+    }
+
+    private void schedulePollTask(final long refreshInterval) {
         setRefreshInterval(refreshInterval);
 
         this.pollTask = this.pollExecutor.scheduleAtFixedRate(() -> {
             Thread.currentThread().setName(WATCHDOG_SERVICE_IMPL_NAME);
             runCriticalComponentsCheck();
         }, 0, refreshInterval, TimeUnit.MILLISECONDS);
+        publishSupervisedPollPeriod(refreshInterval);
+    }
+
+    private void publishSupervisedPollPeriod(final long periodMs) {
+        final long previousPeriodMs = this.supervisedPollPeriodMs;
+        this.supervisedPollPeriodMs = periodMs;
+        if (periodMs > 0 && periodMs != previousPeriodMs) {
+            for (CriticalComponentRegistration ccr : this.criticalComponentRegistrations) {
+                warnIfTimeoutIsTooShort(ccr, periodMs);
+            }
+        }
+    }
+
+    protected boolean warnIfTimeoutIsTooShort(final CriticalComponentRegistration ccr, final long pollPeriodMs) {
+        final int timeoutMs = ccr.getCriticalComponentTimeout();
+        if (timeoutMs >= MIN_TIMEOUT_TO_POLL_PERIOD_RATIO * pollPeriodMs) {
+            return false;
+        }
+        logger.warn(
+                "Critical component '{}' has a timeout of {} ms, shorter than {} times the watchdog refresh interval"
+                        + " of {} ms: a missed check-in can be detected up to {} ms after the last check-in",
+                ccr.getCriticalComponentName(),
+                timeoutMs,
+                MIN_TIMEOUT_TO_POLL_PERIOD_RATIO,
+                pollPeriodMs,
+                timeoutMs + pollPeriodMs);
+        return true;
     }
 
     private long getRefreshInterval(final WatchdogServiceOptions newOptions) {
@@ -238,6 +351,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     private void handleUnavailableDevice(final WatchdogServiceOptions newOptions, final String unavailableReason) {
+        publishSupervisedPollPeriod(0);
         setState(WatchdogState.DEVICE_UNAVAILABLE, unavailableReason);
 
         if (!newOptions.isFailOnUnavailableDevice()) {
@@ -343,7 +457,25 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public void registerCriticalComponent(CriticalComponent criticalComponent) {
-        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(criticalComponent);
+        if (criticalComponent == null) {
+            throw new IllegalArgumentException(
+                    "Critical component registration rejected: the critical component is null");
+        }
+        final String name = criticalComponent.getCriticalComponentName();
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component "
+                    + criticalComponent.getClass().getName()
+                    + " has a null or blank name");
+        }
+        final int timeout = criticalComponent.getCriticalComponentTimeout();
+        if (timeout <= 0) {
+            throw new IllegalArgumentException("Critical component registration rejected: the critical component '"
+                    + name
+                    + "' has a timeout of "
+                    + timeout
+                    + " ms, it must be greater than 0");
+        }
+        final CriticalComponentRegistration ccr = new CriticalComponentRegistration(criticalComponent, name, timeout);
         synchronized (this.registrationLock) {
             boolean found = this.criticalComponentRegistrations.stream()
                     .anyMatch(existing -> existing.getCriticalComponent() == criticalComponent);
@@ -352,6 +484,10 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                 return;
             }
             this.criticalComponentRegistrations.add(ccr);
+        }
+        final long pollPeriod = this.supervisedPollPeriodMs;
+        if (pollPeriod > 0) {
+            warnIfTimeoutIsTooShort(ccr, pollPeriod);
         }
     }
 
@@ -465,21 +601,22 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         return UNREGISTERED_CHECKIN_WARNING_INTERVAL_NS;
     }
 
+    @SuppressWarnings("java:S1181")
     private void runCriticalComponentsCheck() {
         try {
             checkCriticalComponents();
-        } catch (RuntimeException e) {
-            onSupervisionFailure(e);
+        } catch (Throwable t) {
+            onSupervisionFailure(t);
         }
     }
 
-    private void onSupervisionFailure(final RuntimeException e) {
+    private void onSupervisionFailure(final Throwable failure) {
         if (this.refreshDeadlineAfterRebootRequest == null) {
-            logger.error("Critical component supervision failed. System will reboot", e);
+            logger.error("Critical component supervision failed. System will reboot", failure);
             requestReboot(this.options, "Critical component supervision failed",
-                    SUPERVISION_FAILURE_CAUSE_PREFIX + e.getClass().getName());
+                    SUPERVISION_FAILURE_CAUSE_PREFIX + failure.getClass().getName());
         } else {
-            logger.debug("Critical component supervision failed after a reboot was requested", e);
+            logger.debug("Critical component supervision failed after a reboot was requested", failure);
         }
 
         refreshWatchdogUntilRebootDeadline();
@@ -574,6 +711,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         }
     }
 
+    @SuppressWarnings("java:S1181")
     private void refreshWatchdog() {
         try {
             final WatchdogDevice currentDevice = this.device.get();
@@ -582,8 +720,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
             }
             currentDevice.keepAlive();
             setLastRefreshTime(Instant.now());
-        } catch (IOException e) {
-            logger.error("Failed to refresh watchdog device", e);
+        } catch (Throwable t) {
+            logger.error("Failed to refresh watchdog device", t);
         }
     }
 

@@ -61,6 +61,18 @@ public abstract class AbstractAtomicFileWriterTest {
         Files.createDirectory(this.target);
     }
 
+    protected void whenContentIsWritten(final String content) {
+        whenContentIsWritten(this.target, content);
+    }
+
+    protected void whenContentIsWritten(final Path target, final String content) {
+        try {
+            this.writer.write(target, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            this.exception = e;
+        }
+    }
+
     protected void thenNoExceptionIsThrown() {
         assertNull(this.exception);
     }

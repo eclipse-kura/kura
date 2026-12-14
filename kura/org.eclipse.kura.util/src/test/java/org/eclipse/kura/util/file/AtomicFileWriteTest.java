@@ -19,9 +19,9 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.SyncFailedException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
@@ -259,7 +259,7 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
         this.writer = new AtomicFileWriter() {
 
             @Override
-            protected void sync(final FileOutputStream out) throws IOException {
+            protected void sync(final FileChannel channel) throws IOException {
                 throw failure;
             }
         };
@@ -322,14 +322,6 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
 
     private void givenFileInTargetDirectory(final String name, final String content) throws Exception {
         Files.write(this.target.resolve(name), content.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private void whenContentIsWritten(final Path target, final String content) {
-        try {
-            this.writer.write(target, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            this.exception = e;
-        }
     }
 
     private void whenContentClosingTheStreamIsWritten(final Path target, final String content) {

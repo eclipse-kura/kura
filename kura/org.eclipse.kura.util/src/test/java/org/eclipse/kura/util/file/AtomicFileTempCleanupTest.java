@@ -13,7 +13,6 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
-import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
 public class AtomicFileTempCleanupTest extends AbstractAtomicFileWriterTest {
@@ -60,14 +59,6 @@ public class AtomicFileTempCleanupTest extends AbstractAtomicFileWriterTest {
         whenTempFileIsDeleted();
 
         thenExceptionIsThrown(IllegalArgumentException.class);
-    }
-
-    private void whenContentIsWritten(final String content) {
-        try {
-            this.writer.write(this.target, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
-            this.exception = e;
-        }
     }
 
     private void whenTempFileIsDeleted() {

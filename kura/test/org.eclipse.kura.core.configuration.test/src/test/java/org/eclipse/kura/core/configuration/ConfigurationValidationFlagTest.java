@@ -52,6 +52,7 @@ public class ConfigurationValidationFlagTest {
     private static final String FACTORY_INSTANCE_PID = "validationFlagFactoryInstance";
     private static final String INT_ATTR = "int.attr";
     private static final String REQUIRED_ATTR = "required.attr";
+    private static final String NO_DEFAULT_ATTR = "no.default.attr";
 
     private ConfigurationServiceImpl configurationService;
     private SystemService systemService;
@@ -126,6 +127,36 @@ public class ConfigurationValidationFlagTest {
 
         thenNoExceptionOccurred();
         thenStoredPropertyIs(INT_ATTR, 99);
+    }
+
+    @Test
+    public void createFactoryConfigurationRejectsMissingRequiredAttributeWhenValidationIsEnabled() throws Exception {
+        givenConfigurationServiceWithValidation(true);
+
+        whenFactoryConfigurationIsCreated(Collections.singletonMap(INT_ATTR, 5));
+
+        thenFailedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+    }
+
+    @Test
+    public void createFactoryConfigurationAppliesMissingRequiredAttributeWhenValidationIsDisabled() throws Exception {
+        givenConfigurationServiceWithValidation(false);
+
+        whenFactoryConfigurationIsCreated(Collections.singletonMap(INT_ATTR, 5));
+
+        thenNoExceptionOccurred();
+        thenStoredPropertyIs(INT_ATTR, 5);
+        thenStoredPropertyIsNull(NO_DEFAULT_ATTR);
+    }
+
+    @Test
+    public void createFactoryConfigurationAcceptsTheRequiredAttributeWhenItIsPassed() throws Exception {
+        givenConfigurationServiceWithValidation(true);
+
+        whenFactoryConfigurationIsCreated(Collections.singletonMap(NO_DEFAULT_ATTR, "value"));
+
+        thenNoExceptionOccurred();
+        thenStoredPropertyIs(NO_DEFAULT_ATTR, "value");
     }
 
     @Test
@@ -286,8 +317,15 @@ public class ConfigurationValidationFlagTest {
         requiredAd.setDefault("initial");
         requiredAd.setRequired(true);
 
+        final Tad noDefaultAd = new Tad();
+        noDefaultAd.setId(NO_DEFAULT_ATTR);
+        noDefaultAd.setName(NO_DEFAULT_ATTR);
+        noDefaultAd.setType(Tscalar.STRING);
+        noDefaultAd.setRequired(true);
+
         ocd.addAD(intAd);
         ocd.addAD(requiredAd);
+        ocd.addAD(noDefaultAd);
         return ocd;
     }
 }

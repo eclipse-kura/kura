@@ -46,30 +46,33 @@ final class MetatypeValueConverter {
         }
 
         for (final AD ad : ocd.getAD()) {
-            if (ad == null || ad.getId() == null) {
-                continue;
+            if (ad != null && ad.getId() != null) {
+                convertAttribute(pid, ad, properties, logConversions);
             }
+        }
+    }
 
-            final Object value = properties.get(ad.getId());
+    private static void convertAttribute(
+            final String pid, final AD ad, final Map<String, Object> properties, final boolean logConversions) {
+        final Object value = properties.get(ad.getId());
 
-            if (value == null) {
-                continue;
-            }
+        if (value == null) {
+            return;
+        }
 
-            final Optional<Object> converted = convert(ad.getType(), value);
+        final Optional<Object> converted = convert(ad.getType(), value);
 
-            if (converted.isPresent()) {
-                properties.put(ad.getId(), converted.get());
-            }
+        if (converted.isPresent()) {
+            properties.put(ad.getId(), converted.get());
+        }
 
-            if (converted.isPresent() && logConversions) {
-                logger.warn(
-                        "Attribute {} of component {} converted from {} to {} to match its metatype",
-                        ad.getId(),
-                        pid,
-                        value.getClass().getSimpleName(),
-                        converted.get().getClass().getSimpleName());
-            }
+        if (converted.isPresent() && logConversions) {
+            logger.warn(
+                    "Attribute {} of component {} converted from {} to {} to match its metatype",
+                    ad.getId(),
+                    pid,
+                    value.getClass().getSimpleName(),
+                    converted.get().getClass().getSimpleName());
         }
     }
 
@@ -198,7 +201,9 @@ final class MetatypeValueConverter {
 
             final float narrowed = (float) source;
 
-            return Double.isNaN(source) || narrowed == source ? Optional.of(narrowed) : Optional.empty();
+            return Double.isNaN(source) || Double.compare(narrowed, source) == 0
+                    ? Optional.of(narrowed)
+                    : Optional.empty();
         }
 
         final long source = value.longValue();

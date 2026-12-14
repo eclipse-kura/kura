@@ -568,7 +568,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     @Override
-    public long rollback() throws KuraException {
+    public synchronized long rollback() throws KuraException {
         // get the second-last most recent snapshot
         // and rollback to that one.
         Set<Long> ids = getSnapshots();
@@ -585,7 +585,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     @Override
-    public void rollback(long id) throws KuraException {
+    public synchronized void rollback(long id) throws KuraException {
         logger.info("Rolling back to snapshot {}...", id);
 
         final Map<String, ComponentConfiguration> snapshotConfigs = loadSnapshotConfigsByPid(id);

@@ -354,13 +354,12 @@ public final class GwtServerUtil {
 
     /**
      * Returns the configurations of the components that the {@link ConfigurationService} can apply: the tracked
-     * components and the instances of the available factories. The others, such as the components of an
-     * uninstalled deployment package that a snapshot still contains, are logged and left out.
+     * components and every factory instance, also when its factory is not installed yet. The other components, such
+     * as the singletons of an uninstalled deployment package that a snapshot still contains, are logged and left out.
      */
     public static List<ComponentConfiguration> getAvailableComponentConfigurations(final ConfigurationService cs,
             final Collection<? extends ComponentConfiguration> configs) {
         final Set<String> trackedPids = cs.getConfigurableComponentPids();
-        final Set<String> factoryPids = cs.getFactoryComponentPids();
         final List<ComponentConfiguration> result = new ArrayList<>();
 
         for (final ComponentConfiguration config : configs) {
@@ -368,7 +367,7 @@ public final class GwtServerUtil {
             final Object factoryPid = properties == null ? null
                     : properties.get(ConfigurationAdmin.SERVICE_FACTORYPID);
 
-            if (trackedPids.contains(config.getPid()) || factoryPids.contains(factoryPid)) {
+            if (trackedPids.contains(config.getPid()) || factoryPid != null) {
                 result.add(config);
             } else {
                 logger.warn("Skipping the configuration of component {}: the component is not available",

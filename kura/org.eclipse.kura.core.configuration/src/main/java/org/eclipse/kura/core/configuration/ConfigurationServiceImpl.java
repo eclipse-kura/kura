@@ -17,17 +17,12 @@ package org.eclipse.kura.core.configuration;
 import static java.util.Objects.requireNonNull;
 
 import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -72,6 +67,7 @@ import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.marshalling.Marshaller;
 import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.system.SystemService;
+import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
@@ -116,6 +112,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private Marshaller xmlMarshaller;
     private Unmarshaller xmlUnmarshaller;
     protected EventAdmin eventAdmin;
+    private AtomicFileWriter snapshotWriter = new AtomicFileWriter();
 
     // contains all the PIDs (aka kura.service.pid) - both of configurable and self configuring components
     private final Set<String> allActivatedPids;
@@ -212,6 +209,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         if (this.eventAdmin == eventAdmin) {
             this.eventAdmin = null;
         }
+    }
+
+    void setSnapshotWriter(final AtomicFileWriter snapshotWriter) {
+        this.snapshotWriter = snapshotWriter;
     }
 
     public ConfigurationServiceImpl() {
@@ -1061,68 +1062,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // Encrypt the XML
         char[] encryptedXML = this.cryptoService.encryptAes(xmlResult.toCharArray());
 
-        File tempSnapshotFile = getTempSnapshotFile(fSnapshot);
-
-        // Write the snapshot
+        logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
         try {
-            try (FileOutputStream fos = new FileOutputStream(tempSnapshotFile);
-                    OutputStreamWriter osw = new OutputStreamWriter(fos, StandardCharsets.UTF_8)) {
-                logger.debug("Writing temp snapshot - Saving {}...", tempSnapshotFile.getAbsolutePath());
-                osw.append(new String(encryptedXML));
-                osw.flush();
-                fos.flush();
-                fos.getFD().sync();
-                logger.debug("Writing temp snapshot - Saving {}... Done.", tempSnapshotFile.getAbsolutePath());
-            }
-            logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
-            moveTempFile(fSnapshot, tempSnapshotFile);
-            logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
-        } catch (FileNotFoundException e) {
-            throw new KuraException(KuraErrorCode.INTERNAL_ERROR, e);
-        } catch (IOException e) {
-            throw new KuraIOException(e);
-        } finally {
-            if (tempSnapshotFile.exists()) {
-                try {
-                    Files.delete(tempSnapshotFile.toPath());
-                } catch (IOException e) {
-                    // Ignore cleanup errors
+            this.snapshotWriter.write(fSnapshot.toPath(), out -> {
+                try (OutputStreamWriter osw = new OutputStreamWriter(out, StandardCharsets.UTF_8)) {
+                    osw.append(new String(encryptedXML));
                 }
-            }
-        }
-    }
-
-    private void moveTempFile(File fSnapshot, File tempSnapshotFile) throws KuraIOException {
-        try {
-            setSnapshotFilePermissions(fSnapshot, tempSnapshotFile);
-
-            // Consolidate snapshot writing
-            Files.move(tempSnapshotFile.toPath(), fSnapshot.toPath(), StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            });
         } catch (IOException e) {
             throw new KuraIOException(e);
         }
-    }
-
-    private void setSnapshotFilePermissions(File fSnapshot, File tempSnapshotFile) throws IOException {
-        try {
-            Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
-            Files.setPosixFilePermissions(tempSnapshotFile.toPath(), perms);
-
-        } catch (UnsupportedOperationException e1) {
-            // POSIX permissions not supported on this file system, log and continue
-            logger.warn("Unable to set POSIX file permissions for snapshot file: {}", fSnapshot.getAbsolutePath(), e1);
-        }
-    }
-
-    private File getTempSnapshotFile(File fSnapshot) throws KuraIOException {
-        File tempSnapshotFile;
-        try {
-            tempSnapshotFile = File.createTempFile(fSnapshot.getName(), null, new File(fSnapshot.getParent()));
-        } catch (IOException ex) {
-            throw new KuraIOException(ex);
-        }
-        return tempSnapshotFile;
+        logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
     }
 
     private ComponentConfiguration getConfigurableComponentConfiguration(String pid) {

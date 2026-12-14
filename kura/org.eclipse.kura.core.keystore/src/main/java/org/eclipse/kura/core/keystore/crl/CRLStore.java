@@ -16,13 +16,11 @@ package org.eclipse.kura.core.keystore.crl;
 import java.io.Closeable;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileWriter;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
 import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -36,6 +34,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
+import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,12 +52,18 @@ public class CRLStore implements Closeable {
             .newSingleThreadScheduledExecutor(r -> new Thread(r, "CRLStore"));
     private final Object ioLock = new Object();
     private final long storeDelayMs;
+    private final AtomicFileWriter fileWriter;
     private Optional<ScheduledFuture<?>> storeTask = Optional.empty();
     private boolean closed;
 
     public CRLStore(final File storeFile, final long storeDelayMs) {
+        this(storeFile, storeDelayMs, new AtomicFileWriter());
+    }
+
+    CRLStore(final File storeFile, final long storeDelayMs, final AtomicFileWriter fileWriter) {
         this.storeFile = storeFile;
         this.storeDelayMs = storeDelayMs;
+        this.fileWriter = fileWriter;
 
         if (storeFile.exists()) {
             load();
@@ -159,14 +164,11 @@ public class CRLStore implements Closeable {
                 array.add(crl.toJson());
             }
 
-            final File tmpFile = new File(this.storeFile.getParent(), this.storeFile.getName() + "_");
-
-            try (final Writer out = new FileWriter(tmpFile)) {
-                array.writeTo(out);
-            }
-
-            Files.move(tmpFile.toPath(), this.storeFile.toPath(), StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            this.fileWriter.write(this.storeFile.toPath(), out -> {
+                try (final Writer writer = new OutputStreamWriter(out)) {
+                    array.writeTo(writer);
+                }
+            });
 
             logger.info("storing CRLs...done");
         } catch (final Exception e) {

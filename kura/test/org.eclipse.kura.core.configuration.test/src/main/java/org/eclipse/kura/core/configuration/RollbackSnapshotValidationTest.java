@@ -45,6 +45,9 @@ import org.osgi.service.cm.ConfigurationAdmin;
 public class RollbackSnapshotValidationTest {
 
     private static final String FACTORY_INSTANCE_PID = "rollbackFactoryInstance";
+    private static final String NOT_INSTALLED_PID = "org.eclipse.kura.test.rollback.NotInstalled";
+    private static final String NOT_INSTALLED_FACTORY_PID = "org.eclipse.kura.test.rollback.NotInstalledFactory";
+    private static final String NOT_INSTALLED_ATTR = "not.installed.attribute";
 
     private IsolatedConfigurationService isolated;
     private long targetSnapshotId;
@@ -155,6 +158,52 @@ public class RollbackSnapshotValidationTest {
 
         thenNoExceptionOccurred();
         thenComponentHolds(FACTORY_INSTANCE_PID, INT_ATTR, 11);
+    }
+
+    @Test
+    public void rollbackRejectsSnapshotWithComponentThatIsNotInstalled() throws Throwable {
+        givenIsolatedConfigurationServiceStartedWith(5, "initial");
+        givenTargetSnapshotHolding(
+                componentConfig(VALIDATED_PID, null, INT_ATTR, 9),
+                componentConfig(NOT_INSTALLED_PID, null, NOT_INSTALLED_ATTR, "value"));
+        givenSnapshotsAreRemembered();
+
+        whenRollingBackToTheTargetSnapshot();
+
+        thenFailedWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 9);
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
+        thenComponentWasNeverUpdated(NOT_INSTALLED_PID);
+        thenSnapshotsAreUnchanged();
+    }
+
+    @Test
+    public void rollbackRestoresComponentThatIsNotInstalledWhenValidationIsDisabled() throws Throwable {
+        givenIsolatedConfigurationServiceStartedWith(5, "initial");
+        givenConfigurationValidation(false);
+        givenTargetSnapshotHolding(
+                componentConfig(VALIDATED_PID, null, INT_ATTR, 9),
+                componentConfig(NOT_INSTALLED_PID, null, NOT_INSTALLED_ATTR, "value"));
+
+        whenRollingBackToTheTargetSnapshot();
+
+        thenNoExceptionOccurred();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 9);
+        thenComponentHolds(NOT_INSTALLED_PID, NOT_INSTALLED_ATTR, "value");
+    }
+
+    @Test
+    public void rollbackCreatesFactoryInstanceWhoseFactoryIsNotInstalled() throws Throwable {
+        givenIsolatedConfigurationServiceStartedWith(5, "initial");
+        givenTargetSnapshotHolding(
+                componentConfig(VALIDATED_PID, null, INT_ATTR, 9),
+                componentConfig(FACTORY_INSTANCE_PID, NOT_INSTALLED_FACTORY_PID, NOT_INSTALLED_ATTR, "value"));
+
+        whenRollingBackToTheTargetSnapshot();
+
+        thenNoExceptionOccurred();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 9);
+        thenComponentHolds(FACTORY_INSTANCE_PID, NOT_INSTALLED_ATTR, "value");
     }
 
     @After

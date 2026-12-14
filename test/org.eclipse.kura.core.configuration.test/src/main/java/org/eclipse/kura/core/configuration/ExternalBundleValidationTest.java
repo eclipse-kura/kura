@@ -168,13 +168,12 @@ public class ExternalBundleValidationTest {
     }
 
     @Test
-    public void emptyValueIsAcceptedForAnOptionalAttributeWithAMinimumLength() throws Exception {
+    public void emptyValueIsRejectedForAnOptionalAttributeWithAMinimumLength() throws Exception {
         givenExternalBundleComponents();
 
         whenValueIsUpdated(REQUIRED_PID, OPTIONAL_ATTR, "");
 
-        thenNoExceptionOccurred();
-        thenComponentReceives(REQUIRED_PID, OPTIONAL_ATTR, "");
+        thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
     }
 
     @Test

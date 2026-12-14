@@ -532,12 +532,77 @@ public class MetatypeValidatorTest {
     }
 
     @Test
-    public void emptyStringIsAcceptedForAnOptionalAttributeWithAMinimumLength() {
+    public void emptyStringIsRejectedForAnOptionalAttributeWithAMinimumLength() {
         givenAttribute(Tscalar.STRING, 0);
         givenRequired(false);
         givenRange("1", "64");
 
         whenValueIsValidated("");
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains("minimum length 1");
+    }
+
+    @Test
+    public void emptyStringIsAcceptedForARequiredAttributeWithoutBounds() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenRequired(true);
+
+        whenValueIsValidated("");
+
+        thenValueIsAccepted();
+    }
+
+    @Test
+    public void emptyStringOutsideTheOptionsIsRejected() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenOptions("first", "second");
+
+        whenValueIsValidated("");
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains("allowed options");
+    }
+
+    @Test
+    public void requiredAttributeWithoutDefaultIsMissingAtCreation() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenRequired(true);
+
+        whenCreationPropertiesAreChecked();
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+        thenErrorMessageContains(ATTRIBUTE);
+    }
+
+    @Test
+    public void requiredAttributeWithoutDefaultPassedAtCreationIsAccepted() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenRequired(true);
+        givenProperty(ATTRIBUTE, "value");
+
+        whenCreationPropertiesAreChecked();
+
+        thenValueIsAccepted();
+    }
+
+    @Test
+    public void requiredAttributeWithAnEmptyDefaultIsNotMissingAtCreation() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenRequired(true);
+        givenDefault("");
+
+        whenCreationPropertiesAreChecked();
+
+        thenValueIsAccepted();
+    }
+
+    @Test
+    public void optionalAttributeWithoutDefaultIsNotMissingAtCreation() {
+        givenAttribute(Tscalar.STRING, 0);
+        givenRequired(false);
+
+        whenCreationPropertiesAreChecked();
 
         thenValueIsAccepted();
     }
@@ -804,6 +869,10 @@ public class MetatypeValidatorTest {
         this.attribute.setRequired(required);
     }
 
+    private void givenDefault(final String defaultValue) {
+        this.attribute.setDefault(defaultValue);
+    }
+
     private void givenProperty(final String key, final Object value) {
         this.properties.put(key, value);
     }
@@ -818,6 +887,10 @@ public class MetatypeValidatorTest {
 
     private void whenPropertiesAreValidated() {
         this.occurredException = firstOrNull(MetatypeValidator.findViolations(ocd(), this.properties, this.properties));
+    }
+
+    private void whenCreationPropertiesAreChecked() {
+        this.occurredException = firstOrNull(MetatypeValidator.findMissingRequiredAttributes(ocd(), this.properties));
     }
 
     private void whenOnlyValuesAreValidated() {

@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2023, 2025 Eurotech and/or its affiliates and others
+ * Copyright (c) 2023, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -62,7 +62,7 @@ public class NetworkConfigurationServiceCommon {
         tocd.setDescription("Network Configuration Service");
 
         Tad tad = builder(NET_INTERFACES, NetworkConfigurationPropertyNames.PLATFORM_INTERFACES,
-                Tscalar.STRING).withCardinality(10000).withRequired(true).build();
+                Tscalar.STRING).withRequired(true).build();
         tocd.addAD(tad);
 
         // Get the network interfaces on the platform
@@ -334,18 +334,18 @@ public class NetworkConfigurationServiceCommon {
         // DNS and WINS
         tocd.addAD(builder(String.format(PREFIX + "%s.config.ip4.dnsServers", ifaceName),
                 NetworkConfigurationPropertyNames.CONFIG_IPV4_DNS_SERVERS, Tscalar.STRING)
-                .withCardinality(10000).build());
+                .build());
 
         tocd.addAD(builder(String.format(PREFIX + "%s.config.ip4.winsServers", ifaceName),
                 NetworkConfigurationPropertyNames.CONFIG_IPV4_WINS_SERVERS, Tscalar.STRING)
-                .withCardinality(10000).build());
+                .build());
     }
 
     private static void getIp6DnsDefinition(Tocd tocd, String ifaceName) {
         // DNS
         tocd.addAD(builder(String.format(PREFIX + "%s.config.ip6.dnsServers", ifaceName),
                 NetworkConfigurationPropertyNames.CONFIG_IPV6_DNS_SERVERS, Tscalar.STRING)
-                .withCardinality(10000).build());
+                .build());
     }
 
     private static void getDhcpServerDefinition(Tocd tocd, String ifaceName) {
@@ -623,7 +623,6 @@ public class NetworkConfigurationServiceCommon {
         private final String name;
         private final String description;
         private final Tscalar type;
-        private Integer cardinality = 0;
         private String defaultValue = "";
         private Boolean required = false;
 
@@ -631,11 +630,6 @@ public class NetworkConfigurationServiceCommon {
             this.name = name;
             this.description = NetworkConfigurationMessages.getMessage(messageId);
             this.type = type;
-        }
-
-        public TadBuilder withCardinality(Integer cardinality) {
-            this.cardinality = cardinality;
-            return this;
         }
 
         public TadBuilder withDefault(String defaultValue) {
@@ -653,7 +647,7 @@ public class NetworkConfigurationServiceCommon {
             tad.setId(this.name);
             tad.setName(this.name);
             tad.setType(this.type);
-            tad.setCardinality(this.cardinality);
+            tad.setCardinality(0);
             tad.setRequired(this.required);
             tad.setDefault(this.defaultValue);
             tad.setDescription(this.description);

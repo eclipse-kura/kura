@@ -158,25 +158,29 @@ public class ComponentUtil {
         Map<String, OCD> bundleDefaults = new HashMap<>();
 
         ServiceReference<MetaTypeService> ref = ctx.getServiceReference(MetaTypeService.class);
-        MetaTypeService metaTypeService = ctx.getService(ref);
-        MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(bnd);
-        if (mti != null) {
+        try {
+            MetaTypeService metaTypeService = ctx.getService(ref);
+            MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(bnd);
+            if (mti != null) {
 
-            String[] pids = mti.getPids();
-            if (pids != null) {
-                for (String pid : pids) {
-                    OCD ocd = null;
-                    try {
-                        ocd = readObjectClassDefinition(bnd, pid);
-                        if (ocd != null) {
-                            bundleDefaults.put(pid, ocd);
+                String[] pids = mti.getPids();
+                if (pids != null) {
+                    for (String pid : pids) {
+                        OCD ocd = null;
+                        try {
+                            ocd = readObjectClassDefinition(bnd, pid);
+                            if (ocd != null) {
+                                bundleDefaults.put(pid, ocd);
+                            }
+                        } catch (Exception e) {
+                            // ignore: OCD for the specified pid is not found
+                            logger.warn("Error loading OCD for pid " + pid, e);
                         }
-                    } catch (Exception e) {
-                        // ignore: OCD for the specified pid is not found
-                        logger.warn("Error loading OCD for pid " + pid, e);
                     }
                 }
             }
+        } finally {
+            ctx.ungetService(ref);
         }
         return bundleDefaults;
     }
@@ -200,16 +204,17 @@ public class ComponentUtil {
     public static ObjectClassDefinition getObjectClassDefinition(BundleContext ctx, String pid) {
         //
         ServiceReference<MetaTypeService> ref = ctx.getServiceReference(MetaTypeService.class);
-        MetaTypeService metaTypeService = ctx.getService(ref);
-        MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(ctx.getBundle());
-
         ObjectClassDefinition ocd = null;
         try {
+            MetaTypeService metaTypeService = ctx.getService(ref);
+            MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(ctx.getBundle());
             if (mti != null) {
                 ocd = mti.getObjectClassDefinition(pid, null); // default locale
             }
         } catch (IllegalArgumentException iae) {
             // ignore: OCD for the specified pid is not found
+        } finally {
+            ctx.ungetService(ref);
         }
         return ocd;
     }

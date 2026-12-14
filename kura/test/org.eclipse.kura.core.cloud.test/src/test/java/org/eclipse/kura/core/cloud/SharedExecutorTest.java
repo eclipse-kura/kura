@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.After;
@@ -38,6 +39,8 @@ public class SharedExecutorTest {
     private ExecutorService firstExecutor;
     private ExecutorService secondExecutor;
     private Thread workerThread;
+    private final AtomicBoolean runningTaskFinished = new AtomicBoolean();
+    private final AtomicBoolean runningTaskInterrupted = new AtomicBoolean();
 
     @Test
     public void everyInstanceGetsTheSameExecutor() {
@@ -70,6 +73,17 @@ public class SharedExecutorTest {
 
         thenTheExecutorIsTerminated();
         thenTheWorkerThreadTerminates();
+    }
+
+    @Test
+    public void lastReleaseLetsTheRunningTaskFinish() throws Exception {
+        givenAcquiredExecutor();
+        givenARunningTask();
+
+        whenReleased();
+
+        thenTheRunningTaskFinishedWithoutInterruption();
+        thenTheExecutorIsTerminated();
     }
 
     @Test
@@ -126,6 +140,21 @@ public class SharedExecutorTest {
         this.workerThread = thread.get();
     }
 
+    private void givenARunningTask() throws Exception {
+        final CountDownLatch started = new CountDownLatch(1);
+        this.firstExecutor.submit(() -> {
+            started.countDown();
+            try {
+                Thread.sleep(300);
+                this.runningTaskFinished.set(true);
+            } catch (InterruptedException e) {
+                this.runningTaskInterrupted.set(true);
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(started.await(5, TimeUnit.SECONDS));
+    }
+
     private void whenAcquiredAgain() {
         this.secondExecutor = this.sharedExecutor.acquire();
     }
@@ -165,5 +194,10 @@ public class SharedExecutorTest {
     private void thenTheWorkerThreadTerminates() throws InterruptedException {
         this.workerThread.join(TimeUnit.SECONDS.toMillis(5));
         assertFalse(this.workerThread.isAlive());
+    }
+
+    private void thenTheRunningTaskFinishedWithoutInterruption() {
+        assertTrue("the running task must complete", this.runningTaskFinished.get());
+        assertFalse("the running task must not be interrupted", this.runningTaskInterrupted.get());
     }
 }

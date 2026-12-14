@@ -70,6 +70,7 @@ public class ConfigurationChangeManager implements ConfigurableComponent, Servic
     private ConfigurationChangeManagerOptions options;
     private CloudPublisher cloudPublisher;
 
+    private static final long TERMINATION_TIMEOUT_SECONDS = 5;
     private final ScheduledExecutorService scheduledSendQueueExecutor = Executors.newScheduledThreadPool(1);
     private ScheduledFuture<?> futureSendQueue;
     private volatile boolean acceptNotifications = false;
@@ -130,8 +131,23 @@ public class ConfigurationChangeManager implements ConfigurableComponent, Servic
         this.acceptNotifications = false;
         this.serviceTracker.removeServiceTrackerListener(this);
         this.serviceTracker.close();
-        this.scheduledSendQueueExecutor.shutdownNow();
+        stopSendQueueExecutor();
         logger.info("Deactivating ConfigurationChangeManager... Done.");
+    }
+
+    private void stopSendQueueExecutor() {
+        if (this.futureSendQueue != null) {
+            this.futureSendQueue.cancel(false);
+        }
+        this.scheduledSendQueueExecutor.shutdown();
+        try {
+            if (!this.scheduledSendQueueExecutor.awaitTermination(TERMINATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                logger.warn("The send queue executor did not terminate within {} seconds",
+                        TERMINATION_TIMEOUT_SECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override

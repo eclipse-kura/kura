@@ -15,9 +15,16 @@ package org.eclipse.kura.core.cloud;
 
 import java.util.Objects;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 final class SharedExecutor {
+
+    private static final Logger logger = LoggerFactory.getLogger(SharedExecutor.class);
+    private static final long TERMINATION_TIMEOUT_SECONDS = 5;
 
     private final Supplier<ExecutorService> factory;
     private ExecutorService executor;
@@ -45,8 +52,21 @@ final class SharedExecutor {
             return;
         }
 
-        this.executor.shutdownNow();
+        final ExecutorService released = this.executor;
         this.executor = null;
         this.references = 0;
+        released.shutdown();
+        awaitTermination(released);
+    }
+
+    private static void awaitTermination(final ExecutorService released) {
+        try {
+            if (!released.awaitTermination(TERMINATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                logger.warn("The callback executor did not terminate within {} seconds",
+                        TERMINATION_TIMEOUT_SECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

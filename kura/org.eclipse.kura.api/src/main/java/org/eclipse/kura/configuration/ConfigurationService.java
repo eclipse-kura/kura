@@ -432,8 +432,10 @@ public interface ConfigurationService {
      * Rolls back to the snapshot taken before the latest one, if available.
      * <br>
      * Before any configuration is changed, the configurations in the snapshot are validated against the
-     * ObjectClassDefinition of their component; if one of them does not pass the validation, the rollback is
-     * rejected and the running configuration is left unchanged.
+     * ObjectClassDefinition of their component; if one of them does not pass the validation, or belongs to a
+     * component that is not tracked and has no {@code service.factoryPid}, such as a component of a bundle that was
+     * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
+     * unchanged. A factory instance whose factory is not installed is restored.
      *
      * @return the ID of the snapshot it rolled back to
      * @throws KuraException
@@ -445,8 +447,10 @@ public interface ConfigurationService {
      * Rolls back to the specified snapshot id.
      * <br>
      * Before any configuration is changed, the configurations in the snapshot are validated against the
-     * ObjectClassDefinition of their component; if one of them does not pass the validation, the rollback is
-     * rejected and the running configuration is left unchanged.
+     * ObjectClassDefinition of their component; if one of them does not pass the validation, or belongs to a
+     * component that is not tracked and has no {@code service.factoryPid}, such as a component of a bundle that was
+     * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
+     * unchanged. A factory instance whose factory is not installed is restored.
      *
      * @param id
      *            ID of the snapshot we need to rollback to

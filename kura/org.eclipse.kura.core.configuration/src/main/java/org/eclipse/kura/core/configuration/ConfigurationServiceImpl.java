@@ -1746,6 +1746,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         final String pid = config.getPid();
         final Map<String, Object> properties = config.getConfigurationProperties();
+
+        if (getFactoryPid(properties) == null && !this.allActivatedPids.contains(pid)) {
+            return findUntrackedSnapshotComponentViolation(pid);
+        }
+
         final OCD ocd = getSnapshotOCD(pid, properties);
 
         MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
@@ -1755,6 +1760,18 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 : properties;
 
         return enforceValidation(pid, MetatypeValidator.findValueViolations(ocd, checkedProperties));
+    }
+
+    private KuraException findUntrackedSnapshotComponentViolation(final String pid) {
+        if (!isConfigurationValidationEnabled()) {
+            logger.warn(
+                    "Configuration of component {} restored although the component is not tracked (validation is disabled)",
+                    pid);
+            return null;
+        }
+
+        logger.error("Configuration of component {} rejected: the component is not tracked", pid);
+        return new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
     }
 
     private OCD getSnapshotOCD(final String pid, final Map<String, Object> properties) {

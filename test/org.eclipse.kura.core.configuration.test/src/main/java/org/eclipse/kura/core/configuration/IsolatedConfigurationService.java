@@ -101,6 +101,16 @@ final class IsolatedConfigurationService {
                 this.service, "createSnapshot", new Class<?>[] {Collection.class}, configurations);
     }
 
+    void trackComponent(final String pid) throws Throwable {
+        TestUtil.invokePrivate(
+                this.service,
+                "registerComponentConfiguration",
+                new Class<?>[] {String.class, String.class, String.class},
+                pid,
+                pid,
+                null);
+    }
+
     void activate() throws Exception {
         final ComponentContext componentContext = mock(ComponentContext.class);
         when(componentContext.getBundleContext()).thenReturn(this.bundleContext);

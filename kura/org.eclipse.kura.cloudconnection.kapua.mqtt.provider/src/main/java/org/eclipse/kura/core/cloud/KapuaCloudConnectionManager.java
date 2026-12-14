@@ -158,6 +158,7 @@ public class KapuaCloudConnectionManager
 
     private static final int NUM_CONCURRENT_CALLBACKS = 2;
 
+    private static final long TERMINATION_TIMEOUT_SECONDS = 5;
     private static final SharedExecutor SHARED_CALLBACK_EXECUTOR =
             new SharedExecutor(() -> Executors.newFixedThreadPool(NUM_CONCURRENT_CALLBACKS));
 
@@ -415,6 +416,15 @@ public class KapuaCloudConnectionManager
 
         this.callbackExecutor = SHARED_CALLBACK_EXECUTOR.acquire();
 
+        try {
+            activateWithCallbackExecutor(componentContext, properties);
+        } catch (RuntimeException e) {
+            SHARED_CALLBACK_EXECUTOR.release();
+            throw e;
+        }
+    }
+
+    private void activateWithCallbackExecutor(ComponentContext componentContext, Map<String, Object> properties) {
         //
         // save the bundle context and the properties
         this.ctx = componentContext;
@@ -501,7 +511,21 @@ public class KapuaCloudConnectionManager
         this.notificationPublisherRegistration.unregister();
 
         SHARED_CALLBACK_EXECUTOR.release();
-        this.scheduledBirthPublisher.shutdownNow();
+        stopBirthPublisher();
+    }
+
+    private void stopBirthPublisher() {
+        if (Objects.nonNull(this.scheduledBirthPublisherFuture)) {
+            this.scheduledBirthPublisherFuture.cancel(false);
+        }
+        this.scheduledBirthPublisher.shutdown();
+        try {
+            if (!this.scheduledBirthPublisher.awaitTermination(TERMINATION_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                logger.warn("The birth publisher did not terminate within {} seconds", TERMINATION_TIMEOUT_SECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override

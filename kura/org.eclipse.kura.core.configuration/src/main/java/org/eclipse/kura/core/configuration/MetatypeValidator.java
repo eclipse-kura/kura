@@ -35,8 +35,8 @@ import org.slf4j.LoggerFactory;
 final class MetatypeValidator {
 
     private static final Logger logger = LoggerFactory.getLogger(MetatypeValidator.class);
-    private static final Set<String> reportedInvalidBounds = ConcurrentHashMap.newKeySet();
-    private static final Set<String> reportedInvalidOptions = ConcurrentHashMap.newKeySet();
+    private static final Set<String> REPORTED_INVALID_BOUNDS = ConcurrentHashMap.newKeySet();
+    private static final Set<String> REPORTED_INVALID_OPTIONS = ConcurrentHashMap.newKeySet();
 
     private MetatypeValidator() {}
 
@@ -414,7 +414,7 @@ final class MetatypeValidator {
             try {
                 return this.parser.apply(option.getValue());
             } catch (final IllegalArgumentException e) {
-                if (reportedInvalidOptions.add(this.ad.getId() + "/" + option.getValue() + "/" + this.ad.getType())) {
+                if (REPORTED_INVALID_OPTIONS.add(this.ad.getId() + "/" + option.getValue() + "/" + this.ad.getType())) {
                     logger.error("Ignoring the option '{}' of attribute {}: it is not valid for type {}",
                             option.getValue(), this.ad.getId(), this.ad.getType());
                 }
@@ -436,7 +436,7 @@ final class MetatypeValidator {
 
                 return parsed;
             } catch (final IllegalArgumentException e) {
-                if (reportedInvalidBounds.add(this.ad.getId() + "/" + boundName + "/" + bound + "/" + this.ad.getType())) {
+                if (REPORTED_INVALID_BOUNDS.add(this.ad.getId() + "/" + boundName + "/" + bound + "/" + this.ad.getType())) {
                     logger.error("Ignoring the {} bound '{}' of attribute {}: it is not valid for type {}", boundName,
                             bound, this.ad.getId(), this.ad.getType());
                 }

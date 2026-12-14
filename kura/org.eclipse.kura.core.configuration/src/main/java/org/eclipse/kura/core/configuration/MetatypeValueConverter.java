@@ -14,7 +14,6 @@
 package org.eclipse.kura.core.configuration;
 
 import java.lang.reflect.Array;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -49,26 +48,29 @@ final class MetatypeValueConverter {
         }
 
         for (final AD ad : ocd.getAD()) {
-            if (ad == null || ad.getId() == null) {
-                continue;
+            if (ad != null && ad.getId() != null) {
+                convertAttribute(pid, ad, properties, logConversions);
             }
+        }
+    }
 
-            final Object value = properties.get(ad.getId());
+    private static void convertAttribute(final String pid, final AD ad, final Map<String, Object> properties,
+            final boolean logConversions) {
+        final Object value = properties.get(ad.getId());
 
-            if (value == null) {
-                continue;
-            }
+        if (value == null) {
+            return;
+        }
 
-            final Optional<Object> converted = convert(ad.getType(), value);
+        final Optional<Object> converted = convert(ad.getType(), value);
 
-            if (converted.isPresent()) {
-                properties.put(ad.getId(), converted.get());
-            }
+        if (converted.isPresent()) {
+            properties.put(ad.getId(), converted.get());
+        }
 
-            if (converted.isPresent() && logConversions) {
-                logger.warn("Attribute {} of component {} converted from {} to {} to match its metatype", ad.getId(),
-                        pid, value.getClass().getSimpleName(), converted.get().getClass().getSimpleName());
-            }
+        if (converted.isPresent() && logConversions) {
+            logger.warn("Attribute {} of component {} converted from {} to {} to match its metatype", ad.getId(), pid,
+                    value.getClass().getSimpleName(), converted.get().getClass().getSimpleName());
         }
     }
 
@@ -193,19 +195,23 @@ final class MetatypeValueConverter {
 
             final float narrowed = (float) source;
 
-            return Double.isNaN(source) || (double) narrowed == source ? Optional.of(narrowed) : Optional.empty();
+            return Double.isNaN(source) || Double.compare(narrowed, source) == 0 ? Optional.of(narrowed)
+                    : Optional.empty();
         }
 
         final long source = value.longValue();
-        final BigDecimal exact = BigDecimal.valueOf(source);
 
         if (target == Double.class) {
             final double converted = source;
-            return new BigDecimal(converted).compareTo(exact) == 0 ? Optional.of(converted) : Optional.empty();
+            return isExact(converted, source) ? Optional.of(converted) : Optional.empty();
         }
 
         final float converted = source;
-        return new BigDecimal(converted).compareTo(exact) == 0 ? Optional.of(converted) : Optional.empty();
+        return isExact(converted, source) ? Optional.of(converted) : Optional.empty();
+    }
+
+    private static boolean isExact(final double converted, final long source) {
+        return converted < 0x1p63 && (long) converted == source;
     }
 
     private static Class<?> getNumericClass(final Scalar type) {

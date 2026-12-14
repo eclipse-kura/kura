@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.security.KeyStore.TrustedCertificateEntry;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.util.ArrayList;
@@ -89,6 +90,14 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
     protected void whenKeystoreServiceIsActivated() {
         try {
             activateKeystoreService();
+        } catch (Exception e) {
+            this.exception = e;
+        }
+    }
+
+    protected void whenCertificateIsAdded(final String alias) {
+        try {
+            this.keystoreService.setEntry(alias, new TrustedCertificateEntry(readCertificate()));
         } catch (Exception e) {
             this.exception = e;
         }

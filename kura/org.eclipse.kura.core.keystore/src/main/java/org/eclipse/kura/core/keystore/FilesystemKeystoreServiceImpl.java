@@ -18,7 +18,12 @@ import static org.eclipse.kura.core.keystore.FilesystemKeystoreServiceOptions.KE
 import java.io.File;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.KeyStore.Entry;
@@ -30,10 +35,13 @@ import java.security.UnrecoverableEntryException;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -69,6 +77,14 @@ import org.slf4j.LoggerFactory;
 public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
 
     private static final Logger logger = LoggerFactory.getLogger(FilesystemKeystoreServiceImpl.class);
+
+    private static final Set<PosixFilePermission> GROUP_AND_OTHERS_PERMISSIONS = EnumSet.of(
+            PosixFilePermission.GROUP_READ,
+            PosixFilePermission.GROUP_WRITE,
+            PosixFilePermission.GROUP_EXECUTE,
+            PosixFilePermission.OTHERS_READ,
+            PosixFilePermission.OTHERS_WRITE,
+            PosixFilePermission.OTHERS_EXECUTE);
 
     private CryptoService cryptoService;
     private ConfigurationService configurationService;
@@ -127,14 +143,7 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
         this.selfUpdaterExecutor = Executors.newSingleThreadScheduledExecutor();
 
-        deleteTempFile(this.keystoreServiceOptions.getKeystorePath());
-        if (!keystoreExists(this.keystoreServiceOptions.getKeystorePath())) {
-            try {
-                createKeystore(this.keystoreServiceOptions);
-            } catch (Exception e) {
-                logger.error("Keystore file creation failed", e);
-            }
-        }
+        createOrCheckKeystoreFile(this.keystoreServiceOptions);
 
         if (this.keystoreServiceOptions.needsRandomPassword()) {
             setRandomPassword();
@@ -222,6 +231,37 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         return keystorePath != null && new File(keystorePath).isFile();
     }
 
+    private void createOrCheckKeystoreFile(final FilesystemKeystoreServiceOptions options) {
+        deleteTempFile(options.getKeystorePath());
+        if (!keystoreExists(options.getKeystorePath())) {
+            try {
+                createKeystore(options);
+            } catch (Exception e) {
+                logger.error("Keystore file creation failed", e);
+            }
+        } else {
+            warnIfAccessibleByGroupOrOthers(options.getKeystorePath());
+        }
+    }
+
+    private void warnIfAccessibleByGroupOrOthers(final String keystorePath) {
+        final Path path = Paths.get(keystorePath);
+        if (Files.getFileAttributeView(path, PosixFileAttributeView.class) == null) {
+            return;
+        }
+        try {
+            final Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(path);
+            if (!Collections.disjoint(permissions, GROUP_AND_OTHERS_PERMISSIONS)) {
+                logger.warn(
+                        "Keystore file {} has permissions {}: group and others should have no access",
+                        keystorePath,
+                        PosixFilePermissions.toString(permissions));
+            }
+        } catch (final IOException e) {
+            logger.warn("Failed to read the permissions of keystore file {}", keystorePath, e);
+        }
+    }
+
     private void createKeystore(FilesystemKeystoreServiceOptions options) throws Exception {
         String keystorePath = options.getKeystorePath();
         char[] passwordChar = options.getKeystorePassword(this.cryptoService);
@@ -252,14 +292,7 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
     }
 
     private void updateKeystorePath(FilesystemKeystoreServiceOptions newOptions) {
-        deleteTempFile(newOptions.getKeystorePath());
-        if (!keystoreExists(newOptions.getKeystorePath())) {
-            try {
-                createKeystore(newOptions);
-            } catch (Exception e) {
-                logger.error("Keystore file creation failed", e);
-            }
-        }
+        createOrCheckKeystoreFile(newOptions);
 
         try {
             loadKeystore(newOptions);

@@ -142,6 +142,9 @@ public interface ConfigurationService {
      * validated by the Configuration Service against the ObjectClassDefinition of the factory; if the validation
      * fails, no configuration is created. A required attribute that has no default value in the ObjectClassDefinition
      * must be passed in the properties, otherwise no configuration is created.
+     * If no ObjectClassDefinition is registered for the factory, such as for a {@link SelfConfiguringComponent}
+     * factory or a factory that is not installed yet, the configuration is created without validation; its values are
+     * validated by the next update of the component.
      *
      * @param factoryPid
      *            the ID of the factory.

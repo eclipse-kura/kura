@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.crypto.CryptoService;
+import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.junit.Rule;
 import org.junit.rules.TemporaryFolder;
 import org.osgi.service.component.ComponentContext;
@@ -72,7 +73,7 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
         this.keystoreService = new FilesystemKeystoreServiceImpl(new AtomicFileWriter() {
 
             @Override
-            void atomicMove(final Path source, final Path destination) throws IOException {
+            protected void atomicMove(final Path source, final Path destination) throws IOException {
                 if (destination.getFileName().toString().equals(KEYSTORE_NAME)) {
                     throw new IOException("simulated move failure");
                 }

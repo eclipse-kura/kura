@@ -68,7 +68,6 @@ import org.eclipse.kura.util.zip.UnZip;
 import org.eclipse.kura.web.server.KuraRemoteServiceServlet;
 import org.eclipse.kura.web.server.RequiredPermissions.Mode;
 import org.eclipse.kura.web.server.util.AssetConfigValidator;
-import org.eclipse.kura.web.server.util.GwtServerUtil;
 import org.eclipse.kura.web.server.util.ServiceLocator;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.GwtSafeHtmlUtils;
@@ -524,8 +523,8 @@ public class FileServlet extends AuditServlet {
         try {
 
             ConfigurationService cs = locator.getService(ConfigurationService.class);
-            List<ComponentConfiguration> configs = GwtServerUtil.getAvailableComponentConfigurations(cs,
-                    configImpls);
+            List<ComponentConfiguration> configs = new ArrayList<>();
+            configs.addAll(configImpls);
 
             cs.updateConfigurations(configs);
 

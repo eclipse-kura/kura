@@ -1990,7 +1990,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private void validateComponentValues(final String pid, final OCD ocd, final Map<String, Object> properties)
             throws KuraException {
-        throwIfInvalid(pid, MetatypeValidator.findValueViolations(ocd, properties));
+        final List<KuraException> violations = new ArrayList<>(MetatypeValidator.findValueViolations(ocd, properties));
+        violations.addAll(MetatypeValidator.findMissingRequiredAttributes(ocd, properties));
+        throwIfInvalid(pid, violations);
     }
 
     private void throwIfInvalid(final String pid, final List<KuraException> violations) throws KuraException {

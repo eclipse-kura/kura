@@ -368,8 +368,11 @@ public class ComponentUtil {
         // then split it by comma-separate list
         // keeping in mind the possible escape sequence "\,"
         String defaultValue = attrDef.getDefault();
-        if (defaultValue == null || defaultValue.isEmpty()) {
+        if (defaultValue == null) {
             return null;
+        }
+        if (defaultValue.isEmpty()) {
+            return getEmptyDefaultValue(attrDef, ctx);
         }
 
         Object[] objectValues = null;
@@ -396,6 +399,21 @@ public class ComponentUtil {
             logger.warn("Unknown type for attribute {}", attrDef.getId());
         }
         return objectValues;
+    }
+
+    private static Object getEmptyDefaultValue(AD attrDef, ComponentContext ctx) {
+        final Scalar type = attrDef.getType();
+
+        if (type != Scalar.STRING && type != Scalar.PASSWORD) {
+            return null;
+        }
+
+        final int cardinality = attrDef.getCardinality();
+        if (cardinality != 0 && cardinality != 1 && cardinality != -1) {
+            return type == Scalar.STRING ? new String[0] : new Password[0];
+        }
+
+        return getObjectValue(type, new String[] { "" }, ctx)[0];
     }
 
     private static Object[] getObjectValue(Scalar type, String[] defaultValues, ComponentContext ctx) {

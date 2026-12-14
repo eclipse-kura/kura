@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -37,7 +38,7 @@ public class NMStatusServiceImpl implements NetworkStatusService {
 
     private CommandExecutorService commandExecutorService;
 
-    private volatile NMDbusConnector nmDbusConnector;
+    private final AtomicReference<NMDbusConnector> nmDbusConnector = new AtomicReference<>();
     private final boolean acquiresNmDbusConnector;
 
     public void setCommandExecutorService(CommandExecutorService executorService) {
@@ -49,7 +50,7 @@ public class NMStatusServiceImpl implements NetworkStatusService {
     }
 
     public NMStatusServiceImpl(NMDbusConnector nmDbusConnector) {
-        this.nmDbusConnector = Objects.requireNonNull(nmDbusConnector);
+        this.nmDbusConnector.set(Objects.requireNonNull(nmDbusConnector));
         this.acquiresNmDbusConnector = false;
     }
 
@@ -57,7 +58,7 @@ public class NMStatusServiceImpl implements NetworkStatusService {
         logger.info("Activate NMStatusService...");
         if (this.acquiresNmDbusConnector) {
             try {
-                this.nmDbusConnector = NMDbusConnector.acquire();
+                this.nmDbusConnector.set(NMDbusConnector.acquire());
             } catch (DBusExecutionException | DBusException e) {
                 logger.error("Cannot initialize NMDbusConnector due to: ", e);
             }
@@ -72,8 +73,7 @@ public class NMStatusServiceImpl implements NetworkStatusService {
 
     public void deactivate() {
         logger.info("Deactivate NMStatusService...");
-        if (this.acquiresNmDbusConnector && Objects.nonNull(this.nmDbusConnector)) {
-            this.nmDbusConnector = null;
+        if (this.acquiresNmDbusConnector && Objects.nonNull(this.nmDbusConnector.getAndSet(null))) {
             NMDbusConnector.release();
         }
         logger.info("Deactivate NMStatusService... Done.");
@@ -119,7 +119,7 @@ public class NMStatusServiceImpl implements NetworkStatusService {
     }
 
     private NMDbusConnector getConnector() throws KuraException {
-        final NMDbusConnector connector = this.nmDbusConnector;
+        final NMDbusConnector connector = this.nmDbusConnector.get();
         if (Objects.isNull(connector)) {
             throw new KuraException(KuraErrorCode.SERVICE_UNAVAILABLE, "NetworkManager DBus connector not available");
         }

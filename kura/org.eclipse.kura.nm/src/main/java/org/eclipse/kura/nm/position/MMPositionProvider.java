@@ -106,7 +106,9 @@ public class MMPositionProvider implements PositionProvider {
         this.positionRefreshTask = null;
         task.shutdownNow();
         try {
-            task.awaitTermination(30, TimeUnit.SECONDS);
+            if (!task.awaitTermination(30, TimeUnit.SECONDS)) {
+                logger.warn("The position refresh task did not stop within 30 seconds");
+            }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         }

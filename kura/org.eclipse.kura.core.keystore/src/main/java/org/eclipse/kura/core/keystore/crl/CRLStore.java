@@ -63,7 +63,7 @@ public class CRLStore implements Closeable {
     private boolean closed;
 
     public CRLStore(final File storeFile, final long storeDelayMs) {
-        this(storeFile, storeDelayMs, new AtomicFileWriter(PosixFilePermissions.fromString("rw-r--r--")));
+        this(storeFile, storeDelayMs, new AtomicFileWriter());
     }
 
     CRLStore(final File storeFile, final long storeDelayMs, final AtomicFileWriter fileWriter) {

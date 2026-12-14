@@ -98,8 +98,8 @@ public class CrlStoreDurabilityTest {
 
         whenANewCrlIsStoredAndTheStoreIsClosed();
 
-        thenPermissionsAre("rw-r--r--", bodyFileOf(this.storedCrl));
-        thenPermissionsAre("rw-r--r--", this.storeFile.toPath());
+        thenPermissionsAre("rw-------", bodyFileOf(this.storedCrl));
+        thenPermissionsAre("rw-------", this.storeFile.toPath());
     }
 
     private void givenCertificateAuthority() throws Exception {

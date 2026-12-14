@@ -92,7 +92,7 @@ public class ChronyClockSyncProvider implements ClockSyncProvider {
     }
 
     static AtomicFileWriter newChronyConfigWriter() {
-        return AtomicFileWriter.keepingExistingPermissions(PosixFilePermissions.fromString("rw-r--r--"));
+        return new AtomicFileWriter(PosixFilePermissions.fromString("rw-r--r--"));
     }
 
     @Override

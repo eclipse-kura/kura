@@ -63,7 +63,7 @@ public class ChronyConfigDurabilityTest {
 
         thenFileContains("chrony.conf", NEW_CONFIG);
         thenFileContains("chrony.conf.bak", OLD_CONFIG);
-        thenChronyConfigHasPermissions("rw-r-----");
+        thenChronyConfigHasPermissions("rw-r--r--");
         thenDirectoryContainsOnly("chrony.conf", "chrony.conf.bak");
     }
 

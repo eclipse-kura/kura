@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Copyright (c) 2022 Eurotech and/or its affiliates. All rights reserved.
+    Copyright (c) 2022, 2026 Eurotech and/or its affiliates. All rights reserved.
 -->
 <MetaData xmlns="http://www.osgi.org/xmlns/metatype/v1.2.0" localization="en_us">
     <OCD id="org.eclipse.kura.event.publisher.EventPublisher" 
@@ -20,7 +20,7 @@
             type="String"
             cardinality="0"
             required="true"
-            default=""
+            default="EVENT_TOPIC"
             description="The message topic to use for publishing events.">
         </AD>
 

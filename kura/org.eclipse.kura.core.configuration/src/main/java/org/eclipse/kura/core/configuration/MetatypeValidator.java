@@ -91,6 +91,20 @@ final class MetatypeValidator {
         return violations;
     }
 
+    static List<KuraException> findMissingRequiredAttributes(final OCD ocd, final Map<String, Object> properties) {
+        final List<KuraException> violations = new ArrayList<>();
+
+        for (final AD ad : getAttributeDefinitions(ocd)) {
+            if (ad.isRequired()
+                    && ad.getDefault() == null
+                    && (properties == null || properties.get(ad.getId()) == null)) {
+                violations.add(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, ad.getId()));
+            }
+        }
+
+        return violations;
+    }
+
     static void validateValue(final AD ad, final Object value) throws KuraException {
         final String violation = findValueViolation(ad, value);
 
@@ -352,10 +366,6 @@ final class MetatypeValidator {
         }
 
         private String findLengthViolation(final String token) {
-            if (token.isEmpty() && !this.ad.isRequired()) {
-                return null;
-            }
-
             if (this.min != null && token.length() < (Integer) this.min) {
                 return "the value is shorter than the minimum length " + this.min;
             }

@@ -107,6 +107,8 @@ import org.osgi.framework.Filter;
  * The configuration is never validated at start-up. When the Meta Type of a tracked component is replaced at
  * runtime, its stored configuration is checked against the new definition: the violations are logged and the
  * configuration is kept. Meta Type default values that do not pass the validation of their attribute are ignored.
+ * A Meta Type default declared as an empty string is a value like any other: it is stored and validated, as an
+ * empty array for a multi-valued {@code String} attribute, while an attribute of another type has no default value.
  *
  * @noimplement This interface is not intended to be implemented by clients.
  */
@@ -138,7 +140,8 @@ public interface ConfigurationService {
      * <br>
      * Before the configuration is created, the properties, merged with the default configuration of the factory, are
      * validated by the Configuration Service against the ObjectClassDefinition of the factory; if the validation
-     * fails, no configuration is created.
+     * fails, no configuration is created. A required attribute that has no default value in the ObjectClassDefinition
+     * must be passed in the properties, otherwise no configuration is created.
      *
      * @param factoryPid
      *            the ID of the factory.
@@ -158,7 +161,9 @@ public interface ConfigurationService {
      *            if set to true a snapshot will be taken.
      * @throws KuraException
      *             if pid is null, it already exists, the properties do not pass the validation of the
-     *             ObjectClassDefinition of the factory or creation fails.
+     *             ObjectClassDefinition of the factory, a required attribute without default value is missing
+     *             ({@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING}) or creation
+     *             fails.
      *
      * @since 1.0.8
      */
@@ -324,8 +329,9 @@ public interface ConfigurationService {
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
      * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
-     * that would create a factory instance whose PID already exists, is rejected. Callers that apply the content of a
-     * snapshot should leave out the configurations of the components that are no longer available.
+     * that would create a factory instance whose PID already exists, is rejected: a list that contains the
+     * configuration of a component that is not installed, such as a snapshot taken before its bundle was removed, is
+     * rejected as a whole. A factory instance whose factory is not installed yet is accepted and created.
      *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
@@ -370,8 +376,9 @@ public interface ConfigurationService {
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
      * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
-     * that would create a factory instance whose PID already exists, is rejected. Callers that apply the content of a
-     * snapshot should leave out the configurations of the components that are no longer available.
+     * that would create a factory instance whose PID already exists, is rejected: a list that contains the
+     * configuration of a component that is not installed, such as a snapshot taken before its bundle was removed, is
+     * rejected as a whole. A factory instance whose factory is not installed yet is accepted and created.
      *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.

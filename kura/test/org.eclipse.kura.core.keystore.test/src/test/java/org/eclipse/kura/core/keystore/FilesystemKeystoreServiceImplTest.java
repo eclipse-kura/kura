@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2021, 2024 Eurotech and/or its affiliates and others
+ * Copyright (c) 2021, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -145,7 +145,7 @@ public class FilesystemKeystoreServiceImplTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(KEY_KEYSTORE_PATH, NEW_STORE_PATH);
 
-        CryptoService cryptoService = mock(CryptoService.class);
+        CryptoService cryptoService = passThroughCryptoService();
         ComponentContext componentContext = mock(ComponentContext.class);
 
         FilesystemKeystoreServiceImpl keystoreService = new FilesystemKeystoreServiceImpl();
@@ -163,7 +163,7 @@ public class FilesystemKeystoreServiceImplTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(KEY_KEYSTORE_PATH, NEW_STORE_PATH);
 
-        CryptoService cryptoService = mock(CryptoService.class);
+        CryptoService cryptoService = passThroughCryptoService();
         ComponentContext componentContext = mock(ComponentContext.class);
 
         FilesystemKeystoreServiceImpl keystoreService = new FilesystemKeystoreServiceImpl();
@@ -176,6 +176,17 @@ public class FilesystemKeystoreServiceImplTest {
         keystoreService.updated(properties);
 
         assertTrue(new File(NEW_STORE_PATH).isFile());
+    }
+
+    private static CryptoService passThroughCryptoService() throws KuraException {
+        // The keystore is created with the default password, which must survive encryption and decryption:
+        // a null password cannot be stored in a JKS keystore, the default type on Java 8.
+        CryptoService cryptoService = mock(CryptoService.class);
+        when(cryptoService.encryptAes(ArgumentMatchers.any(char[].class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(cryptoService.decryptAes(ArgumentMatchers.any(char[].class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        return cryptoService;
     }
 
     @Test(expected = IllegalArgumentException.class)

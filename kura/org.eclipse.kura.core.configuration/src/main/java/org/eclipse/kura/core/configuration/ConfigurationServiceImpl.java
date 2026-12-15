@@ -277,6 +277,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
         final String factoryPid = makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID));
 
+        if (isDeletedFactoryInstance(kuraPid, servicePid, factoryPid)) {
+            return;
+        }
+
         registerComponentConfiguration(kuraPid, servicePid, factoryPid);
     }
 
@@ -288,7 +292,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
 
-        unregisterComponentConfiguration(kuraPid);
+        unregisterComponentConfiguration(kuraPid, getServicePid(reference));
     }
 
     @Reference(
@@ -301,13 +305,40 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
         final String servicePid = getServicePid(reference);
+        final String factoryPid = makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID));
+
+        if (isDeletedFactoryInstance(kuraPid, servicePid, factoryPid)) {
+            return;
+        }
 
         registerSelfConfiguringComponent(kuraPid, servicePid != null ? servicePid : kuraPid);
     }
 
     protected void removeSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
 
-        unregisterComponentConfiguration(makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID)));
+        final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
+        final String servicePid = getServicePid(reference);
+
+        unregisterComponentConfiguration(kuraPid, servicePid != null ? servicePid : kuraPid);
+    }
+
+    private boolean isDeletedFactoryInstance(final String kuraPid, final String servicePid, final String factoryPid) {
+        if (factoryPid == null || servicePid == null || this.configurationAdmin == null) {
+            return false;
+        }
+
+        try {
+            if (this.configurationAdmin.listConfigurations("(" + Constants.SERVICE_PID + "=" + servicePid + ")")
+                    != null) {
+                return false;
+            }
+        } catch (final IOException | InvalidSyntaxException e) {
+            logger.warn("Cannot check the configuration of component {}", kuraPid, e);
+            return false;
+        }
+
+        logger.info("Ignoring component {}: its factory configuration has already been deleted", kuraPid);
+        return true;
     }
 
     @Deactivate
@@ -802,6 +833,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             this.activatedSelfConfigComponents.add(pid);
         }
         logger.info("Registering SelfConfiguringComponent - {}....Done", pid);
+    }
+
+    synchronized void unregisterComponentConfiguration(final String pid, final String servicePid) {
+        final String registeredServicePid = pid == null ? null : this.servicePidByPid.get(pid);
+
+        if (registeredServicePid != null && servicePid != null && !registeredServicePid.equals(servicePid)) {
+            logger.info("Keeping component {}: the removed service belongs to a previous instance", pid);
+            return;
+        }
+
+        unregisterComponentConfiguration(pid);
     }
 
     synchronized void unregisterComponentConfiguration(String pid) {

@@ -15,6 +15,7 @@ package org.eclipse.kura.core.configuration;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -38,6 +39,7 @@ public class MultiValuedServicePidTest {
     private static final String CONFIGURATION_PID = "org.eclipse.kura.test.PublisherConfiguration";
     private static final String OTHER_CONFIGURATION_PID = "org.eclipse.kura.test.SharedConfiguration";
     private static final String INSTANCE_PID = "myPublisher";
+    private static final String PREVIOUS_GENERATED_PID = "org.eclipse.kura.test.PublisherFactory-1762761500000-0";
 
     private ConfigurationServiceImpl configurationService;
     private ConfigurationAdmin configurationAdmin;
@@ -156,6 +158,31 @@ public class MultiValuedServicePidTest {
     }
 
     @Test
+    public void removalOfAPreviousInstanceKeepsTheCurrentOne() throws Throwable {
+        givenConfigurationService();
+        givenConfigurableComponentReference(INSTANCE_PID, Arrays.asList(FACTORY_PID, GENERATED_PID), FACTORY_PID);
+        givenTrackedComponent(INSTANCE_PID);
+        givenConfigurableComponentReference(
+                INSTANCE_PID, Arrays.asList(FACTORY_PID, PREVIOUS_GENERATED_PID), FACTORY_PID);
+
+        whenTheComponentIsRemoved();
+
+        thenPidIsTracked(INSTANCE_PID);
+        thenServicePidOf(INSTANCE_PID, GENERATED_PID);
+    }
+
+    @Test
+    public void instanceWhoseConfigurationIsDeletedIsNotTracked() throws Throwable {
+        givenConfigurationService();
+        givenDeletedConfiguration(GENERATED_PID);
+        givenConfigurableComponentReference(INSTANCE_PID, Arrays.asList(FACTORY_PID, GENERATED_PID), FACTORY_PID);
+
+        whenTheComponentIsAdded();
+
+        thenNoPidIsTracked();
+    }
+
+    @Test
     public void componentIsUntrackedAfterItsConfigurationIsDeleted() throws Throwable {
         givenConfigurationService();
         givenConfigurations(CONFIGURATION_PID);
@@ -168,8 +195,10 @@ public class MultiValuedServicePidTest {
         thenNoPidIsTracked();
     }
 
-    private void givenConfigurationService() {
+    private void givenConfigurationService() throws Throwable {
         this.configurationAdmin = mock(ConfigurationAdmin.class);
+        when(this.configurationAdmin.listConfigurations(startsWith("(" + Constants.SERVICE_PID + "=")))
+                .thenReturn(new Configuration[] {mock(Configuration.class)});
         this.configurationService = new ConfigurationServiceImpl();
         this.configurationService.setConfigurationAdmin(this.configurationAdmin);
     }
@@ -187,6 +216,11 @@ public class MultiValuedServicePidTest {
         }
 
         when(this.configurationAdmin.listConfigurations(null)).thenReturn(configurations);
+    }
+
+    private void givenDeletedConfiguration(final String servicePid) throws Throwable {
+        when(this.configurationAdmin.listConfigurations("(" + Constants.SERVICE_PID + "=" + servicePid + ")"))
+                .thenReturn(null);
     }
 
     private void givenConfigurationsThatCannotBeListed() throws Throwable {

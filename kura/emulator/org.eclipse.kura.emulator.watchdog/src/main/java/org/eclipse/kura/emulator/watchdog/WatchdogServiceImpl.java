@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -147,13 +148,28 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public void registerCriticalComponent(CriticalComponent criticalComponent) {
-        final CriticalServiceImpl service = new CriticalServiceImpl(criticalComponent.getCriticalComponentName(),
-                criticalComponent.getCriticalComponentTimeout());
+        if (criticalComponent == null) {
+            throw rejectRegistration("the critical component is null");
+        }
+        final String name = criticalComponent.getCriticalComponentName();
+        if (name == null || name.trim().isEmpty()) {
+            throw rejectRegistration(
+                    "the critical component " + criticalComponent.getClass().getName() + " has a null or blank name");
+        }
+        final int timeout = criticalComponent.getCriticalComponentTimeout();
+        if (timeout <= 0) {
+            throw rejectRegistration("the critical component '"
+                    + name
+                    + "' has a timeout of "
+                    + timeout
+                    + " ms, it must be greater than 0");
+        }
+        final CriticalServiceImpl service = new CriticalServiceImpl(criticalComponent, name, timeout);
         synchronized (criticalServiceList) {
             // avoid to add same component twice (eg in case of a package updating)
             boolean existing = false;
             for (CriticalServiceImpl csi : criticalServiceList) {
-                if (criticalComponent.getCriticalComponentName().compareTo(csi.getName()) == 0) {
+                if (name.compareTo(csi.getName()) == 0) {
                     existing = true;
                 }
             }
@@ -162,9 +178,17 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
             }
         }
 
-        logger.debug("Added {} , with timeout = {}, list contains {} critical services",
-                criticalComponent.getCriticalComponentName(), criticalComponent.getCriticalComponentTimeout(),
+        logger.debug(
+                "Added {} , with timeout = {}, list contains {} critical services",
+                name,
+                timeout,
                 criticalServiceList.size());
+    }
+
+    private static IllegalArgumentException rejectRegistration(final String reason) {
+        final String message = "Critical component registration rejected: " + reason;
+        logger.error(message);
+        return new IllegalArgumentException(message);
     }
 
     /**
@@ -200,7 +224,19 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     @Override
     public List<CriticalComponent> getCriticalComponents() {
-        return null;
+        final List<CriticalServiceImpl> services = criticalServiceList;
+        if (services == null) {
+            return Collections.emptyList();
+        }
+        final List<CriticalComponent> result = new ArrayList<>();
+        synchronized (services) {
+            for (CriticalServiceImpl csi : services) {
+                if (csi.getCriticalComponent() != null) {
+                    result.add(csi.getCriticalComponent());
+                }
+            }
+        }
+        return Collections.unmodifiableList(result);
     }
 
     @Override

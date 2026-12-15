@@ -20,7 +20,6 @@ import static java.util.Objects.requireNonNull;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,9 +27,6 @@ import java.io.OutputStream;
 import java.lang.reflect.Array;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -77,6 +73,7 @@ import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.marshalling.Marshaller;
 import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.system.SystemService;
+import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.eclipse.kura.util.service.ServiceUtil;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -111,6 +108,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
+    private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
+            Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
     private final Set<String> reportedInvalidDefaults = ConcurrentHashMap.newKeySet();
 
@@ -129,6 +128,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private Marshaller xmlMarshaller;
     private Unmarshaller xmlUnmarshaller;
     protected EventAdmin eventAdmin;
+    private AtomicFileWriter snapshotWriter = new AtomicFileWriter();
 
     // contains all the PIDs (aka kura.service.pid) - both of configurable and self
     // configuring components
@@ -211,6 +211,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.eventAdmin = eventAdmin;
     }
 
+    void setSnapshotWriter(final AtomicFileWriter snapshotWriter) {
+        this.snapshotWriter = snapshotWriter;
+    }
+
     public ConfigurationServiceImpl() {
         this.allActivatedPids = new HashSet<>();
         this.activatedSelfConfigComponents = new HashSet<>();
@@ -242,6 +246,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                             + "logged but not rejected. Enabling strict validation is strongly recommended.",
                     SystemService.KEY_KURA_CONFIGURATION_VALIDATION);
         }
+
+        deleteStaleTempSnapshots();
 
         // Load the latest snapshot and push it to ConfigurationAdmin
         try {
@@ -1426,75 +1432,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_NOT_FOUND);
         }
 
-        File tempSnapshotFile = getTempSnapshotFile(fSnapshot);
-
+        logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
         try {
-            storeSnapshotData(conf, fSnapshot, tempSnapshotFile);
-            finalizeSnapshotWrite(fSnapshot, tempSnapshotFile);
-        } finally {
-            if (tempSnapshotFile.exists()) {
-                try {
-                    Files.delete(tempSnapshotFile.toPath());
-                } catch (IOException e) {
-                    logger.warn("Failed to delete temporary snapshot file: {}", tempSnapshotFile.getAbsolutePath(), e);
+            this.snapshotWriter.write(fSnapshot.toPath(), out -> {
+                try (OutputStream encryptedStream = this.cryptoService.aesEncryptingStream(out)) {
+                    marshal(encryptedStream, conf);
                 }
-            }
-        }
-    }
-
-    private void finalizeSnapshotWrite(File fSnapshot, File tempSnapshotFile) throws KuraIOException {
-        try {
-            setSnapshotFilePermissions(fSnapshot, tempSnapshotFile);
-
-            // Consolidate snapshot writing
-            Files.move(
-                    tempSnapshotFile.toPath(),
-                    fSnapshot.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            });
         } catch (IOException e) {
             throw new KuraIOException(e);
         }
-    }
-
-    private void setSnapshotFilePermissions(File fSnapshot, File tempSnapshotFile) throws IOException {
-        try {
-            Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
-            Files.setPosixFilePermissions(tempSnapshotFile.toPath(), perms);
-
-        } catch (UnsupportedOperationException e1) {
-            // POSIX permissions not supported on this file system, log and continue
-            logger.warn("Unable to set POSIX file permissions for snapshot file: {}", fSnapshot.getAbsolutePath(), e1);
-        }
-    }
-
-    private void storeSnapshotData(XmlComponentConfigurations conf, File fSnapshot, File tempSnapshotFile)
-            throws KuraException {
-        // Write the temporary snapshot
-        try (FileOutputStream fos = new FileOutputStream(tempSnapshotFile);
-                OutputStream encryptedStream = this.cryptoService.aesEncryptingStream(fos)) {
-
-            logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
-
-            marshal(encryptedStream, conf);
-            encryptedStream.flush();
-            fos.flush();
-            fos.getFD().sync();
-
-            logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
-        } catch (IOException e) {
-            throw new KuraIOException(e);
-        }
-    }
-
-    private File getTempSnapshotFile(File fSnapshot) throws KuraIOException {
-        File tempSnapshotFile;
-        try {
-            tempSnapshotFile = File.createTempFile(fSnapshot.getName(), null, new File(fSnapshot.getParent()));
-        } catch (IOException ex) {
-            throw new KuraIOException(ex);
-        }
-        return tempSnapshotFile;
+        logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
     }
 
     private ComponentConfiguration getConfigurableComponentConfiguration(String pid) {
@@ -1655,6 +1603,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         String snapshot = sbSnapshot.toString();
         return new File(snapshot);
+    }
+
+    private void deleteStaleTempSnapshots() {
+        final String snapshotsDirectory = getSnapshotsDirectory();
+        if (snapshotsDirectory == null) {
+            return;
+        }
+
+        final File[] staleTempSnapshots = new File(snapshotsDirectory)
+                .listFiles((dir, name) ->
+                        STALE_TEMP_SNAPSHOT_FILENAME_PATTERN.matcher(name).matches());
+        if (staleTempSnapshots == null) {
+            return;
+        }
+
+        for (final File staleTempSnapshot : staleTempSnapshots) {
+            try {
+                Files.delete(staleTempSnapshot.toPath());
+                logger.info("Deleted stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath());
+            } catch (final IOException e) {
+                logger.warn(
+                        "Failed to delete stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath(), e);
+            }
+        }
     }
 
     private void garbageCollectionOldSnapshots() {

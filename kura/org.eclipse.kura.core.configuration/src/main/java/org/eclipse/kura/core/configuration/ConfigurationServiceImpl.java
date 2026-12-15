@@ -2017,10 +2017,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private void validateConfiguration(String pid, OCD ocd, Map<String, Object> mergedProperties,
             Map<String, Object> requestedProperties) throws KuraException {
-        final List<KuraException> violations = new ArrayList<>(this.activatedSelfConfigComponents.contains(pid)
+        final Optional<KuraException> factoryPidViolation = findFactoryPidViolation(pid, requestedProperties);
+
+        if (factoryPidViolation.isPresent()) {
+            logger.error("Configuration of component {} rejected: {}", pid, factoryPidViolation.get().getMessage());
+            throw factoryPidViolation.get();
+        }
+
+        final List<KuraException> violations = this.activatedSelfConfigComponents.contains(pid)
                 ? MetatypeValidator.findValueViolations(ocd, getChangedSelfConfiguringProperties(pid, mergedProperties))
-                : MetatypeValidator.findViolations(ocd, mergedProperties, requestedProperties));
-        findFactoryPidViolation(pid, requestedProperties).ifPresent(violations::add);
+                : MetatypeValidator.findViolations(ocd, mergedProperties, requestedProperties);
         throwIfInvalid(pid, violations);
     }
 

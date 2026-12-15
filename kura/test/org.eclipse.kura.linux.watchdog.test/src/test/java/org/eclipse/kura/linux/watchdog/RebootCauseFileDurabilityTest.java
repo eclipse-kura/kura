@@ -72,7 +72,7 @@ public class RebootCauseFileDurabilityTest {
     }
 
     @Test
-    public void writeFailureIsNotPropagated() throws Exception {
+    public void writeFailureIsNotPropagated() {
         givenRebootCauseFileInMissingDirectory();
         givenRebootCauseFileWriterUsing(new FailingMoveFileWriter());
 

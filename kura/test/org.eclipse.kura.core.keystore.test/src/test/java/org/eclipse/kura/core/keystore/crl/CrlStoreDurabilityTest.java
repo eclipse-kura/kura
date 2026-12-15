@@ -137,14 +137,11 @@ public class CrlStoreDurabilityTest {
     }
 
     private void thenANewStoreLoadsTheStoredCrl() {
-        final CRLStore reopenedStore = new CRLStore(this.storeFile, STORE_DELAY_MS);
-        try {
+        try (final CRLStore reopenedStore = new CRLStore(this.storeFile, STORE_DELAY_MS)) {
             final List<StoredCRL> crls = reopenedStore.getCRLs();
             assertEquals(1, crls.size());
             assertEquals(this.storedCrl.getCrl(), crls.get(0).getCrl());
             assertEquals(DISTRIBUTION_POINTS, crls.get(0).getDistributionPoints());
-        } finally {
-            reopenedStore.close();
         }
     }
 

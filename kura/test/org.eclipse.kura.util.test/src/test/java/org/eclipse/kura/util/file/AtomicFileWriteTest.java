@@ -42,6 +42,7 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
 
     private Exception simulatedFailure;
     private final List<String> operations = new ArrayList<>();
+    private boolean fileOpenWhenSynced;
 
     @Test
     public void writesContentToNewFile() throws Exception {
@@ -113,9 +114,11 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
     @Test
     public void writesContentWhenContentClosesTheStream() throws Exception {
         givenTargetFile("data.bin", "old content");
+        givenWriterRecordingWhetherTheFileIsOpenWhenSynced();
 
         whenContentClosingTheStreamIsWritten(this.target, "new content");
 
+        thenFileWasOpenWhenSynced();
         thenNoExceptionIsThrown();
         thenFileContains("data.bin", "new content");
         thenDirectoryContainsOnly("data.bin");
@@ -266,6 +269,17 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
         };
     }
 
+    private void givenWriterRecordingWhetherTheFileIsOpenWhenSynced() {
+        this.writer = new AtomicFileWriter() {
+
+            @Override
+            protected void sync(final FileOutputStream out) throws IOException {
+                AtomicFileWriteTest.this.fileOpenWhenSynced = out.getFD().valid();
+                super.sync(out);
+            }
+        };
+    }
+
     private void givenWriterRecordingMovesAndDirectorySyncs() throws IOException {
         final Path directory = this.folder.getRoot().toPath().toRealPath();
         this.writer = new AtomicFileWriter() {
@@ -388,6 +402,10 @@ public class AtomicFileWriteTest extends AbstractAtomicFileWriterTest {
 
     private void thenOperationsAre(final String... expectedOperations) {
         assertEquals(Arrays.asList(expectedOperations), this.operations);
+    }
+
+    private void thenFileWasOpenWhenSynced() {
+        assertTrue("content closed the file before it was synced", this.fileOpenWhenSynced);
     }
 
     private void thenSimulatedFailureIsThrown() {

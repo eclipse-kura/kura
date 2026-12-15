@@ -292,7 +292,7 @@ public class ConfigurationValidationFlagTest {
     }
 
     private void whenViolationsAreFound(final Tocd ocd, final Map<String, Object> properties) {
-        this.foundViolations = MetatypeValidator.findViolations(ocd, properties, properties);
+        this.foundViolations = MetatypeValidator.findUpdateViolations(ocd, properties, properties);
     }
 
     private void thenNoExceptionOccurred() {

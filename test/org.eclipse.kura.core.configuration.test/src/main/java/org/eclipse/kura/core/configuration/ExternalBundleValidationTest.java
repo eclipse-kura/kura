@@ -51,6 +51,7 @@ public class ExternalBundleValidationTest {
     private ConfigurationService configurationService;
     private Exception occurredException;
     private Set<Long> snapshotsBeforeUpdate;
+    private long snapshotId;
 
     @Test
     public void valueAtTheLowerBoundIsApplied() throws Exception {
@@ -208,6 +209,16 @@ public class ExternalBundleValidationTest {
     }
 
     @Test
+    public void rollbackIsNotBlockedByAMissingRequiredAttribute() throws Exception {
+        givenExternalBundleComponents();
+        givenSnapshotIdIsRemembered();
+
+        whenRollingBackToTheRememberedSnapshot();
+
+        thenNoExceptionOccurred();
+    }
+
+    @Test
     public void storedValueOfACompatibleTypeDoesNotBlockAnUnrelatedUpdate() throws Exception {
         givenExternalBundleComponents();
         givenIntegerValue(5);
@@ -246,6 +257,10 @@ public class ExternalBundleValidationTest {
         this.snapshotsBeforeUpdate = new TreeSet<>(this.configurationService.getSnapshots());
     }
 
+    private void givenSnapshotIdIsRemembered() throws KuraException {
+        this.snapshotId = this.configurationService.snapshot();
+    }
+
     private void givenIntegerValue(final int value) throws KuraException {
         this.configurationService.updateConfiguration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, value), true);
 
@@ -268,6 +283,14 @@ public class ExternalBundleValidationTest {
             ((ConfigurationServiceImpl) this.configurationService)
                     .validateConfigurations(Collections.singletonList(
                             new ComponentConfigurationImpl(pid, null, Collections.singletonMap(attribute, value))));
+        } catch (final Exception e) {
+            this.occurredException = e;
+        }
+    }
+
+    private void whenRollingBackToTheRememberedSnapshot() {
+        try {
+            this.configurationService.rollback(this.snapshotId);
         } catch (final Exception e) {
             this.occurredException = e;
         }

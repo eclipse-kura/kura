@@ -886,11 +886,13 @@ public class MetatypeValidatorTest {
     }
 
     private void whenPropertiesAreValidated() {
-        this.occurredException = firstOrNull(MetatypeValidator.findViolations(ocd(), this.properties, this.properties));
+        this.occurredException =
+                firstOrNull(MetatypeValidator.findUpdateViolations(ocd(), this.properties, this.properties));
     }
 
     private void whenCreationPropertiesAreChecked() {
-        this.occurredException = firstOrNull(MetatypeValidator.findMissingRequiredAttributes(ocd(), this.properties));
+        this.occurredException =
+                firstOrNull(MetatypeValidator.findRequiredAttributesWithoutValue(ocd(), this.properties));
     }
 
     private void whenOnlyValuesAreValidated() {

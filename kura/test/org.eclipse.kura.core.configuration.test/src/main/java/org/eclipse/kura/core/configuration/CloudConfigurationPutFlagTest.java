@@ -138,7 +138,8 @@ public class CloudConfigurationPutFlagTest {
 
     private void thenRequestIsRejected() {
         assertNotNull(this.occurredException);
-        assertEquals(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED, this.occurredException.getCode());
+        assertEquals(KuraErrorCode.BAD_REQUEST, this.occurredException.getCode());
+        assertTrue(this.occurredException.getMessage().contains(UNTRACKED_PID));
     }
 
     private void thenUpdateIsApplied() throws InterruptedException {

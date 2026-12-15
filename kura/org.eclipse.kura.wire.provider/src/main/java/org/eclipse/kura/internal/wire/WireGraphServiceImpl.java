@@ -358,59 +358,91 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
         deleteNoLongerExistingWires(newWires, componentsToDeletePids);
         // create new components
 
-        List<String> createdPids = new ArrayList<>();
-        for (WireComponentConfiguration componentToCreate : componentsToCreate) {
-
-            final ComponentConfiguration configToCreate = componentToCreate.getConfiguration();
-            try {
-                final Map<String, Object> wireComponentProps = componentToCreate.getProperties();
-                final Map<String, Object> configurationProps = configToCreate.getConfigurationProperties();
-
-                String factoryPid = (String) configurationProps.get(SERVICE_FACTORYPID);
-
-                configurationProps.put(Constants.RECEIVER_PORT_COUNT_PROP_NAME.value(),
-                        wireComponentProps.get(INPUT_PORT_COUNT));
-                configurationProps.put(Constants.EMITTER_PORT_COUNT_PROP_NAME.value(),
-                        wireComponentProps.get(OUTPUT_PORT_COUNT));
-
-                this.configurationService.createFactoryConfiguration(factoryPid, configToCreate.getPid(),
-                        configurationProps, false);
-            } catch (Exception e) {
-                deleteConfigurations(createdPids);
-                throw e;
-            }
-            createdPids.add(configToCreate.getPid());
-        }
-
-        // Evaluate updatable components
-        List<WireComponentConfiguration> componentsToUpdate = getComponentsToUpdate(newWireComponentConfigurations,
-                componentsToCreate);
-        for (WireComponentConfiguration componentToUpdate : componentsToUpdate) {
-            componentConfigurations.add(componentToUpdate.getConfiguration());
-        }
-
+        final List<String> createdPids = new ArrayList<>();
         final WireGraphConfiguration resultConfig = new WireGraphConfiguration(newWireComponentConfigurations,
                 newConfiguration.getWireConfigurations());
 
-        String jsonConfig = marshal(resultConfig);
-        ComponentConfiguration wireGraphServiceComponentConfig = this.configurationService
-                .getComponentConfiguration(CONF_PID);
-        wireGraphServiceComponentConfig.getConfigurationProperties().put(NEW_WIRE_GRAPH_PROPERTY, jsonConfig);
-
-        componentConfigurations.add(wireGraphServiceComponentConfig);
-
         try {
+            createComponents(componentsToCreate, createdPids);
+
+            List<WireComponentConfiguration> componentsToUpdate = getComponentsToUpdate(
+                    newWireComponentConfigurations, componentsToCreate);
+            for (WireComponentConfiguration componentToUpdate : componentsToUpdate) {
+                componentConfigurations.add(componentToUpdate.getConfiguration());
+            }
+
+            String jsonConfig = marshal(resultConfig);
+            ComponentConfiguration wireGraphServiceComponentConfig = this.configurationService
+                    .getComponentConfiguration(CONF_PID);
+            wireGraphServiceComponentConfig.getConfigurationProperties().put(NEW_WIRE_GRAPH_PROPERTY, jsonConfig);
+
+            componentConfigurations.add(wireGraphServiceComponentConfig);
+
             this.configurationService.updateConfigurations(componentConfigurations, true);
         } catch (final KuraPartialSuccessException e) {
             throw e;
-        } catch (final KuraException e) {
-            deleteConfigurations(createdPids);
-            openWireComponentTracker();
-            createWires();
+        } catch (final KuraException | RuntimeException e) {
+            restorePreviousGraph(createdPids, componentsToDeletePids, currentWireComponents);
             throw e;
         }
 
         this.currentConfiguration = resultConfig;
+    }
+
+    private void createComponents(final List<WireComponentConfiguration> componentsToCreate,
+            final List<String> createdPids) throws KuraException {
+        for (WireComponentConfiguration componentToCreate : componentsToCreate) {
+            final ComponentConfiguration configToCreate = componentToCreate.getConfiguration();
+            final Map<String, Object> wireComponentProps = componentToCreate.getProperties();
+            final Map<String, Object> configurationProps = configToCreate.getConfigurationProperties();
+
+            String factoryPid = (String) configurationProps.get(SERVICE_FACTORYPID);
+
+            configurationProps.put(Constants.RECEIVER_PORT_COUNT_PROP_NAME.value(),
+                    wireComponentProps.get(INPUT_PORT_COUNT));
+            configurationProps.put(Constants.EMITTER_PORT_COUNT_PROP_NAME.value(),
+                    wireComponentProps.get(OUTPUT_PORT_COUNT));
+
+            this.configurationService.createFactoryConfiguration(factoryPid, configToCreate.getPid(),
+                    configurationProps, false);
+            createdPids.add(configToCreate.getPid());
+        }
+    }
+
+    private void restorePreviousGraph(final List<String> createdPids, final Set<String> deletedPids,
+            final List<WireComponentConfiguration> previousComponents) {
+        logger.warn("Wire graph update failed, restoring the previous wire graph...");
+
+        deleteConfigurations(createdPids);
+
+        for (final WireComponentConfiguration previousComponent : previousComponents) {
+            if (deletedPids.contains(previousComponent.getConfiguration().getPid())) {
+                restoreComponent(previousComponent);
+            }
+        }
+
+        openWireComponentTracker();
+        createWires();
+
+        logger.warn("Wire graph update failed, restoring the previous wire graph...done");
+    }
+
+    private void restoreComponent(final WireComponentConfiguration previousComponent) {
+        final ComponentConfiguration configuration = previousComponent.getConfiguration();
+        final String pid = configuration.getPid();
+        final Optional<String> factoryPid = getFactoryPid(previousComponent);
+
+        if (!factoryPid.isPresent() || configuration.getConfigurationProperties() == null) {
+            logger.error("Cannot restore wire component {}: its previous configuration is not available", pid);
+            return;
+        }
+
+        try {
+            this.configurationService.createFactoryConfiguration(factoryPid.get(), pid,
+                    new HashMap<>(configuration.getConfigurationProperties()), false);
+        } catch (final KuraException e) {
+            logger.error("Cannot restore wire component {}", pid, e);
+        }
     }
 
     private void validateComponentsToCreate(final List<WireComponentConfiguration> componentsToCreate)

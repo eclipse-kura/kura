@@ -335,6 +335,8 @@ public interface ConfigurationService {
      * that would create a factory instance whose PID already exists, is rejected: a list that contains the
      * configuration of a component that is not installed, such as a snapshot taken before its bundle was removed, is
      * rejected as a whole. A factory instance whose factory is not installed yet is accepted and created.
+     * A configuration of a tracked component whose {@code service.factoryPid} differs from the factory of the
+     * component is rejected.
      *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
@@ -382,6 +384,8 @@ public interface ConfigurationService {
      * that would create a factory instance whose PID already exists, is rejected: a list that contains the
      * configuration of a component that is not installed, such as a snapshot taken before its bundle was removed, is
      * rejected as a whole. A factory instance whose factory is not installed yet is accepted and created.
+     * A configuration of a tracked component whose {@code service.factoryPid} differs from the factory of the
+     * component is rejected.
      *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.

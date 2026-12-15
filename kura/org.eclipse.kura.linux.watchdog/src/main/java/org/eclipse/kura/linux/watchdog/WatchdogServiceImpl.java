@@ -375,18 +375,16 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     @Override
     public void registerCriticalComponent(CriticalComponent criticalComponent) {
         if (criticalComponent == null) {
-            throw new IllegalArgumentException(
-                    "Critical component registration rejected: the critical component is null");
+            throw rejectRegistration("the critical component is null");
         }
         final String name = criticalComponent.getCriticalComponentName();
         if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Critical component registration rejected: the critical component "
-                    + criticalComponent.getClass().getName()
-                    + " has a null or blank name");
+            throw rejectRegistration(
+                    "the critical component " + criticalComponent.getClass().getName() + " has a null or blank name");
         }
         final int timeout = criticalComponent.getCriticalComponentTimeout();
         if (timeout <= 0) {
-            throw new IllegalArgumentException("Critical component registration rejected: the critical component '"
+            throw rejectRegistration("the critical component '"
                     + name
                     + "' has a timeout of "
                     + timeout
@@ -406,6 +404,12 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         if (pollPeriod > 0) {
             warnIfTimeoutIsTooShort(ccr, pollPeriod);
         }
+    }
+
+    private static IllegalArgumentException rejectRegistration(final String reason) {
+        final String message = "Critical component registration rejected: " + reason;
+        logger.error(message);
+        return new IllegalArgumentException(message);
     }
 
     @Override

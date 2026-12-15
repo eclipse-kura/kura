@@ -21,8 +21,10 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,11 +32,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
 import org.eclipse.kura.configuration.ComponentConfiguration;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.message.KuraPayload;
 import org.eclipse.kura.message.KuraRequestPayload;
 import org.eclipse.kura.message.KuraResponsePayload;
@@ -89,6 +91,30 @@ public class CloudConfigurationPutValidationTest {
     }
 
     @Test
+    public void rejectedConfigurationIsReportedAsABadRequest() throws Exception {
+        givenHandler();
+        givenUpdateIsRejectedBecauseOf(new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "a", "b", "c"));
+
+        whenConfigurationsArePut("configurations");
+
+        thenRequestIsRejectedWith(KuraErrorCode.BAD_REQUEST);
+        thenTheRejectionNames(PID);
+        thenNoUpdateIsApplied();
+    }
+
+    @Test
+    public void storageFailureIsNotReportedAsABadRequest() throws Exception {
+        givenHandler();
+        givenUpdateIsRejectedBecauseOf(
+                new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, new IOException("storage"), PID));
+
+        whenConfigurationsArePut("configurations");
+
+        thenRequestIsRejectedWith(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenNoUpdateIsApplied();
+    }
+
+    @Test
     public void validConfigurationIsAcknowledgedAndApplied() throws Exception {
         givenHandler();
 
@@ -138,6 +164,10 @@ public class CloudConfigurationPutValidationTest {
         this.handler.activate(mock(ComponentContext.class));
     }
 
+    private void givenUpdateIsRejectedBecauseOf(final KuraException cause) {
+        this.validationFailure = new KuraConfigurationUpdateException(Collections.singletonList(PID), cause);
+    }
+
     private void givenValidationFailsWith(final KuraErrorCode code) {
         this.validationFailure = new KuraException(code, "attribute", "value", "violation");
     }
@@ -150,7 +180,9 @@ public class CloudConfigurationPutValidationTest {
         properties.put(ARGS_KEY.value(), Arrays.asList(resources));
 
         try {
-            this.response = this.handler.doPut(null, new KuraMessage(payload, properties)).getPayload();
+            this.response = this.handler
+                    .doPut(null, new KuraMessage(payload, properties))
+                    .getPayload();
         } catch (final KuraException e) {
             this.occurredException = e;
         }
@@ -159,6 +191,10 @@ public class CloudConfigurationPutValidationTest {
     private void thenRequestIsRejectedWith(final KuraErrorCode code) {
         assertNotNull(this.occurredException);
         assertEquals(code, this.occurredException.getCode());
+    }
+
+    private void thenTheRejectionNames(final String pid) {
+        assertTrue(this.occurredException.getMessage().contains(pid));
     }
 
     private void thenRequestIsAcknowledged() {
@@ -176,8 +212,11 @@ public class CloudConfigurationPutValidationTest {
 
     private void thenValidatedPidsAre(final String... pids) {
         assertEquals(1, this.validatedConfigurations.size());
-        assertEquals(Arrays.asList(pids), this.validatedConfigurations.get(0).stream()
-                .map(ComponentConfiguration::getPid).collect(Collectors.toList()));
+        assertEquals(
+                Arrays.asList(pids),
+                this.validatedConfigurations.get(0).stream()
+                        .map(ComponentConfiguration::getPid)
+                        .collect(Collectors.toList()));
     }
 
     private static ComponentConfiguration configuration(final String pid) {

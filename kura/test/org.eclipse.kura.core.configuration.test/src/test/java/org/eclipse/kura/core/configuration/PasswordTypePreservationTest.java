@@ -34,6 +34,7 @@ import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.crypto.CryptoService;
+import org.eclipse.kura.system.SystemService;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -209,6 +210,10 @@ public class PasswordTypePreservationTest {
         this.configurationService.setConfigurationAdmin(this.configurationAdmin);
         this.configurationService.setCryptoService(givenPassThroughCryptoService());
 
+        final SystemService systemService = mock(SystemService.class);
+        when(systemService.isConfigurationValidationEnabled()).thenReturn(true);
+        this.configurationService.setSystemService(systemService);
+
         Configuration factoryConfiguration = mock(Configuration.class);
         when(factoryConfiguration.getPid()).thenReturn(SERVICE_PID);
         when(this.configurationAdmin.createFactoryConfiguration(FACTORY_PID, null)).thenReturn(factoryConfiguration);
@@ -316,8 +321,7 @@ public class PasswordTypePreservationTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(OTHER_PROPERTY, value);
 
-        TestUtil.invokePrivate(this.configurationService, "updateConfigurationInternal",
-                new Class<?>[] { String.class, Map.class, boolean.class }, PID, properties, false);
+        this.configurationService.updateConfiguration(PID, properties, false);
     }
 
     private void whenRolledBackToAConfigurationHolding(Object passwordValue) throws Throwable {
@@ -333,8 +337,7 @@ public class PasswordTypePreservationTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(PASSWORD_PROPERTY, new Password(newSecret));
 
-        TestUtil.invokePrivate(this.configurationService, "updateConfigurationInternal",
-                new Class<?>[] { String.class, Map.class, boolean.class }, PID, properties, false);
+        this.configurationService.updateConfiguration(PID, properties, false);
     }
 
     private void whenConfigurationIsReadBack() throws Throwable {

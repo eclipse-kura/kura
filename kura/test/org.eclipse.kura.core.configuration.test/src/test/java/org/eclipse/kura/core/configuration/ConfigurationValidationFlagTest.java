@@ -130,6 +130,16 @@ public class ConfigurationValidationFlagTest {
     }
 
     @Test
+    public void updateConfigurationsCreatesAnInvalidFactoryInstanceWhenValidationIsDisabled() throws Exception {
+        givenConfigurationServiceWithValidation(false);
+
+        whenFactoryInstanceIsSentToUpdateConfigurations(Collections.singletonMap(INT_ATTR, 99));
+
+        thenNoExceptionOccurred();
+        thenStoredPropertyIs(INT_ATTR, 99);
+    }
+
+    @Test
     public void createFactoryConfigurationRejectsMissingRequiredAttributeWhenValidationIsEnabled() throws Exception {
         givenConfigurationServiceWithValidation(true);
 
@@ -260,6 +270,19 @@ public class ConfigurationValidationFlagTest {
         }
     }
 
+    private void whenFactoryInstanceIsSentToUpdateConfigurations(final Map<String, Object> properties) {
+        final Map<String, Object> instanceProperties = new HashMap<>(properties);
+        instanceProperties.put(ConfigurationAdmin.SERVICE_FACTORYPID, FACTORY_PID);
+
+        try {
+            this.configurationService.updateConfigurations(Collections
+                    .singletonList(new ComponentConfigurationImpl(FACTORY_INSTANCE_PID, null, instanceProperties)),
+                    false);
+        } catch (final Exception e) {
+            this.occurredException = e;
+        }
+    }
+
     private void whenConfigurationIsValidated(final Map<String, Object> properties) {
         try {
             final ComponentConfiguration config = new ComponentConfigurationImpl(PID, null, properties);
@@ -270,7 +293,7 @@ public class ConfigurationValidationFlagTest {
     }
 
     private void whenViolationsAreFound(final Tocd ocd, final Map<String, Object> properties) {
-        this.foundViolations = MetatypeValidator.findViolations(ocd, properties, properties);
+        this.foundViolations = MetatypeValidator.findUpdateViolations(ocd, properties, properties);
     }
 
     private void thenNoExceptionOccurred() {

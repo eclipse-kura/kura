@@ -43,11 +43,18 @@ final class MetatypeValidator {
 
 
 
-    static List<KuraException> findViolations(final OCD ocd, final Map<String, Object> properties,
+    static List<KuraException> findUpdateViolations(final OCD ocd, final Map<String, Object> properties,
             final Map<String, Object> requestedProperties) {
         final List<KuraException> violations = new ArrayList<>();
         violations.addAll(findValueViolations(ocd, properties));
-        violations.addAll(findRequiredAttributeViolations(ocd, requestedProperties));
+        violations.addAll(findRequiredAttributesSetToNull(ocd, requestedProperties));
+        return violations;
+    }
+
+    static List<KuraException> findNewInstanceViolations(final OCD ocd, final Map<String, Object> properties) {
+        final List<KuraException> violations = new ArrayList<>();
+        violations.addAll(findValueViolations(ocd, properties));
+        violations.addAll(findRequiredAttributesWithoutValue(ocd, properties));
         return violations;
     }
 
@@ -73,7 +80,7 @@ final class MetatypeValidator {
         return violations;
     }
 
-    private static List<KuraException> findRequiredAttributeViolations(final OCD ocd,
+    private static List<KuraException> findRequiredAttributesSetToNull(final OCD ocd,
             final Map<String, Object> requestedProperties) {
         if (requestedProperties == null) {
             return Collections.emptyList();
@@ -91,7 +98,7 @@ final class MetatypeValidator {
         return violations;
     }
 
-    static List<KuraException> findMissingRequiredAttributes(final OCD ocd, final Map<String, Object> properties) {
+    static List<KuraException> findRequiredAttributesWithoutValue(final OCD ocd, final Map<String, Object> properties) {
         final List<KuraException> violations = new ArrayList<>();
 
         for (final AD ad : getAttributeDefinitions(ocd)) {

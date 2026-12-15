@@ -118,6 +118,18 @@ public class UpdateConfigurationResultTest {
     }
 
     @Test
+    public void updateConfigurationsTakesNoSnapshotWhenEveryComponentIsRejectedAndValidationIsDisabled()
+            throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenConfigurationValidationDisabled();
+
+        whenUpdateConfigurationsIsCalledWith(configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
+
+        thenPartialSuccessExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenNoSnapshotWasWritten();
+    }
+
+    @Test
     public void updateConfigurationsRejectsNullListWithInvalidParameter() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 

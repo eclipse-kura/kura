@@ -15,8 +15,10 @@ package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.cloudconnection.request.RequestHandlerMessageConstants.ARGS_KEY;
 
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -35,6 +37,7 @@ import org.eclipse.kura.cloudconnection.request.RequestHandlerContext;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.marshalling.Marshaller;
 import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.message.KuraPayload;
@@ -406,7 +409,11 @@ public class CloudConfigurationHandler implements RequestHandler {
             throw new KuraException(KuraErrorCode.BAD_REQUEST);
         }
 
-        validateConfigurations(pid, xmlConfigs);
+        try {
+            validateConfigurations(pid, xmlConfigs);
+        } catch (final KuraConfigurationUpdateException e) {
+            throw isStorageFailure(e) ? e : new KuraException(KuraErrorCode.BAD_REQUEST, e, e.getMessage());
+        }
 
         this.executor.schedule(
                 new UpdateConfigurationsCallable(pid, xmlConfigs, this.configurationService),
@@ -414,6 +421,13 @@ public class CloudConfigurationHandler implements RequestHandler {
                 TimeUnit.MILLISECONDS);
 
         return new KuraResponsePayload(KuraResponsePayload.RESPONSE_CODE_OK);
+    }
+
+    private static boolean isStorageFailure(final KuraConfigurationUpdateException e) {
+        final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
+        failures.add(e.getCause());
+
+        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException);
     }
 
     private void validateConfigurations(final String pid, final XmlComponentConfigurations xmlConfigs)

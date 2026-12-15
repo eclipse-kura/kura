@@ -303,6 +303,8 @@ public class BoolLogicTest {
             assertTrue(e.getCause() instanceof KuraException);
             assertEquals(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, ((KuraException) e.getCause()).getCode());
         }
+        assertEquals(BOOLEAN_OPERATION_DEFAULT, configurationService.getComponentConfiguration(UNDER_TEST_PID)
+                .getConfigurationProperties().get(BOOLEAN_OPERATION));
         try {
             Map<String, Boolean> result = calculateTruthTable();
             assertTrue(result.get("tt"));

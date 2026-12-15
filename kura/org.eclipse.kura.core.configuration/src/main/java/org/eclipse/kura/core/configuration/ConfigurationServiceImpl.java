@@ -1946,10 +1946,41 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private void validateConfiguration(
             String pid, OCD ocd, Map<String, Object> mergedProperties, Map<String, Object> requestedProperties)
             throws KuraException {
-        final List<KuraException> violations = this.activatedSelfConfigComponents.contains(pid)
-                ? MetatypeValidator.findValueViolations(ocd, getChangedSelfConfiguringProperties(pid, mergedProperties))
-                : MetatypeValidator.findViolations(ocd, mergedProperties, requestedProperties);
+        final List<KuraException> violations = new ArrayList<>(
+                this.activatedSelfConfigComponents.contains(pid)
+                        ? MetatypeValidator.findValueViolations(
+                                ocd, getChangedSelfConfiguringProperties(pid, mergedProperties))
+                        : MetatypeValidator.findViolations(ocd, mergedProperties, requestedProperties));
+        findFactoryPidViolation(pid, requestedProperties).ifPresent(violations::add);
         throwIfInvalid(pid, violations);
+    }
+
+    private Optional<KuraException> findFactoryPidViolation(
+            final String pid, final Map<String, Object> requestedProperties) throws KuraException {
+        final String requestedFactoryPid = getFactoryPid(requestedProperties);
+
+        if (requestedFactoryPid == null) {
+            return Optional.empty();
+        }
+
+        final String currentFactoryPid;
+
+        try {
+            final Configuration[] configurations = this.configurationAdmin.listConfigurations(
+                    "(" + Constants.SERVICE_PID + "=" + getServicePid(pid) + ")");
+            currentFactoryPid = configurations == null ? null : configurations[0].getFactoryPid();
+        } catch (IOException | InvalidSyntaxException e) {
+            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
+        }
+
+        if (requestedFactoryPid.equals(currentFactoryPid)) {
+            return Optional.empty();
+        }
+
+        return Optional.of(new KuraException(
+                KuraErrorCode.INVALID_PARAMETER,
+                ConfigurationAdmin.SERVICE_FACTORYPID + " " + requestedFactoryPid + " does not match the factory pid "
+                        + currentFactoryPid + " of the component"));
     }
 
     Map<String, Object> getChangedSelfConfiguringProperties(final String pid, final Map<String, Object> properties) {

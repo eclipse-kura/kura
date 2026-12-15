@@ -110,7 +110,7 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
     }
 
     @Override
-    public long rollback() throws KuraException {
+    public synchronized long rollback() throws KuraException {
         postConfigurationChangedEvent("");
         return audit(() -> super.rollback(), "Rollback latest snapshot");
     }

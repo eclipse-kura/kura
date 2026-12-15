@@ -21,6 +21,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,12 +32,16 @@ import java.util.Map;
 import java.util.SortedSet;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.testcomponent.ExternalComponent;
+import org.eclipse.kura.core.testutil.TestUtil;
+import org.eclipse.kura.system.SystemService;
 import org.junit.After;
 import org.junit.Test;
+import org.mockito.AdditionalAnswers;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.Configuration;
@@ -54,6 +60,7 @@ public class FactoryPidChangeTest {
     private ConfigurationAdmin configurationAdmin;
     private KuraException occurredException;
     private long snapshotBeforeUpdate;
+    private SystemService originalSystemService;
 
     @Test
     public void updateConfigurationsWithAnotherFactoryPidIsRejected() throws Exception {
@@ -80,6 +87,32 @@ public class FactoryPidChangeTest {
     }
 
     @Test
+    public void updateConfigurationsWithAnotherFactoryPidIsRejectedWhenValidationIsDisabled() throws Exception {
+        givenFactoryInstance("factoryPidChangeBatchDisabled");
+        givenValidationIsDisabled();
+
+        whenInstanceIsUpdatedThroughUpdateConfigurations("factoryPidChangeBatchDisabled", REQUIRED_FACTORY_PID);
+
+        thenThePartialUpdateReports(KuraErrorCode.INVALID_PARAMETER);
+        thenInstanceBelongsTo("factoryPidChangeBatchDisabled", FACTORY_PID);
+        thenInstanceReceives("factoryPidChangeBatchDisabled", INITIAL_VALUE);
+        thenLatestSnapshotRecords("factoryPidChangeBatchDisabled", FACTORY_PID);
+    }
+
+    @Test
+    public void updateConfigurationWithAnotherFactoryPidIsRejectedWhenValidationIsDisabled() throws Exception {
+        givenFactoryInstance("factoryPidChangeSingleDisabled");
+        givenValidationIsDisabled();
+
+        whenInstanceIsUpdatedThroughUpdateConfiguration("factoryPidChangeSingleDisabled", REQUIRED_FACTORY_PID);
+
+        thenUpdateIsRejectedWith(KuraErrorCode.INVALID_PARAMETER);
+        thenInstanceBelongsTo("factoryPidChangeSingleDisabled", FACTORY_PID);
+        thenInstanceReceives("factoryPidChangeSingleDisabled", INITIAL_VALUE);
+        thenLatestSnapshotRecords("factoryPidChangeSingleDisabled", FACTORY_PID);
+    }
+
+    @Test
     public void updateWithTheSameFactoryPidIsApplied() throws Exception {
         givenFactoryInstance("factoryPidUnchanged");
 
@@ -89,6 +122,13 @@ public class FactoryPidChangeTest {
         thenInstanceBelongsTo("factoryPidUnchanged", FACTORY_PID);
         thenInstanceReceives("factoryPidUnchanged", NEW_VALUE);
         thenLatestSnapshotRecords("factoryPidUnchanged", FACTORY_PID);
+    }
+
+    @After
+    public void restoreTheSystemService() throws Exception {
+        if (this.originalSystemService != null) {
+            TestUtil.setFieldValue(this.configurationService, "systemService", this.originalSystemService);
+        }
     }
 
     @After
@@ -113,6 +153,14 @@ public class FactoryPidChangeTest {
                 FACTORY_PID, pid, Collections.singletonMap(INT_ATTR, INITIAL_VALUE), true);
         thenInstanceReceives(pid, INITIAL_VALUE);
         this.snapshotBeforeUpdate = latestSnapshot();
+    }
+
+    private void givenValidationIsDisabled() throws Exception {
+        this.originalSystemService = (SystemService) TestUtil.getFieldValue(this.configurationService, "systemService");
+        final SystemService disabled =
+                mock(SystemService.class, AdditionalAnswers.delegatesTo(this.originalSystemService));
+        doReturn(false).when(disabled).isConfigurationValidationEnabled();
+        TestUtil.setFieldValue(this.configurationService, "systemService", disabled);
     }
 
     private void whenInstanceIsUpdatedThroughUpdateConfigurations(final String pid, final String factoryPid) {
@@ -145,6 +193,18 @@ public class FactoryPidChangeTest {
     private void thenUpdateIsRejectedWith(final KuraErrorCode code) {
         assertNotNull(this.occurredException);
         assertEquals(code, this.occurredException.getCode());
+    }
+
+    private void thenThePartialUpdateReports(final KuraErrorCode code) {
+        assertTrue(
+                "expected a KuraPartialSuccessException but got " + this.occurredException,
+                this.occurredException instanceof KuraPartialSuccessException);
+        assertEquals(
+                code,
+                ((KuraException) ((KuraPartialSuccessException) this.occurredException)
+                                .getCauses()
+                                .get(0))
+                        .getCode());
     }
 
     private void thenNoExceptionOccurred() {

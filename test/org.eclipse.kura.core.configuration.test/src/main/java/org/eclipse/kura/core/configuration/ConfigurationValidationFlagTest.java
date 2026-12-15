@@ -126,6 +126,16 @@ public class ConfigurationValidationFlagTest {
     }
 
     @Test
+    public void updateConfigurationsCreatesAnInvalidFactoryInstanceWhenValidationIsDisabled() throws Exception {
+        givenConfigurationServiceWithValidation(false);
+
+        whenFactoryInstanceIsSentToUpdateConfigurations(Collections.singletonMap(INT_ATTR, 99));
+
+        thenNoExceptionOccurred();
+        thenStoredPropertyIs(INT_ATTR, 99);
+    }
+
+    @Test
     public void createFactoryConfigurationRejectsMissingRequiredAttributeWhenValidationIsEnabled() throws Exception {
         givenConfigurationServiceWithValidation(true);
 
@@ -253,6 +263,20 @@ public class ConfigurationValidationFlagTest {
     private void whenFactoryConfigurationIsCreated(final Map<String, Object> properties) {
         try {
             this.configurationService.createFactoryConfiguration(FACTORY_PID, FACTORY_INSTANCE_PID, properties, false);
+        } catch (final Exception e) {
+            this.occurredException = e;
+        }
+    }
+
+    private void whenFactoryInstanceIsSentToUpdateConfigurations(final Map<String, Object> properties) {
+        final Map<String, Object> instanceProperties = new HashMap<>(properties);
+        instanceProperties.put(ConfigurationAdmin.SERVICE_FACTORYPID, FACTORY_PID);
+
+        try {
+            this.configurationService.updateConfigurations(
+                    Collections.singletonList(
+                            new ComponentConfigurationImpl(FACTORY_INSTANCE_PID, null, instanceProperties)),
+                    false);
         } catch (final Exception e) {
             this.occurredException = e;
         }

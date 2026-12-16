@@ -26,6 +26,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
@@ -119,9 +120,9 @@ public class SelfConfiguringRollbackValidationTest {
     }
 
     private void thenRollbackIsRejectedWith(final KuraErrorCode code) {
-        assertTrue("expected a KuraException but got " + this.occurredException,
-                this.occurredException instanceof KuraException);
-        assertEquals(code, ((KuraException) this.occurredException).getCode());
+        assertTrue("expected a KuraConfigurationUpdateException but got " + this.occurredException,
+                this.occurredException instanceof KuraConfigurationUpdateException);
+        assertEquals(code, ((KuraException) this.occurredException.getCause()).getCode());
     }
 
     private static final class InconsistentSelfConfiguringComponent implements SelfConfiguringComponent {

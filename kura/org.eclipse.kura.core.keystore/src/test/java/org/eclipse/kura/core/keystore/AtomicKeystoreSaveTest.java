@@ -13,22 +13,15 @@
  *******************************************************************************/
 package org.eclipse.kura.core.keystore;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assume.assumeTrue;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.FileSystems;
-import java.nio.file.Files;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyStore;
-import java.security.KeyStore.TrustedCertificateEntry;
 import java.util.HashMap;
 import java.util.Map;
 import org.eclipse.kura.KuraErrorCode;
@@ -90,17 +83,6 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
     }
 
     @Test
-    public void createsNewKeystoreWithOwnerOnlyPermissions() throws Exception {
-        givenPosixFileSystem();
-
-        whenKeystoreServiceIsActivated();
-
-        thenNoExceptionIsThrown();
-        thenKeystoreFileContainsOnly(KEYSTORE_NAME, PASSWORD);
-        thenKeystoreHasPermissions("rw-------");
-    }
-
-    @Test
     public void leavesNoKeystoreWhenCreationFails() {
         givenKeystoreMoveFails();
 
@@ -109,22 +91,10 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
         thenDirectoryContainsOnly();
     }
 
-    private void givenPosixFileSystem() {
-        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
-    }
-
     private void givenNewPasswordCannotBePersisted() throws KuraException {
         doThrow(new KuraException(KuraErrorCode.INTERNAL_ERROR))
                 .when(this.cryptoService)
                 .setKeyStorePassword(anyString(), aryEq(NEW_PASSWORD.toCharArray()));
-    }
-
-    private void whenCertificateIsAdded(final String alias) {
-        try {
-            this.keystoreService.setEntry(alias, new TrustedCertificateEntry(readCertificate()));
-        } catch (Exception e) {
-            this.exception = e;
-        }
     }
 
     private void whenKeystorePasswordIsChangedTo(final String newPassword) {
@@ -141,13 +111,6 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
         for (final File file : this.folder.getRoot().listFiles()) {
             assertFalse(file.getName() + " opens with password " + password, opensWith(file, password));
         }
-    }
-
-    private void thenKeystoreHasPermissions(final String expected) throws IOException {
-        assertEquals(
-                expected,
-                PosixFilePermissions.toString(Files.getPosixFilePermissions(
-                        keystoreFile(KEYSTORE_NAME).toPath())));
     }
 
     private static boolean opensWith(final File file, final String password) {

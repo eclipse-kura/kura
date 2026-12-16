@@ -85,9 +85,24 @@ public interface WatchdogService {
      * unregistered and registered again. An exception thrown by
      * {@link CriticalComponent#getCriticalComponentName()} or {@link CriticalComponent#getCriticalComponentTimeout()}
      * is propagated to the caller and the component is not registered.
+     * <p>
+     * A null critical component, one whose {@link CriticalComponent#getCriticalComponentName()} returns null or a
+     * blank string (empty or made only of white space), or one whose
+     * {@link CriticalComponent#getCriticalComponentTimeout()} returns 0 or a negative value, is rejected: an
+     * {@link IllegalArgumentException} is thrown and the component is not registered.
+     * <p>
+     * The WatchdogService does not detect a timeout as soon as it expires: it checks the registered components
+     * periodically, at its refresh interval (the configured ping interval, shortened if needed to half of the hardware
+     * watchdog timeout). A component that stops checking in is therefore detected between the timeout and the
+     * timeout plus the refresh interval after its last check-in. The timeout should be at least twice the refresh
+     * interval. A shorter timeout is accepted and the component is supervised with it, but the WatchdogService may
+     * log a warning, at registration or when the refresh interval changes.
      *
      * @param criticalComponent
      *            The CriticalComponent to be registered.
+     * @throws IllegalArgumentException
+     *             if the critical component is null, its name is null or blank, or its timeout is not greater
+     *             than 0
      */
     public void registerCriticalComponent(CriticalComponent criticalComponent);
 

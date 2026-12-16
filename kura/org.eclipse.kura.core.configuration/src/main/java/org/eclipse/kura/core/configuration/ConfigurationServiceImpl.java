@@ -1265,7 +1265,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     Map<String, Object> props = getDefaultProperties(ocd);
                     cc = new ComponentConfigurationImpl(pid, (Tocd) ocd, props);
                 }
-            } catch (KuraException e) {
+            } catch (KuraException | RuntimeException e) {
                 logger.error(GETTING_CONFIGURATION_ERROR, pid, e);
             }
         } else {
@@ -1535,7 +1535,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                                             }
                                         }
                                     }
-                                } catch (KuraException e) {
+                                } catch (KuraException | RuntimeException e) {
                                     logger.error(GETTING_CONFIGURATION_ERROR, pid, e);
                                 }
                             } else {

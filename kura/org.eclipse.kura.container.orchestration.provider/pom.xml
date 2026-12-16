@@ -33,7 +33,7 @@
         <!-- Versions of the third-party libraries embedded in this bundle. Kept here (not in the
              shared Kura BOM) because these artifacts are private to this bundle: they are copied to
              lib/ and embedded into the jar, and are not consumed by any other module. -->
-        <commons-codec.version>1.18.0</commons-codec.version>
+        <commons-codec.version>1.23.0</commons-codec.version>
         <commons-compress.version>1.27.1</commons-compress.version>
         <docker-java.version>3.5.3</docker-java.version>
         <httpclient5.version>5.6.4</httpclient5.version>

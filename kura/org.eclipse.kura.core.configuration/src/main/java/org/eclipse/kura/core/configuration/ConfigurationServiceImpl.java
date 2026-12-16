@@ -262,7 +262,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.bundleTracker.open();
     }
 
-    protected void addConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
+    protected synchronized void addConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
         final String servicePid = makeString(reference.getProperty(Constants.SERVICE_PID));
 
@@ -293,7 +293,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         unregisterComponentConfiguration(kuraPid, servicePid);
     }
 
-    protected void addSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
+    protected synchronized void addSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
 
         final String servicePid = makeString(reference.getProperty(Constants.SERVICE_PID));
 

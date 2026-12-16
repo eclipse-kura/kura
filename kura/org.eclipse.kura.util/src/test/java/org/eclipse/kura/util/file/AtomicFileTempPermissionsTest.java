@@ -14,6 +14,7 @@
 package org.eclipse.kura.util.file;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
@@ -84,6 +85,10 @@ public class AtomicFileTempPermissionsTest extends AbstractAtomicFileWriterTest 
                 return channel;
             }
         };
+    }
+
+    private void thenNoExceptionIsThrown() {
+        assertNull(this.exception);
     }
 
     private void thenTempFileWasCreatedWithPermissions(final String expected) {

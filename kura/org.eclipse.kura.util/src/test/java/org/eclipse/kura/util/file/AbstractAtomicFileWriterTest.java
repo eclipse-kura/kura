@@ -13,16 +13,12 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
+import java.util.Set;
 import org.junit.Rule;
 import org.junit.rules.TemporaryFolder;
 
@@ -73,26 +69,11 @@ public abstract class AbstractAtomicFileWriterTest {
         }
     }
 
-    protected void thenNoExceptionIsThrown() {
-        assertNull(this.exception);
+    protected String readFile(final String name) throws IOException {
+        return Files.readString(new File(this.folder.getRoot(), name).toPath(), StandardCharsets.UTF_8);
     }
 
-    protected void thenExceptionIsThrown(final Class<? extends Exception> expectedType) {
-        assertTrue(
-                "expected " + expectedType.getSimpleName() + " but was " + this.exception,
-                expectedType.isInstance(this.exception));
-    }
-
-    protected void thenFileContains(final String name, final String expected) throws IOException {
-        final Path file = new File(this.folder.getRoot(), name).toPath();
-        assertTrue(name + " should exist", Files.isRegularFile(file));
-        assertEquals(expected, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-    }
-
-    protected void thenDirectoryContainsOnly(final String... expectedNames) {
-        final String[] actualNames = this.folder.getRoot().list();
-        Arrays.sort(actualNames);
-        Arrays.sort(expectedNames);
-        assertEquals(Arrays.asList(expectedNames), Arrays.asList(actualNames));
+    protected Set<String> listFolder() {
+        return Set.of(this.folder.getRoot().list());
     }
 }

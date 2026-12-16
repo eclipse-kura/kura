@@ -293,6 +293,11 @@ public class SnapshotDurabilityTest {
         }
 
         @Override
+        public void write(final byte[] bytes, final int offset, final int length) throws IOException {
+            this.out.write(bytes, offset, length);
+        }
+
+        @Override
         public void close() throws IOException {
             this.out.write(this.trailer);
             super.close();

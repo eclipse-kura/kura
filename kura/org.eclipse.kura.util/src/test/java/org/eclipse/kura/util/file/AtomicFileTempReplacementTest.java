@@ -13,6 +13,8 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
+import static org.junit.Assert.assertEquals;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -45,5 +47,9 @@ public class AtomicFileTempReplacementTest extends AbstractAtomicFileWriterTest 
                 return channel;
             }
         };
+    }
+
+    private void thenFileContains(final String name, final String expected) throws IOException {
+        assertEquals(expected, readFile(name));
     }
 }

@@ -13,6 +13,12 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import java.util.Set;
 import org.junit.Test;
 
 public class AtomicFileTempCleanupTest extends AbstractAtomicFileWriterTest {
@@ -67,5 +73,23 @@ public class AtomicFileTempCleanupTest extends AbstractAtomicFileWriterTest {
         } catch (Exception e) {
             this.exception = e;
         }
+    }
+
+    private void thenNoExceptionIsThrown() {
+        assertNull(this.exception);
+    }
+
+    private void thenExceptionIsThrown(final Class<? extends Exception> expectedType) {
+        assertTrue(
+                "expected " + expectedType.getSimpleName() + " but was " + this.exception,
+                expectedType.isInstance(this.exception));
+    }
+
+    private void thenFileContains(final String name, final String expected) throws IOException {
+        assertEquals(expected, readFile(name));
+    }
+
+    private void thenDirectoryContainsOnly(final String... expectedNames) {
+        assertEquals(Set.of(expectedNames), listFolder());
     }
 }

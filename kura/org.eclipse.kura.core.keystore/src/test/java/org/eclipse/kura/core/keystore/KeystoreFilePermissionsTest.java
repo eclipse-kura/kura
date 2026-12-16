@@ -35,8 +35,10 @@ public class KeystoreFilePermissionsTest extends AbstractFilesystemKeystoreServi
     private static final String NO_GROUP_OR_OTHERS_ACCESS = "------";
     private static final String OTHER_KEYSTORE_NAME = "other.store";
 
+    @SuppressWarnings("java:S106")
+    private static final PrintStream ORIGINAL_STANDARD_ERROR = System.err;
+
     private final ByteArrayOutputStream capturedLog = new ByteArrayOutputStream();
-    private final PrintStream originalStandardError = System.err;
 
     @Test
     public void createsNewKeystoreWithOwnerOnlyPermissions() throws Exception {
@@ -148,7 +150,7 @@ public class KeystoreFilePermissionsTest extends AbstractFilesystemKeystoreServi
 
     @After
     public void restoreStandardError() {
-        System.setErr(this.originalStandardError);
+        System.setErr(ORIGINAL_STANDARD_ERROR);
     }
 
     private void givenPosixFileSystem() {

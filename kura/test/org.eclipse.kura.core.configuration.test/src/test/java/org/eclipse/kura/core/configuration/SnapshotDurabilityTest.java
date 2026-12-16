@@ -23,8 +23,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -249,9 +249,9 @@ public class SnapshotDurabilityTest {
         }
 
         @Override
-        protected void sync(final FileOutputStream out) throws IOException {
+        protected void sync(final FileChannel channel) throws IOException {
             SnapshotDurabilityTest.this.filesAtFileSync = readFiles(SnapshotDurabilityTest.this.snapshotsDir.toPath());
-            super.sync(out);
+            super.sync(channel);
         }
 
         @Override

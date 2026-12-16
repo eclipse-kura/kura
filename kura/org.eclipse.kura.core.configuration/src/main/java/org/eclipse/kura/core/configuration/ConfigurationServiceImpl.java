@@ -1694,18 +1694,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private void checkRollbackSnapshot(final Collection<ComponentConfiguration> configs) throws KuraException {
-        Optional<KuraException> firstViolation = Optional.empty();
+        final Map<String, KuraException> violations = new LinkedHashMap<>();
 
         for (final ComponentConfiguration config : configs) {
-            final Optional<KuraException> violation = findSnapshotViolation(config);
-
-            if (!firstViolation.isPresent()) {
-                firstViolation = violation;
-            }
+            findSnapshotViolation(config).ifPresent(violation -> violations.put(config.getPid(), violation));
         }
 
-        if (firstViolation.isPresent()) {
-            throw firstViolation.get();
+        if (!violations.isEmpty()) {
+            throw newUpdateRejection(violations);
         }
     }
 

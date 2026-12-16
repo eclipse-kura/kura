@@ -20,7 +20,6 @@ import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.REQUIRE
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.VALIDATED_PID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -36,6 +35,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.FrameworkUtil;
@@ -82,6 +82,22 @@ public class RollbackSnapshotValidationTest {
         thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
         thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 11);
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
+        thenSnapshotsAreUnchanged();
+    }
+
+    @Test
+    public void rollbackReportsEveryRejectedComponent() throws Throwable {
+        givenIsolatedConfigurationServiceStartedWith(5, "initial");
+        givenTargetSnapshotHolding(
+                componentConfig(VALIDATED_PID, null, INT_ATTR, 11),
+                componentConfig(FACTORY_INSTANCE_PID, FACTORY_PID, INT_ATTR, 11));
+        givenSnapshotsAreRemembered();
+
+        whenRollingBackToTheTargetSnapshot();
+
+        thenRejectedComponentsAre(VALIDATED_PID, FACTORY_INSTANCE_PID);
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
+        thenComponentWasNeverUpdated(FACTORY_INSTANCE_PID);
         thenSnapshotsAreUnchanged();
     }
 
@@ -261,8 +277,19 @@ public class RollbackSnapshotValidationTest {
     }
 
     private void thenFailedWith(final KuraErrorCode expected) {
-        assertNotNull("expected KuraException", this.occurredException);
-        assertEquals(expected, this.occurredException.getCode());
+        assertTrue(
+                "expected KuraConfigurationUpdateException but got " + this.occurredException,
+                this.occurredException instanceof KuraConfigurationUpdateException);
+        assertEquals(expected, ((KuraException) this.occurredException.getCause()).getCode());
+    }
+
+    private void thenRejectedComponentsAre(final String... pids) {
+        assertTrue(
+                "expected KuraConfigurationUpdateException but got " + this.occurredException,
+                this.occurredException instanceof KuraConfigurationUpdateException);
+        assertEquals(
+                new TreeSet<>(Arrays.asList(pids)),
+                new TreeSet<>(((KuraConfigurationUpdateException) this.occurredException).getFailedPids()));
     }
 
     private void thenSnapshotsAreUnchanged() throws KuraException {

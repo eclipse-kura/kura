@@ -21,6 +21,12 @@ class HookedWatchdogServiceImpl extends WatchdogServiceImpl {
 
     private static final long DEFAULT_GRACE_PERIOD_MS = 300000;
     private static final long DEFAULT_REBOOT_RETRY_INTERVAL_MS = 60000;
+    private static final int TEST_MIN_PING_INTERVAL_MS = 1;
+
+    @Override
+    protected int getMinPingInterval() {
+        return TEST_MIN_PING_INTERVAL_MS;
+    }
 
     @Override
     protected WatchdogBackend createBackend(final WatchdogMode mode) {

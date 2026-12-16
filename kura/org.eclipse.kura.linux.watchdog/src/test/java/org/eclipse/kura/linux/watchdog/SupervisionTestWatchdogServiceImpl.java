@@ -26,6 +26,7 @@ class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
     private final AtomicInteger unregisteredCheckinWarnings = new AtomicInteger();
     private final List<String> shortTimeoutWarnings = new CopyOnWriteArrayList<>();
     private volatile boolean supervisionFailing;
+    private volatile Error supervisionError;
     private volatile long unregisteredCheckinWarningIntervalNs = -1;
     private int rebootRequests;
 
@@ -84,6 +85,10 @@ class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
     @Override
     protected void checkCriticalComponents() {
+        final Error error = this.supervisionError;
+        if (error != null) {
+            throw error;
+        }
         if (this.supervisionFailing) {
             throw new IllegalStateException("injected supervision failure");
         }
@@ -113,6 +118,10 @@ class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
     void setSupervisionFailing(final boolean supervisionFailing) {
         this.supervisionFailing = supervisionFailing;
+    }
+
+    void setSupervisionError(final Error supervisionError) {
+        this.supervisionError = supervisionError;
     }
 
     void setUnregisteredCheckinWarningIntervalNs(final long intervalNs) {

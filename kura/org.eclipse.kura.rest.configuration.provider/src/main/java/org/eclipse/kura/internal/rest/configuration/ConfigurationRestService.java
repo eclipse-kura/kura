@@ -538,10 +538,7 @@ public class ConfigurationRestService {
         try {
             this.configurationService.updateConfigurations(configurations, request.isTakeSnapshot());
         } catch (final KuraConfigurationUpdateException e) {
-            throw new WebApplicationException(Response.status(getRejectionStatus(e))
-                    .type(MediaType.APPLICATION_JSON)
-                    .entity(new ConfigurationUpdateFailure(e.getMessage(), e.getFailedPids()))
-                    .build());
+            throw toWebApplicationException(e);
         } catch (final KuraPartialSuccessException e) {
             final FailureHandler handler = new FailureHandler();
             e.getCauses().forEach(cause -> handler.processFailure(UPDATE_SUBTASK_ID, toException(cause)));
@@ -555,6 +552,13 @@ public class ConfigurationRestService {
 
     private static Exception toException(final Throwable cause) {
         return cause instanceof Exception ? (Exception) cause : new Exception(cause.getMessage(), cause);
+    }
+
+    private static WebApplicationException toWebApplicationException(final KuraConfigurationUpdateException e) {
+        return new WebApplicationException(Response.status(getRejectionStatus(e))
+                .type(MediaType.APPLICATION_JSON)
+                .entity(new ConfigurationUpdateFailure(e.getMessage(), e.getFailedPids()))
+                .build());
     }
 
     private static Status getRejectionStatus(final KuraConfigurationUpdateException e) {
@@ -639,6 +643,8 @@ public class ConfigurationRestService {
 
         try {
             return new SnapshotId(this.configurationService.rollback());
+        } catch (KuraConfigurationUpdateException e) {
+            throw toWebApplicationException(e);
         } catch (KuraException e) {
             throw DefaultExceptionHandler.toWebApplicationException(e);
         }
@@ -663,6 +669,8 @@ public class ConfigurationRestService {
 
         try {
             this.configurationService.rollback(id.getId());
+        } catch (KuraConfigurationUpdateException e) {
+            throw toWebApplicationException(e);
         } catch (KuraException e) {
             throw DefaultExceptionHandler.toWebApplicationException(e);
         }

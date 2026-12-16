@@ -68,7 +68,9 @@ import org.eclipse.kura.util.zip.UnZip;
 import org.eclipse.kura.web.server.KuraRemoteServiceServlet;
 import org.eclipse.kura.web.server.RequiredPermissions.Mode;
 import org.eclipse.kura.web.server.util.AssetConfigValidator;
+import org.eclipse.kura.web.server.util.KuraExceptionHandler;
 import org.eclipse.kura.web.server.util.ServiceLocator;
+import org.eclipse.kura.web.shared.FileUploadErrors;
 import org.eclipse.kura.web.shared.GwtKuraException;
 import org.eclipse.kura.web.shared.GwtSafeHtmlUtils;
 import org.eclipse.kura.web.shared.KuraPermission;
@@ -198,7 +200,7 @@ public class FileServlet extends AuditServlet {
             doPostDeploy(req, resp);
         } else if (reqPathInfo.equals("/configuration/snapshot")) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] { KuraPermission.ADMIN });
-            this.uploadGuard.handle(req, resp, () -> doPostConfigurationSnapshot(req));
+            this.uploadGuard.handle(req, resp, () -> doPostConfigurationSnapshot(req, resp));
         } else if (reqPathInfo.equals("/command")) {
             KuraRemoteServiceServlet.requirePermissions(req, Mode.ALL, new String[] { KuraPermission.DEVICE });
             this.uploadGuard.handle(req, resp, () -> doPostCommand(req, resp));
@@ -460,7 +462,26 @@ public class FileServlet extends AuditServlet {
 
     }
 
-    private void doPostConfigurationSnapshot(HttpServletRequest req) throws ServletException {
+    private void doPostConfigurationSnapshot(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        try {
+            applyConfigurationSnapshot(req);
+        } catch (SnapshotRejectedException e) {
+            reportSnapshotNotApplied(resp, HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+        } catch (ServletException e) {
+            reportSnapshotNotApplied(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, e.getMessage());
+        }
+    }
+
+    // The snapshots tab shows the body of the response as the reason why the snapshot was not applied
+    private static void reportSnapshotNotApplied(HttpServletResponse resp, int status, String reason)
+            throws IOException {
+        resp.setStatus(status);
+        resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        resp.getWriter().write(GwtSafeHtmlUtils.htmlEscape(FileUploadErrors.snapshotNotApplied(reason)));
+    }
+
+    private void applyConfigurationSnapshot(HttpServletRequest req) throws ServletException {
 
         UploadRequest upload = new UploadRequest(this.diskFileItemFactory);
 
@@ -537,6 +558,13 @@ public class FileServlet extends AuditServlet {
             if (delay > 0) {
                 Thread.sleep(delay);
             }
+        } catch (KuraException e) {
+            if (KuraExceptionHandler.isConfigurationRejection(e)) {
+                logger.error("Configuration snapshot rejected: {}", e.getMessage());
+                throw new SnapshotRejectedException(KuraExceptionHandler.describe(e));
+            }
+            logger.error("Error updating device configuration", e);
+            throw new ServletException("Error updating device configuration");
         } catch (Exception e) {
             logger.error("Error updating device configuration");
             throw new ServletException("Error updating device configuration");
@@ -787,6 +815,15 @@ public class FileServlet extends AuditServlet {
             throw new KuraException(KuraErrorCode.DECODER_ERROR, "configuration");
         }
         return result;
+    }
+
+    private static final class SnapshotRejectedException extends ServletException {
+
+        private static final long serialVersionUID = 1L;
+
+        SnapshotRejectedException(final String message) {
+            super(message);
+        }
     }
 }
 

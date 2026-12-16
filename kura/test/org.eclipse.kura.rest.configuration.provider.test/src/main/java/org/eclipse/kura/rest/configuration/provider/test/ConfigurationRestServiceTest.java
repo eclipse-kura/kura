@@ -529,6 +529,20 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
                 "{\"configs\":[{\"factoryPid\":\"factory\",\"pid\":\"foo\","
                         + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
 
+        thenResponseCodeIs(400);
+        thenSnapshotIsNotTaken();
+    }
+
+    @Test
+    public void shouldReportAnInternalErrorWhenAFactoryCreationFailsForAnotherReason() throws KuraException {
+        givenMockCreateFactoryConfigurationFailsToStore();
+
+        whenRequestIsPerformed(
+                new MethodSpec("POST"),
+                "/factoryComponents",
+                "{\"configs\":[{\"factoryPid\":\"factory\",\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
         thenResponseCodeIs(500);
         thenSnapshotIsNotTaken();
     }
@@ -960,6 +974,26 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/_rollback");
 
         thenResponseCodeIs(400);
+    }
+
+    @Test
+    public void shouldReportTheRejectedPidsWhenTheRollbackIsRejected() throws KuraException {
+        givenMockRollbackRejects("foo", "bar");
+
+        whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/_rollback");
+
+        thenResponseCodeIs(400);
+        thenRejectedPidsAre("foo", "bar");
+    }
+
+    @Test
+    public void shouldReportTheRejectedPidsWhenTheRollbackToIdIsRejected() throws KuraException {
+        givenMockRollbackRejects(12345, "foo");
+
+        whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/byId/_rollback", "{\"id\":12345}");
+
+        thenResponseCodeIs(400);
+        thenRejectedPidsAre("foo");
     }
 
     @Test
@@ -1500,6 +1534,16 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         when(configurationService.getSnapshot(snapshotId)).thenReturn(configs);
     }
 
+    private void givenMockCreateFactoryConfigurationFailsToStore() throws KuraException {
+        Mockito.doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ERROR, "cannot store"))
+                .when(configurationService)
+                .createFactoryConfiguration(
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.anyBoolean());
+    }
+
     private void givenMockCreateFactoryConfigurationReturnException() throws KuraException {
         Mockito.doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "testProp", "15", "invalid"))
                 .when(configurationService).createFactoryConfiguration(ArgumentMatchers.any(), ArgumentMatchers.any(),
@@ -1583,6 +1627,16 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
 
     private void givenMockRollbackReturnException(long snapshotId) throws KuraException {
         doThrow(new KuraException(KuraErrorCode.BAD_REQUEST)).when(configurationService).rollback(snapshotId);
+    }
+
+    private void givenMockRollbackRejects(final String... pids) throws KuraException {
+        when(configurationService.rollback()).thenThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), null));
+    }
+
+    private void givenMockRollbackRejects(final long snapshotId, final String... pids) throws KuraException {
+        doThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), null))
+                .when(configurationService)
+                .rollback(snapshotId);
     }
 
     private void givenMockRollbackReturnOne(long snapshotId) throws KuraException {

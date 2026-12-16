@@ -17,10 +17,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Dictionary;
+import java.util.Hashtable;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
@@ -41,6 +47,11 @@ public class StaleFactoryInstanceEventTest {
     private ConfigurationAdmin configurationAdmin;
     private ConfigurationServiceImpl configurationService;
     private ServiceReference<ConfigurableComponent> reference;
+    private final AtomicBoolean configurationDeleted = new AtomicBoolean();
+    private final CountDownLatch existenceChecked = new CountDownLatch(1);
+    private final CountDownLatch deletionCompleted = new CountDownLatch(1);
+    private Thread additionThread;
+    private Thread deletionThread;
 
     @Test
     public void removalOfAPreviousInstanceKeepsTheCurrentOne() throws Throwable {
@@ -76,6 +87,17 @@ public class StaleFactoryInstanceEventTest {
         thenTheInstanceIsNotTracked();
     }
 
+    @Test
+    public void instanceDeletedWhileItsServiceIsAddedIsNotTracked() throws Throwable {
+        givenConfigurationService();
+        givenFactoryConfigurationDeletedDuringTheExistenceCheck(SERVICE_PID);
+        givenComponentReference(SERVICE_PID);
+
+        whenTheComponentIsAddedWhileItsConfigurationIsDeleted();
+
+        thenTheInstanceIsNotTracked();
+    }
+
     private void givenConfigurationService() throws Throwable {
         this.configurationAdmin = mock(ConfigurationAdmin.class);
         when(this.configurationAdmin.listConfigurations(startsWith("(" + Constants.SERVICE_PID + "=")))
@@ -87,6 +109,27 @@ public class StaleFactoryInstanceEventTest {
     private void givenDeletedConfiguration(final String servicePid) throws Throwable {
         when(this.configurationAdmin.listConfigurations("(" + Constants.SERVICE_PID + "=" + servicePid + ")"))
                 .thenReturn(null);
+    }
+
+    private void givenFactoryConfigurationDeletedDuringTheExistenceCheck(final String servicePid) throws Throwable {
+        final Configuration configuration = mock(Configuration.class);
+        final Dictionary<String, Object> properties = new Hashtable<>();
+        properties.put(ConfigurationService.KURA_SERVICE_PID, INSTANCE_PID);
+        when(configuration.getProperties()).thenReturn(properties);
+        when(configuration.getFactoryPid()).thenReturn(FACTORY_PID);
+        doAnswer(invocation -> {
+            this.configurationDeleted.set(true);
+            return null;
+        }).when(configuration).delete();
+
+        when(this.configurationAdmin.listConfigurations(null)).thenReturn(new Configuration[] { configuration });
+        when(this.configurationAdmin.listConfigurations("(" + Constants.SERVICE_PID + "=" + servicePid + ")"))
+                .thenAnswer(invocation -> {
+                    final boolean exists = !this.configurationDeleted.get();
+                    this.existenceChecked.countDown();
+                    this.deletionCompleted.await(500, TimeUnit.MILLISECONDS);
+                    return exists ? new Configuration[] { configuration } : null;
+                });
     }
 
     @SuppressWarnings("unchecked")
@@ -105,6 +148,29 @@ public class StaleFactoryInstanceEventTest {
 
     private void whenTheComponentIsAdded() {
         this.configurationService.addConfigurableComponent(this.reference);
+    }
+
+    private void whenTheComponentIsAddedWhileItsConfigurationIsDeleted() throws Throwable {
+        this.additionThread = new Thread(() -> this.configurationService.addConfigurableComponent(this.reference));
+        this.additionThread.start();
+        assertTrue(this.existenceChecked.await(5, TimeUnit.SECONDS));
+
+        this.deletionThread = new Thread(() -> {
+            try {
+                this.configurationService.deleteFactoryConfiguration(INSTANCE_PID, false);
+            } catch (final Exception e) {
+                throw new IllegalStateException(e);
+            } finally {
+                this.deletionCompleted.countDown();
+            }
+        });
+        this.deletionThread.start();
+
+        this.additionThread.join(5000);
+        this.deletionThread.join(5000);
+        assertFalse(this.additionThread.isAlive());
+        assertFalse(this.deletionThread.isAlive());
+        assertTrue(this.configurationDeleted.get());
     }
 
     private void whenTheComponentIsRemoved() {

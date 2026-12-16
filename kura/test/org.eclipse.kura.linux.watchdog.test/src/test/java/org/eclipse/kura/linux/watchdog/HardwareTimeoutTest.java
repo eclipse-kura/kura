@@ -196,7 +196,7 @@ public class HardwareTimeoutTest {
         }
     }
 
-    private class HardwareTimeoutWatchdogServiceImpl extends WatchdogServiceImpl {
+    private class HardwareTimeoutWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
         @Override
         protected WatchdogDevice createWatchdogDevice(String watchdogDevice) throws IOException {

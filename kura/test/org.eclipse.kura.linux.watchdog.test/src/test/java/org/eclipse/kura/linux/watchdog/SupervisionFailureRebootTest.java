@@ -34,6 +34,7 @@ public class SupervisionFailureRebootTest {
     private static final String REBOOT_CAUSE_FILE = "target/supervisionFailureRebootCause";
     private static final String WATCHDOG_DEVICE = "target/supervisionFailureWatchdogDevice";
     private static final String EXPECTED_REBOOT_CAUSE = "watchdog-poll-failure: java.lang.IllegalStateException";
+    private static final String EXPECTED_ERROR_REBOOT_CAUSE = "watchdog-poll-failure: java.lang.NoClassDefFoundError";
     private static final int PING_INTERVAL_MS = 20;
     private static final long SHORT_GRACE_PERIOD_MS = 200;
     private static final long REBOOT_WAIT_TIMEOUT_MS = 10000;
@@ -61,6 +62,39 @@ public class SupervisionFailureRebootTest {
 
         thenRebootIsRequested();
         thenRebootCauseIs(EXPECTED_REBOOT_CAUSE);
+    }
+
+    @Test
+    public void supervisionErrorRequestsReboot() throws Exception {
+        givenSupervisionFailsWithError();
+
+        whenWatchdogServiceIsActivated();
+
+        thenRebootIsRequested();
+        thenRebootCauseIs(EXPECTED_ERROR_REBOOT_CAUSE);
+        thenStateIs(WatchdogState.REBOOT_REQUESTED);
+    }
+
+    @Test
+    public void supervisionErrorAfterHealthyTicksRequestsReboot() throws Exception {
+        whenWatchdogServiceIsActivated();
+        whenWatchdogIsObserved();
+        whenSupervisionStartsFailingWithError();
+
+        thenRebootIsRequested();
+        thenRebootCauseIs(EXPECTED_ERROR_REBOOT_CAUSE);
+    }
+
+    @Test
+    public void watchdogIsRefreshedDuringGracePeriodAfterSupervisionError() throws Exception {
+        givenSupervisionFailsWithError();
+
+        whenWatchdogServiceIsActivated();
+        whenRebootIsRequested();
+        whenWatchdogIsObserved();
+
+        thenWatchdogIsRefreshed();
+        thenRebootRequestsAre(1);
     }
 
     @Test
@@ -136,6 +170,10 @@ public class SupervisionFailureRebootTest {
         this.svc.setSupervisionFailing(true);
     }
 
+    private void givenSupervisionFailsWithError() {
+        this.svc.setSupervisionError(new NoClassDefFoundError("injected supervision error"));
+    }
+
     private void givenGracePeriod(final long gracePeriodMs) {
         this.svc.setGracePeriodMs(gracePeriodMs);
     }
@@ -168,6 +206,10 @@ public class SupervisionFailureRebootTest {
 
     private void whenSupervisionStartsFailing() {
         this.svc.setSupervisionFailing(true);
+    }
+
+    private void whenSupervisionStartsFailingWithError() {
+        this.svc.setSupervisionError(new NoClassDefFoundError("injected supervision error"));
     }
 
     private void thenRebootIsRequested() throws InterruptedException {

@@ -248,7 +248,7 @@ public class RefreshIntervalClampingTest {
         }
     }
 
-    private class RefreshIntervalWatchdogServiceImpl extends WatchdogServiceImpl {
+    private class RefreshIntervalWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
         private int rebootRequests;
 

@@ -60,6 +60,10 @@ public class AtomicFileWriter {
         this.permissions = Collections.unmodifiableSet(new HashSet<>(permissions));
     }
 
+    public static String getTempFileSuffix() {
+        return TEMP_FILE_SUFFIX;
+    }
+
     public synchronized <E extends Exception> void write(final Path target, final ContentWriter<E> content)
             throws IOException, E {
         if (target == null) {

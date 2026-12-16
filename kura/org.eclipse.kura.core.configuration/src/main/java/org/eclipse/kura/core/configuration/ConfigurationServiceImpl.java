@@ -97,6 +97,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
+    private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
+            Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
     private final Set<String> reportedInvalidDefaults = ConcurrentHashMap.newKeySet();
 
@@ -247,6 +249,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     + "logged but not rejected. Enabling strict validation is strongly recommended.",
                     SystemService.KEY_KURA_CONFIGURATION_VALIDATION);
         }
+
+        deleteStaleTempSnapshots();
 
         // Load the latest snapshot and push it to ConfigurationAdmin
         try {
@@ -1586,6 +1590,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         String snapshot = sbSnapshot.toString();
         return new File(snapshot);
+    }
+
+    private void deleteStaleTempSnapshots() {
+        final String snapshotsDirectory = getSnapshotsDirectory();
+        if (snapshotsDirectory == null) {
+            return;
+        }
+
+        final File[] staleTempSnapshots = new File(snapshotsDirectory)
+                .listFiles((dir, name) ->
+                        STALE_TEMP_SNAPSHOT_FILENAME_PATTERN.matcher(name).matches());
+        if (staleTempSnapshots == null) {
+            return;
+        }
+
+        for (final File staleTempSnapshot : staleTempSnapshots) {
+            try {
+                Files.delete(staleTempSnapshot.toPath());
+                logger.info("Deleted stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath());
+            } catch (final IOException e) {
+                logger.warn(
+                        "Failed to delete stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath(), e);
+            }
+        }
     }
 
     private void garbageCollectionOldSnapshots() {

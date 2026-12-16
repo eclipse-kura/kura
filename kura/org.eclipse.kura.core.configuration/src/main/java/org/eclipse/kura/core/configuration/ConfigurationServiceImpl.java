@@ -985,21 +985,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
                 storeUpdate(request, batch);
             } catch (final KuraException e) {
-                if (policy == FailurePolicy.ALL_OR_NOTHING) {
-                    logger.error(
-                            "Configuration of component {} could not be stored, restoring the components already updated",
-                            pid,
-                            e);
-                    batch.undo();
-                    throw newUpdateRejection(Collections.singletonMap(pid, e));
-                }
-
-                logger.warn("Error during updateConfigurations for component {}", pid, e);
-                batch.recordFailure(e);
-
-                if (tracked) {
-                    batch.restore(pid, getComponentConfigurationInternal(pid));
-                }
+                handleStoreFailure(pid, tracked, e, batch, policy);
             }
         }
 
@@ -1009,6 +995,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         if (batch.hasFailures()) {
             throw new KuraPartialSuccessException("updateConfigurations", batch.getFailures());
+        }
+    }
+
+    private void handleStoreFailure(
+            final String pid,
+            final boolean tracked,
+            final KuraException e,
+            final UpdateBatch batch,
+            final FailurePolicy policy)
+            throws KuraException {
+        if (policy == FailurePolicy.ALL_OR_NOTHING) {
+            logger.error(
+                    "Configuration of component {} could not be stored, restoring the components already updated",
+                    pid,
+                    e);
+            batch.undo();
+            throw newUpdateRejection(Collections.singletonMap(pid, e));
+        }
+
+        logger.warn("Error during updateConfigurations for component {}", pid, e);
+        batch.recordFailure(e);
+
+        if (tracked) {
+            batch.restore(pid, getComponentConfigurationInternal(pid));
         }
     }
 

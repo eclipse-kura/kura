@@ -17,7 +17,6 @@ package org.eclipse.kura.core.configuration;
 import static java.util.Objects.requireNonNull;
 
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
@@ -983,18 +982,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private static String readFully(final File file) throws IOException {
-        final char[] buf = new char[4096];
-        final StringBuilder builder = new StringBuilder();
-
-        try (final FileReader r = new FileReader(file)) {
-            int rd;
-
-            while ((rd = r.read(buf, 0, buf.length)) > 0) {
-                builder.append(buf, 0, rd);
-            }
-        }
-
-        return builder.toString();
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private void encryptPlainSnapshots() throws KuraException, IOException {

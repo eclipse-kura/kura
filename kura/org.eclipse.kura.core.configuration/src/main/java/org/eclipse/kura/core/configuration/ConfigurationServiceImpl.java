@@ -266,7 +266,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             cardinality = ReferenceCardinality.MULTIPLE,
             policy = ReferencePolicy.DYNAMIC,
             unbind = "removeConfigurableComponent")
-    protected void addConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
+    protected synchronized void addConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
         final String servicePid = getServicePid(reference);
 
@@ -301,7 +301,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             cardinality = ReferenceCardinality.MULTIPLE,
             policy = ReferencePolicy.DYNAMIC,
             unbind = "removeSelfConfiguringComponent")
-    protected void addSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
+    protected synchronized void addSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
 
         final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
         final String servicePid = getServicePid(reference);

@@ -37,6 +37,33 @@
             <version>4.13.2</version>
             <scope>test</scope>
         </dependency>
+        <!-- Allure for the tests run by maven-surefire (src/test/java). The tests run by tycho-surefire,
+             inside OSGi, see only the jars embedded in their bundle: see maven-dependency-plugin below -->
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-junit4</artifactId>
+            <version>${allure.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <!-- slf4j 2.x does not find the slf4j 1.7 binding of the target platform -->
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.kura</groupId>
+            <artifactId>kura-test-annotations-java8</artifactId>
+            <version>${kura-test-annotations.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <profiles>
@@ -156,7 +183,84 @@
                             </configuration>
                         </execution>
                     </executions>
-                    <configuration />
+                    <configuration>
+                        <properties>
+                            <property>
+                                <name>listener</name>
+                                <value>${allure.listener}</value>
+                            </property>
+                        </properties>
+                        <systemPropertyVariables>
+                            <allure.results.directory>${project.build.directory}/allure-results</allure.results.directory>
+                        </systemPropertyVariables>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <!-- Embeds Allure and the Kura test annotations in the test bundles that run inside OSGi.
+                         A bundle with such tests (the ones in the source folders of its build.properties):
+                         - declares this plugin
+                         - sets the property tycho.surefire.listener to ${allure.listener}
+                         - lists the jars in its Bundle-ClassPath and bin.includes
+                         - imports org.junit.runner, org.junit.runner.notification and org.slf4j for them -->
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>3.8.1</version>
+                    <executions>
+                        <execution>
+                            <id>embed-allure</id>
+                            <phase>generate-sources</phase>
+                            <goals>
+                                <goal>copy</goal>
+                            </goals>
+                            <configuration>
+                                <outputDirectory>${project.basedir}/lib</outputDirectory>
+                                <stripVersion>true</stripVersion>
+                                <!-- the names have no version: replace the jars of another version -->
+                                <overWriteReleases>true</overWriteReleases>
+                                <artifactItems>
+                                    <artifactItem>
+                                        <groupId>io.qameta.allure</groupId>
+                                        <artifactId>allure-junit4</artifactId>
+                                        <version>${allure.version}</version>
+                                    </artifactItem>
+                                    <artifactItem>
+                                        <groupId>io.qameta.allure</groupId>
+                                        <artifactId>allure-java-commons</artifactId>
+                                        <version>${allure.version}</version>
+                                    </artifactItem>
+                                    <artifactItem>
+                                        <groupId>io.qameta.allure</groupId>
+                                        <artifactId>allure-model</artifactId>
+                                        <version>${allure.version}</version>
+                                    </artifactItem>
+                                    <artifactItem>
+                                        <groupId>io.qameta.allure</groupId>
+                                        <artifactId>allure-test-filter</artifactId>
+                                        <version>${allure.version}</version>
+                                    </artifactItem>
+                                    <artifactItem>
+                                        <groupId>org.eclipse.kura</groupId>
+                                        <artifactId>kura-test-annotations-java8</artifactId>
+                                        <version>${kura-test-annotations.version}</version>
+                                    </artifactItem>
+                                </artifactItems>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
+                <plugin>
+                    <!-- Report of the test modules, in kura/test/target/allure-report. The module
+                         allure-report makes it in every build that runs the tests. To make it again from
+                         the results of the last build: mvn -f kura/test/pom.xml allure:aggregate -->
+                    <groupId>io.qameta.allure</groupId>
+                    <artifactId>allure-maven</artifactId>
+                    <version>${allure-maven.version}</version>
+                    <configuration>
+                        <reportVersion>${allure-report.version}</reportVersion>
+                        <resultsDirectory>allure-results</resultsDirectory>
+                        <reportDirectory>${kura.basedir}/test/target/allure-report</reportDirectory>
+                        <installDirectory>${kura.basedir}/test/target/allure-commandline</installDirectory>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.eclipse.tycho</groupId>
@@ -166,6 +270,12 @@
                         <failIfNoTests>false</failIfNoTests>
                         <providerHint>junit4</providerHint>
                         <useUnlimitedThreads>false</useUnlimitedThreads>
+                        <providerProperties>
+                            <listener>${tycho.surefire.listener}</listener>
+                        </providerProperties>
+                        <systemProperties>
+                            <allure.results.directory>${project.build.directory}/allure-results</allure.results.directory>
+                        </systemProperties>
                         <argLine>
                             ${tycho.testArgLine}
                             ${tycho.surefire.testenv.args}
@@ -943,6 +1053,17 @@
     </build>
     <properties>
         <kura.basedir>${project.basedir}/..</kura.basedir>
+        <!-- Allure 2, since Allure 3 needs Java 17 -->
+        <allure.version>2.35.6</allure.version>
+        <!-- allure:aggregate fails from 2.15.0 on, see https://github.com/allure-framework/allure-maven/issues/405:
+             it is fixed in 3.0.0, which needs Java 17 -->
+        <allure-maven.version>2.14.0</allure-maven.version>
+        <allure-report.version>2.46.2</allure-report.version>
+        <kura-test-annotations.version>1.0.0</kura-test-annotations.version>
+        <allure.listener>io.qameta.allure.junit4.AllureJunit4</allure.listener>
+        <!-- Empty: tycho-surefire starts also for the bundles without tests to run inside OSGi, and fails
+             if the bundle does not embed the listener -->
+        <tycho.surefire.listener></tycho.surefire.listener>
     </properties>
     <modules>
         <module>org.eclipse.kura.asset.provider.test</module>

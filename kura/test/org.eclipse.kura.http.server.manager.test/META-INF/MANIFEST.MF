@@ -7,6 +7,12 @@ Bundle-Vendor: Eclipse Kura
 Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=1.8))"
 Bundle-ActivationPolicy: lazy
 Require-Bundle: org.eclipse.kura.http.server.manager;bundle-version="1.1.0"
+Bundle-ClassPath: .,
+ lib/allure-junit4.jar,
+ lib/allure-java-commons.jar,
+ lib/allure-model.jar,
+ lib/allure-test-filter.jar,
+ lib/kura-test-annotations-java8.jar
 Import-Package: org.bouncycastle.asn1.x500;version="1.86",
  org.eclipse.kura;version="1.6.0",
  org.eclipse.kura.configuration;version="1.2.0",
@@ -17,6 +23,8 @@ Import-Package: org.bouncycastle.asn1.x500;version="1.86",
  org.eclipse.kura.security.keystore;version="1.0.0",
  org.eclipse.kura.util.wire.test;version="1.0.0",
  org.junit;version="[4.12.0,5.0.0)",
+ org.junit.runner;version="[4.12.0,5.0.0)",
+ org.junit.runner.notification;version="[4.12.0,5.0.0)",
  org.osgi.framework;version="1.10.0",
  org.osgi.service.event;version="1.4.0",
  org.osgi.util.tracker;version="1.5.2",

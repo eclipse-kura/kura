@@ -1,6 +1,11 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
-Bundle-ClassPath: .
+Bundle-ClassPath: .,
+ lib/allure-junit4.jar,
+ lib/allure-java-commons.jar,
+ lib/allure-model.jar,
+ lib/allure-test-filter.jar,
+ lib/kura-test-annotations-java8.jar
 Bundle-Name: org.eclipse.kura.equinox.permission.cache.fix.test
 Bundle-SymbolicName: org.eclipse.kura.equinox.permission.cache.fix.test
 Bundle-Version: 5.7.0.qualifier
@@ -8,5 +13,8 @@ Bundle-Vendor: Eclipse Kura
 Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=1.8))"
 Fragment-Host: org.eclipse.kura.equinox.permission.cache.fix
 Import-Package: org.junit;version="4.12.0",
+ org.junit.runner;version="4.12.0",
+ org.junit.runner.notification;version="4.12.0",
  org.mockito;version="4.8.0",
- org.osgi.service.permissionadmin;version="[1.2.0,2.0.0)"
+ org.osgi.service.permissionadmin;version="[1.2.0,2.0.0)",
+ org.slf4j;version="[1.7.0,2.0.0)"

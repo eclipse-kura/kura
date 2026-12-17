@@ -7,6 +7,12 @@ Bundle-Vendor: Eclipse Kura
 Bundle-License: Eclipse Public License v2.0
 Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=1.8))"
 Bundle-ActivationPolicy: lazy
+Bundle-ClassPath: .,
+ lib/allure-junit4.jar,
+ lib/allure-java-commons.jar,
+ lib/allure-model.jar,
+ lib/allure-test-filter.jar,
+ lib/kura-test-annotations-java8.jar
 Import-Package: com.eclipsesource.json;version="0.9.5",
  javax.annotation;version="1.2.0",
  javax.ws.rs.core;version="2.0.1",
@@ -17,6 +23,7 @@ Import-Package: com.eclipsesource.json;version="0.9.5",
  org.eclipse.kura.util.wire.test;version="[1.1,2.0)",
  org.junit;version="[4.12.0,5.0.0)",
  org.junit.runner;version="[4.12.0,5.0.0)",
+ org.junit.runner.notification;version="[4.12.0,5.0.0)",
  org.junit.runners;version="[4.12.0,5.0.0)",
  org.mockito;version="[4.0.0,5.0.0)",
  org.mockito.invocation;version="[4.0.0,5.0.0)",

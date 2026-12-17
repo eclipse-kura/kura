@@ -25,6 +25,7 @@ import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.data.util.MqttTopicUtil;
@@ -217,7 +218,7 @@ public class MqttTransport implements Transport {
 
         private Optional<CompletableFuture<Void>> connectFuture = Optional.empty();
         private Optional<CompletableFuture<Void>> disconnectFuture = Optional.empty();
-        private Optional<MessageLookup> messageLookup = Optional.empty();
+        private final AtomicReference<MessageLookup> messageLookup = new AtomicReference<>();
 
         DataTransportInspector(final DataTransportService dataTransportService, final boolean subscribe) {
             this.dataTransportService = dataTransportService;
@@ -273,15 +274,15 @@ public class MqttTransport implements Transport {
 
                 @Override
                 public void onMessageArrived(String topic, byte[] payload, int qos, boolean retained) {
-                    if (!messageLookup.isPresent()) {
+                    final MessageLookup lookup = messageLookup.get();
+
+                    if (lookup == null) {
                         return;
                     }
 
-                    final MessageLookup lookup = messageLookup.get();
-
-                    if (MqttTopicUtil.isMatched(lookup.topicFilter, topic)) {
+                    if (MqttTopicUtil.isMatched(lookup.topicFilter, topic)
+                            && messageLookup.compareAndSet(lookup, null)) {
                         lookup.future.complete(payload);
-                        messageLookup = Optional.empty();
                     }
                 }
 
@@ -329,8 +330,9 @@ public class MqttTransport implements Transport {
 
             final CompletableFuture<byte[]> message = new CompletableFuture<>();
 
-            this.messageLookup =
-                    Optional.of(new MessageLookup(message, "EDC/mqtt/test/" + appId + "/REPLY/" + requestId));
+            final MessageLookup lookup = new MessageLookup(message, "EDC/mqtt/test/" + appId + "/REPLY/" + requestId);
+
+            this.messageLookup.set(lookup);
 
             dataTransportService.publish(topic, data, 0, false);
 
@@ -341,7 +343,7 @@ public class MqttTransport implements Transport {
                             throw new RuntimeException(e);
                         }
                     })
-                    .whenComplete((ok, ex) -> this.messageLookup = Optional.empty());
+                    .whenComplete((ok, ex) -> this.messageLookup.compareAndSet(lookup, null));
         }
     }
 }

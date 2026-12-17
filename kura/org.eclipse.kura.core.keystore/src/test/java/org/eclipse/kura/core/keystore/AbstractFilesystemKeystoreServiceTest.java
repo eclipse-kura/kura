@@ -30,7 +30,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.security.KeyStore.TrustedCertificateEntry;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -61,7 +65,8 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
     protected final Map<String, Object> properties = new HashMap<>();
     protected Exception exception;
 
-    protected void givenKeystoreWithCertificate(final String alias) throws Exception {
+    protected void givenKeystoreWithCertificate(final String alias)
+            throws KeyStoreException, CertificateException, NoSuchAlgorithmException, IOException {
         writeKeystoreFile(KEYSTORE_NAME, alias);
     }
 
@@ -89,6 +94,14 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
     protected void whenKeystoreServiceIsActivated() {
         try {
             activateKeystoreService();
+        } catch (Exception e) {
+            this.exception = e;
+        }
+    }
+
+    protected void whenCertificateIsAdded(final String alias) {
+        try {
+            this.keystoreService.setEntry(alias, new TrustedCertificateEntry(readCertificate()));
         } catch (Exception e) {
             this.exception = e;
         }
@@ -145,7 +158,8 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
         this.keystoreService.activate(mock(ComponentContext.class), this.properties);
     }
 
-    protected void writeKeystoreFile(final String name, final String alias) throws Exception {
+    protected void writeKeystoreFile(final String name, final String alias)
+            throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
         final KeyStore keyStore = KeyStore.getInstance(KeyStore.getDefaultType());
         keyStore.load(null, null);
         keyStore.setCertificateEntry(alias, readCertificate());
@@ -158,7 +172,7 @@ public abstract class AbstractFilesystemKeystoreServiceTest {
         return new File(this.folder.getRoot(), name);
     }
 
-    protected static Certificate readCertificate() throws Exception {
+    protected static Certificate readCertificate() throws CertificateException, IOException {
         try (InputStream in = new FileInputStream(CERT_FILE_PATH)) {
             return CertificateFactory.getInstance("X.509").generateCertificate(in);
         }

@@ -13,10 +13,11 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
-import java.io.FilterOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.Channels;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -47,13 +48,34 @@ public class AtomicFileWriter {
 
     public interface ContentWriter<E extends Exception> {
 
+        /**
+         * Writes the content of the file to the given stream.
+         *
+         * @param out
+         *            the stream to write to; closing it is allowed but not required
+         * @throws IOException
+         *             if the content cannot be written
+         * @throws E
+         *             if the content cannot be generated
+         */
         void writeTo(OutputStream out) throws IOException, E;
     }
 
+    /**
+     * Creates a writer that gives the files it writes the {@link #DEFAULT_PERMISSIONS}.
+     */
     public AtomicFileWriter() {
         this(DEFAULT_PERMISSIONS);
     }
 
+    /**
+     * Creates a writer that gives the files it writes the given permissions.
+     *
+     * @param permissions
+     *            the permissions of the written files, ignored on file systems without POSIX attributes
+     * @throws IllegalArgumentException
+     *             if the permissions are {@code null}
+     */
     public AtomicFileWriter(final Set<PosixFilePermission> permissions) {
         if (permissions == null) {
             throw new IllegalArgumentException("Permissions cannot be null");
@@ -61,10 +83,41 @@ public class AtomicFileWriter {
         this.permissions = Collections.unmodifiableSet(new HashSet<>(permissions));
     }
 
+    /**
+     * Returns the suffix added to the name of the target to obtain the name of its temporary file.
+     *
+     * @return the suffix of the temporary files
+     */
     public static String getTempFileSuffix() {
         return TEMP_FILE_SUFFIX;
     }
 
+    /**
+     * Creates the target file, or replaces its content, in a single step: the target holds either the old or the new
+     * content, never a part of it.
+     * <p>
+     * The content is generated once, in memory, then written and synced to a temporary file in the folder of the
+     * target, which is finally renamed to the target. If any of these steps fails, the target is not changed and the
+     * temporary file is deleted. A failure to sync the folder after the rename is only logged.
+     * <p>
+     * The file is written even if the calling thread is interrupted, before or during the call. In that case the
+     * interrupt status of the thread is still set when this method returns.
+     * <p>
+     * If the target is a symbolic link, the file it points to is replaced and the link is kept.
+     *
+     * @param <E>
+     *            the type of the exception thrown when the content cannot be generated
+     * @param target
+     *            the file to write, in an existing folder
+     * @param content
+     *            the content of the file
+     * @throws IOException
+     *             if the file cannot be written, or the target is a dangling symbolic link or not a regular file
+     * @throws E
+     *             if the content cannot be generated
+     * @throws IllegalArgumentException
+     *             if the target or the content is {@code null}
+     */
     public synchronized <E extends Exception> void write(final Path target, final ContentWriter<E> content)
             throws IOException, E {
         if (target == null) {
@@ -77,18 +130,37 @@ public class AtomicFileWriter {
         final Path absoluteTarget = resolveTarget(target);
         requireAbsentOrRegularFile(absoluteTarget);
 
+        final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        content.writeTo(buffer);
+
         final Path tempFile = tempFileOf(absoluteTarget);
-        Files.deleteIfExists(tempFile);
-        final FileChannel channel = createTempFile(tempFile);
+        boolean interrupted = Thread.interrupted();
         try {
-            writeTempFile(tempFile, channel, content);
+            while (!tryWriteTempFile(tempFile, buffer)) {
+                interrupted = true;
+            }
             moveDurably(tempFile, absoluteTarget);
         } catch (final Exception e) {
             deleteAfterFailure(tempFile, e);
             throw e;
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
+    /**
+     * Deletes the temporary file of the given target, if present. It can be left behind when the process is stopped
+     * during a write.
+     *
+     * @param target
+     *            the file the temporary file belongs to, which is not changed
+     * @throws IOException
+     *             if the temporary file cannot be deleted or the target is a dangling symbolic link
+     * @throws IllegalArgumentException
+     *             if the target is {@code null}
+     */
     public synchronized void deleteTempFile(final Path target) throws IOException {
         if (target == null) {
             throw new IllegalArgumentException("Target cannot be null");
@@ -119,6 +191,17 @@ public class AtomicFileWriter {
         }
     }
 
+    /**
+     * Creates the temporary file, with the permissions of this writer, and opens it for writing.
+     * <p>
+     * It is called again, after deleting the temporary file, when the thread is interrupted during the write.
+     *
+     * @param tempFile
+     *            the temporary file to create
+     * @return the channel the content is written to, closed by the caller
+     * @throws IOException
+     *             if the file already exists or cannot be created
+     */
     protected FileChannel createTempFile(final Path tempFile) throws IOException {
         final Set<StandardOpenOption> options = EnumSet.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         if (Files.getFileAttributeView(tempFile.getParent(), PosixFileAttributeView.class) == null) {
@@ -127,29 +210,16 @@ public class AtomicFileWriter {
         return FileChannel.open(tempFile, options, PosixFilePermissions.asFileAttribute(this.permissions));
     }
 
-    private <E extends Exception> void writeTempFile(final Path tempFile, final FileChannel created,
-            final ContentWriter<E> content) throws IOException, E {
-        try (FileChannel channel = created) {
+    private boolean tryWriteTempFile(final Path tempFile, final ByteArrayOutputStream content) throws IOException {
+        Files.deleteIfExists(tempFile);
+        try (FileChannel channel = createTempFile(tempFile)) {
             setPermissions(tempFile);
-            content.writeTo(new CloseShieldOutputStream(Channels.newOutputStream(channel)));
+            content.writeTo(Channels.newOutputStream(channel));
             sync(channel);
-        }
-    }
-
-    private static final class CloseShieldOutputStream extends FilterOutputStream {
-
-        CloseShieldOutputStream(final OutputStream out) {
-            super(out);
-        }
-
-        @Override
-        public void write(final byte[] b, final int off, final int len) throws IOException {
-            this.out.write(b, off, len);
-        }
-
-        @Override
-        public void close() throws IOException {
-            flush();
+            return true;
+        } catch (final ClosedByInterruptException e) {
+            Thread.interrupted();
+            return false;
         }
     }
 
@@ -161,14 +231,41 @@ public class AtomicFileWriter {
         }
     }
 
+    /**
+     * Forces the content of the temporary file to the disk.
+     *
+     * @param channel
+     *            the channel of the temporary file
+     * @throws IOException
+     *             if the sync fails; the target is not changed in this case
+     */
     protected void sync(final FileChannel channel) throws IOException {
         channel.force(true);
     }
 
+    /**
+     * Renames the temporary file to the target, replacing it if it exists.
+     *
+     * @param source
+     *            the temporary file
+     * @param destination
+     *            the target
+     * @throws IOException
+     *             if the file cannot be renamed atomically
+     */
     protected void atomicMove(final Path source, final Path destination) throws IOException {
         Files.move(source, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     }
 
+    /**
+     * Forces the rename of the temporary file to the disk, so that it is not lost if the power fails. It does nothing
+     * on file systems without POSIX attributes.
+     *
+     * @param directory
+     *            the folder of the target
+     * @throws IOException
+     *             if the sync fails; the failure is logged and the target keeps the new content
+     */
     protected void syncDirectory(final Path directory) throws IOException {
         if (Files.getFileAttributeView(directory, PosixFileAttributeView.class) == null) {
             return;

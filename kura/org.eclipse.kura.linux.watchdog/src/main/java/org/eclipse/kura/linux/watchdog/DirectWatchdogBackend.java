@@ -126,8 +126,9 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         SystemUtils.rebootSystem(this.executorService);
     }
 
-    protected void writeRebootCause(final WatchdogServiceOptions options, final String rebootCause) {
-        RebootCauseFileWriter.writeRebootCause(options.getRebootCauseFilePath(), rebootCause);
+    protected void writeRebootCause(
+            final WatchdogServiceOptions options, final String rebootCause, final Instant failureTime) {
+        RebootCauseFileWriter.writeRebootCause(options.getRebootCauseFilePath(), rebootCause, failureTime);
     }
 
     protected long getGracePeriod() {
@@ -306,7 +307,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
             }
 
             logger.error("Watchdog device is still unavailable after the grace period. System will reboot");
-            return new Rebooting(Optional.empty(), 0, this.failureReason, this.failureReason);
+            return new Rebooting(Optional.empty(), 0, this.failureReason, this.failureReason, Instant.now());
         }
 
         State attempt(final boolean firstAttempt) {
@@ -387,7 +388,11 @@ public class DirectWatchdogBackend implements WatchdogBackend {
             if (failedCriticalComponent.isPresent()) {
                 final String name = failedCriticalComponent.get();
                 return new Rebooting(
-                        this.device, this.hardwareTimeoutMs, "Critical component '" + name + "' timed out", name);
+                        this.device,
+                        this.hardwareTimeoutMs,
+                        "Critical component '" + name + "' timed out",
+                        name,
+                        Instant.now());
             }
 
             refreshDevice(this.device.orElseThrow(() -> new IllegalStateException("unreachable")));
@@ -404,6 +409,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
         private final int hardwareTimeoutMs;
         private final String rebootCause;
+        private final Instant failureTime;
         private boolean accepted;
         private long deadline;
 
@@ -411,17 +417,19 @@ public class DirectWatchdogBackend implements WatchdogBackend {
                 final Optional<WatchdogDevice> device,
                 final int hardwareTimeoutMs,
                 final String failureReason,
-                final String rebootCause) {
+                final String rebootCause,
+                final Instant failureTime) {
             super(WatchdogState.REBOOT_REQUESTED, device, failureReason);
             this.hardwareTimeoutMs = hardwareTimeoutMs;
             this.rebootCause = rebootCause;
+            this.failureTime = failureTime;
         }
 
         @Override
         State enter() {
             try {
                 logger.debug("Requesting reboot.");
-                writeRebootCause(options, this.rebootCause);
+                writeRebootCause(options, this.rebootCause, this.failureTime);
                 rebootSystem();
                 this.accepted = true;
                 this.deadline = System.nanoTime() + toNanos(getGracePeriod());
@@ -458,7 +466,8 @@ public class DirectWatchdogBackend implements WatchdogBackend {
             }
 
             logger.warn("Retrying system reboot");
-            return new Rebooting(this.device, this.hardwareTimeoutMs, this.failureReason, this.rebootCause);
+            return new Rebooting(
+                    this.device, this.hardwareTimeoutMs, this.failureReason, this.rebootCause, this.failureTime);
         }
 
         @Override

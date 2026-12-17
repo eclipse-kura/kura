@@ -57,7 +57,8 @@ public @interface WatchdogServiceMetatype {
 
     @AttributeDefinition(
             name = "Reboot Cause File Path",
-            description = "The path for the file that will contain the reboot cause information.")
+            description =
+                    "The path for the file that will contain the reboot cause information. An existing file is overwritten.")
     String rebootCauseFilePath() default "/opt/eclipse/kura/data/kura-reboot-cause";
 
     @AttributeDefinition(

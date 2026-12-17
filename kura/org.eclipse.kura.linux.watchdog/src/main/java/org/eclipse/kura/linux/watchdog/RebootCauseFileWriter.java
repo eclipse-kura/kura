@@ -14,9 +14,10 @@
 package org.eclipse.kura.linux.watchdog;
 
 import java.io.File;
-import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -43,12 +44,13 @@ public class RebootCauseFileWriter {
         this.fileWriter = fileWriter;
     }
 
-    public static void writeRebootCause(final String rebootCauseFilePath, final String cause) {
-        new RebootCauseFileWriter(rebootCauseFilePath).writeRebootCause(cause, WRITE_TIMEOUT);
+    public static void writeRebootCause(
+            final String rebootCauseFilePath, final String cause, final Instant failureTime) {
+        new RebootCauseFileWriter(rebootCauseFilePath).writeRebootCause(cause, failureTime, WRITE_TIMEOUT);
     }
 
-    void writeRebootCause(final String cause, final Duration timeout) {
-        final FutureTask<Void> writeTask = new FutureTask<>(() -> writeRebootCause(cause), null);
+    void writeRebootCause(final String cause, final Instant failureTime, final Duration timeout) {
+        final FutureTask<Void> writeTask = new FutureTask<>(() -> writeRebootCause(cause, failureTime), null);
         final Thread writeThread = new Thread(writeTask, "RebootCauseFileWriter");
         writeThread.setDaemon(true);
         writeThread.start();
@@ -68,13 +70,9 @@ public class RebootCauseFileWriter {
         }
     }
 
-    public void writeRebootCause(String cause) {
+    public void writeRebootCause(final String cause, final Instant failureTime) {
         final File rebootCauseFileDir = this.rebootCauseFile.getParentFile();
 
-        if (this.rebootCauseFile.exists()) {
-            logger.info("Reboot cause file {} already exists, not updating..", this.rebootCauseFile);
-            return;
-        }
         if (rebootCauseFileDir == null) {
             logger.warn("failed to determine reboot cause file parent directory", rebootCauseFileDir);
             return;
@@ -85,16 +83,11 @@ public class RebootCauseFileWriter {
             return;
         }
 
-        final long timestamp = System.currentTimeMillis();
+        final byte[] content = (failureTime.toEpochMilli() + "\n" + cause + "\n").getBytes(StandardCharsets.UTF_8);
 
         try {
             logger.info("Writing reboot cause file...");
-            this.fileWriter.write(this.rebootCauseFile.toPath(), out -> {
-                try (PrintStream writer = new PrintStream(out)) {
-                    writer.println(timestamp);
-                    writer.println(cause);
-                }
-            });
+            this.fileWriter.write(this.rebootCauseFile.toPath(), out -> out.write(content));
             logger.info("Writing reboot cause file...done");
         } catch (Exception e) {
             logger.warn("failed to write reboot cause file", e);

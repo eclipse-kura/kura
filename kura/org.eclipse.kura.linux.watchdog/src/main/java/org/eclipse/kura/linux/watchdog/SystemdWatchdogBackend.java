@@ -56,6 +56,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     private long nextRebootAttemptAt;
     private boolean triggered = false;
     private boolean rebootAccepted = false;
+    private Instant failureTime;
     private boolean active = false;
     private boolean usecFromEnvironment = false;
     private long pingIntervalMs;
@@ -191,9 +192,12 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     }
 
     private void requestReboot(final String failedCriticalComponent) {
+        if (!this.triggered) {
+            this.failureTime = Instant.now();
+        }
         this.triggered = true;
         try {
-            RebootCauseFileWriter.writeRebootCause(this.rebootCauseFilePath, failedCriticalComponent);
+            RebootCauseFileWriter.writeRebootCause(this.rebootCauseFilePath, failedCriticalComponent, this.failureTime);
             rebootSystem();
             this.rebootAccepted = true;
             this.rebootRequestedAt = System.nanoTime();

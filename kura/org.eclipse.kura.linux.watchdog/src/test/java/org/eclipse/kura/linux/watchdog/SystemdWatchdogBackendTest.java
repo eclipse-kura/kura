@@ -20,6 +20,9 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -46,6 +49,7 @@ public class SystemdWatchdogBackendTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     private TestSystemdBackend backend;
+    private String firstRebootCause;
     private boolean activated;
 
     @Test
@@ -229,6 +233,36 @@ public class SystemdWatchdogBackendTest {
     }
 
     @Test
+    public void retryKeepsTheRebootCauseOfTheFirstRequest() throws Exception {
+        givenBackend(NOTIFY_SOCKET, true, "30000000");
+        givenBackendIsConfigured();
+        givenRebootRetryInterval(SHORT_PERIOD_MS);
+        givenRebootsFailing(Integer.MAX_VALUE);
+        givenRebootCauseOfTheFirstRequest();
+
+        whenRetryIntervalElapses();
+        whenBackendIsTickedWithFailedComponent();
+
+        thenRebootsRequested(2);
+        thenRebootCauseIsTheOneOfTheFirstRequest();
+    }
+
+    @Test
+    public void retryWritesTheRebootCauseAgainWhenItIsMissing() throws Exception {
+        givenBackend(NOTIFY_SOCKET, true, "30000000");
+        givenBackendIsConfigured();
+        givenRebootRetryInterval(SHORT_PERIOD_MS);
+        givenRebootsFailing(Integer.MAX_VALUE);
+        givenRebootCauseOfTheFirstRequest();
+        givenRebootCauseFileIsMissing();
+
+        whenRetryIntervalElapses();
+        whenBackendIsTickedWithFailedComponent();
+
+        thenRebootCauseIsTheOneOfTheFirstRequest();
+    }
+
+    @Test
     public void acceptedRetryStopsFurtherRequestsAndResumesPings() throws Exception {
         givenBackend(NOTIFY_SOCKET, true, "30000000");
         givenBackendIsConfigured();
@@ -281,6 +315,15 @@ public class SystemdWatchdogBackendTest {
         this.backend.failingReboots = failingReboots;
     }
 
+    private void givenRebootCauseOfTheFirstRequest() throws Exception {
+        whenBackendIsTickedWithFailedComponent();
+        this.firstRebootCause = Files.readString(rebootCauseFile());
+    }
+
+    private void givenRebootCauseFileIsMissing() throws IOException {
+        Files.delete(rebootCauseFile());
+    }
+
     private void whenBackendIsTickedWithFailedComponent() throws Exception {
         this.backend.onTick(Optional.of("testComponent"));
     }
@@ -291,6 +334,14 @@ public class SystemdWatchdogBackendTest {
 
     private void thenRebootsRequested(int expectedRequests) {
         assertEquals(expectedRequests, this.backend.rebootRequests);
+    }
+
+    private void thenRebootCauseIsTheOneOfTheFirstRequest() throws IOException {
+        assertEquals(this.firstRebootCause, Files.readString(rebootCauseFile()));
+    }
+
+    private Path rebootCauseFile() {
+        return this.temporaryFolder.getRoot().toPath().resolve("reboot-cause");
     }
 
     private void thenStatusIs(WatchdogState expectedState) {

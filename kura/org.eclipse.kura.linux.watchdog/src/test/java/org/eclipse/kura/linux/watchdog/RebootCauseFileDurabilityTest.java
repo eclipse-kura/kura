@@ -24,6 +24,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -106,7 +107,7 @@ public class RebootCauseFileDurabilityTest {
 
     private void whenRebootCauseIsWritten(final String cause) {
         try {
-            this.rebootCauseFileWriter.writeRebootCause(cause);
+            this.rebootCauseFileWriter.writeRebootCause(cause, Instant.now());
         } catch (RuntimeException e) {
             this.exception = Optional.of(e);
         }

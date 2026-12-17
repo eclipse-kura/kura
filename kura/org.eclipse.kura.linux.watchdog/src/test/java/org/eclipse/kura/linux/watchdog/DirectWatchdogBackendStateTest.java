@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -246,6 +247,7 @@ public class DirectWatchdogBackendStateTest {
 
         thenRebootsRequested(3);
         thenStateIs(WatchdogState.REBOOT_REQUESTED);
+        thenFailureTimeIsReportedUnchanged(3);
     }
 
     @Test
@@ -516,6 +518,11 @@ public class DirectWatchdogBackendStateTest {
         assertEquals(expectedCause, this.backend.rebootCauses.get(0));
     }
 
+    private void thenFailureTimeIsReportedUnchanged(int expectedReports) {
+        assertEquals(expectedReports, this.backend.failureTimes.size());
+        assertEquals(1, this.backend.failureTimes.stream().distinct().count());
+    }
+
     private void thenNoRebootCauseIsReported() {
         assertTrue(this.backend.rebootCauses.isEmpty());
     }
@@ -556,6 +563,7 @@ public class DirectWatchdogBackendStateTest {
         private final Map<String, RecordingWatchdogDevice> devices = new HashMap<>();
         private final List<String> openedDevices = new ArrayList<>();
         private final List<String> rebootCauses = new ArrayList<>();
+        private final List<Instant> failureTimes = new ArrayList<>();
         private boolean deviceExists = true;
         private boolean openFails;
         private int timeoutSeconds;
@@ -590,8 +598,9 @@ public class DirectWatchdogBackendStateTest {
         }
 
         @Override
-        protected void writeRebootCause(WatchdogServiceOptions options, String rebootCause) {
+        protected void writeRebootCause(WatchdogServiceOptions options, String rebootCause, Instant failureTime) {
             this.rebootCauses.add(rebootCause);
+            this.failureTimes.add(failureTime);
         }
 
         @Override

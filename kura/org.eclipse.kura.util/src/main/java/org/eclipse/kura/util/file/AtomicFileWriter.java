@@ -79,12 +79,17 @@ public class AtomicFileWriter {
         final Path tempFile = tempFileOf(absoluteTarget);
         Files.deleteIfExists(tempFile);
         final FileChannel channel = createTempFile(tempFile);
+        final boolean interrupted = Thread.interrupted();
         try {
             writeTempFile(tempFile, channel, content);
             moveDurably(tempFile, absoluteTarget);
         } catch (final Exception e) {
             deleteAfterFailure(tempFile, e);
             throw e;
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

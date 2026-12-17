@@ -34,6 +34,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -69,6 +70,12 @@ import org.slf4j.LoggerFactory;
 public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
 
     private static final Logger logger = LoggerFactory.getLogger(FilesystemKeystoreServiceImpl.class);
+
+    /**
+     * Added to the keystore path to get the CryptoService key of the password being set. CryptoService stores one
+     * password per key, so a password change needs a second key to keep both the current and the new password.
+     */
+    private static final String PENDING_PASSWORD_KEY_SUFFIX = ".pending";
 
     private CryptoService cryptoService;
     private ConfigurationService configurationService;
@@ -161,11 +168,10 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
 
                 if (!this.keystoreServiceOptions.getKeystorePath().equals(newOptions.getKeystorePath())) {
                     updateKeystorePath(newOptions);
-                } else {
-                    checkAndUpdateKeystorePassword(newOptions);
+                    this.keystoreServiceOptions = newOptions;
+                } else if (checkAndUpdateKeystorePassword(newOptions)) {
+                    this.keystoreServiceOptions = newOptions;
                 }
-
-                this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
             }
         }
 
@@ -210,18 +216,33 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         return this.keystoreServiceOptions.getKeystorePath() + ".crl";
     }
 
-    private void checkAndUpdateKeystorePassword(final FilesystemKeystoreServiceOptions options) {
-        try {
-            final KeystoreInstance ks = loadKeystore(this.keystoreServiceOptions);
+    /**
+     * @return false if the password change failed and the current options must be kept
+     */
+    private boolean checkAndUpdateKeystorePassword(final FilesystemKeystoreServiceOptions options) {
+        final KeystoreInstance ks;
 
+        try {
+            ks = loadKeystore(this.keystoreServiceOptions);
+        } catch (final Exception e) {
+            // the current options do not open the keystore, the new ones may
+            logger.warn("Failed to load keystore {} with the current password", options.getKeystorePath(), e);
+            return true;
+        }
+
+        try {
             final char[] configPassword = options.getKeystorePassword(cryptoService);
 
             if (!Arrays.equals(ks.getPassword(), configPassword)) {
                 setKeystorePassword(ks, configPassword);
             }
-
+            return true;
         } catch (final Exception e) {
-            logger.warn("failed to load or update keystore password", e);
+            logger.error(
+                    "Failed to change the password of keystore {}, the previous password is still in use",
+                    options.getKeystorePath(),
+                    e);
+            return false;
         }
     }
 
@@ -255,7 +276,8 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
             throw e;
         }
 
-        setKeystorePassword(this.loadKeystore(options), passwordChar);
+        // Also stores the password in CryptoService.
+        loadKeystore(options);
     }
 
     private void updateKeystorePath(FilesystemKeystoreServiceOptions newOptions) {
@@ -283,15 +305,21 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
             char[] newPassword =
                     new BigInteger(160, new SecureRandom()).toString(32).toCharArray();
 
-            setKeystorePassword(keystore, newPassword);
-
             Map<String, Object> props = new HashMap<>(this.keystoreServiceOptions.getProperties());
             props.put(KEY_KEYSTORE_PASSWORD, new String(this.cryptoService.encryptAes(newPassword)));
-            this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(props, this.cryptoService);
+            final FilesystemKeystoreServiceOptions newOptions =
+                    new FilesystemKeystoreServiceOptions(props, this.cryptoService);
+
+            setKeystorePassword(keystore, newPassword);
+
+            this.keystoreServiceOptions = newOptions;
 
             updatePasswordInConfigService(newPassword);
         } catch (Exception e) {
-            logger.warn("Keystore password change failed", e);
+            logger.error(
+                    "Failed to randomize the password of keystore {}",
+                    this.keystoreServiceOptions.getKeystorePath(),
+                    e);
         }
     }
 
@@ -347,16 +375,47 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
                 TimeUnit.MILLISECONDS);
     }
 
-    private void setKeystorePassword(KeystoreInstance ks, char[] password) {
-        try {
-            updateKeyEntriesPasswords(ks, password);
-            saveKeystore(ks, password);
+    /**
+     * Changes the keystore password. At every step one of the passwords stored in CryptoService opens the keystore file,
+     * so that it can still be opened if the process stops during the change.
+     *
+     * If this method throws, the keystore file has not been changed.
+     */
+    private void setKeystorePassword(KeystoreInstance ks, char[] password)
+            throws KuraException, GeneralSecurityException, IOException {
+        final String path = ((KeystoreInstanceImpl) ks).path;
 
-            this.cryptoService.setKeyStorePassword(((KeystoreInstanceImpl) ks).path, password);
-        } catch (GeneralSecurityException | IOException e) {
-            logger.warn("Failed to change keystore password");
-        } catch (KuraException e) {
-            logger.warn("Failed to persist keystore password");
+        updateKeyEntriesPasswords(ks, password);
+
+        // The current password may be stored only as the pending one, which is about to be replaced.
+        storePasswordIfChanged(path, ks.getPassword());
+        storePasswordIfChanged(path + PENDING_PASSWORD_KEY_SUFFIX, password);
+
+        saveKeystore(ks, password);
+
+        tryStoreCurrentPassword(path, password);
+    }
+
+    private void storePasswordIfChanged(final String key, final char[] password) throws KuraException {
+        if (!Arrays.equals(this.cryptoService.getKeyStorePassword(key), password)) {
+            this.cryptoService.setKeyStorePassword(key, password);
+        }
+    }
+
+    private void tryStoreCurrentPassword(final String path, final char[] password) {
+        try {
+            this.cryptoService.setKeyStorePassword(path, password);
+        } catch (final Exception e) {
+            logger.error("Failed to store the current password of keystore {}", path, e);
+        }
+    }
+
+    private Optional<char[]> getStoredPassword(final String key) {
+        try {
+            return Optional.ofNullable(this.cryptoService.getKeyStorePassword(key));
+        } catch (final Exception e) {
+            logger.debug("failed to retrieve password", e);
+            return Optional.empty();
         }
     }
 
@@ -375,25 +434,19 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
     }
 
     private KeystoreInstance loadKeystore(final FilesystemKeystoreServiceOptions options) throws KuraException {
-        final List<char[]> passwords = new ArrayList<>(2);
+        final String path = options.getKeystorePath();
+        final List<char[]> passwords = new ArrayList<>(3);
 
         passwords.add(options.getKeystorePassword(cryptoService));
 
-        char[] passwordInCrypto = null;
+        final Optional<char[]> storedPassword = getStoredPassword(path);
+        storedPassword.ifPresent(passwords::add);
+        getStoredPassword(path + PENDING_PASSWORD_KEY_SUFFIX).ifPresent(passwords::add);
 
-        try {
-            passwordInCrypto = this.cryptoService.getKeyStorePassword(options.getKeystorePath());
-            if (passwordInCrypto != null) {
-                passwords.add(passwordInCrypto);
-            }
-        } catch (final Exception e) {
-            logger.debug("failed to retrieve password", e);
-        }
+        final KeystoreInstance result = new KeystoreLoader(path, passwords).loadKeystore();
 
-        final KeystoreInstance result = new KeystoreLoader(options.getKeystorePath(), passwords).loadKeystore();
-
-        if (!Arrays.equals(passwordInCrypto, result.getPassword())) {
-            this.cryptoService.setKeyStorePassword(((KeystoreInstanceImpl) result).path, result.getPassword());
+        if (!Arrays.equals(storedPassword.orElse(null), result.getPassword())) {
+            tryStoreCurrentPassword(path, result.getPassword());
         }
 
         return result;

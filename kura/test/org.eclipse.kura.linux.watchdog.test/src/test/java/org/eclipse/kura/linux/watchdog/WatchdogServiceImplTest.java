@@ -1515,7 +1515,7 @@ public class WatchdogServiceImplTest {
         }
     }
 
-    public class TestWatchdogServiceImpl extends WatchdogServiceImpl {
+    public class TestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
         private final WatchdogDevice testDevice;
         private volatile boolean hasCheckedCriticalComponents;
@@ -1637,7 +1637,7 @@ public class WatchdogServiceImplTest {
         }
     }
 
-    public class UnavailableDeviceWatchdogServiceImpl extends WatchdogServiceImpl {
+    public class UnavailableDeviceWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
         private volatile boolean deviceExists;
         private volatile WatchdogDevice testDevice;

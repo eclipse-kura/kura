@@ -49,6 +49,8 @@ public class PlainSnapshotMigrationTest {
 
     private static final String ENCRYPTED_PREFIX = "encrypted:";
     private static final String PID = "123";
+    private static final String PROPERTY_NAME = "key";
+    private static final String NON_ASCII_VALUE = "Intel UP\u00b2";
     private static final long FIRST_BOOT_SNAPSHOT_ID = 0L;
     private static final long OLDER_SNAPSHOT_ID = 123L;
     private static final long LATEST_SNAPSHOT_ID = 1234L;
@@ -72,6 +74,17 @@ public class PlainSnapshotMigrationTest {
         thenNoFailureIsReported();
         thenLoadedConfigurationPidsAre(PID);
         thenSnapshotIsNoLongerPlaintext(FIRST_BOOT_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void nonAsciiCharactersSurviveTheMigration() throws Exception {
+        givenConfigurationServiceWithFakeCryptoAndRealXml();
+        givenPlaintextSnapshot(FIRST_BOOT_SNAPSHOT_ID, NON_ASCII_VALUE);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenLoadedPropertyValueIs(NON_ASCII_VALUE);
     }
 
     @Test
@@ -136,8 +149,12 @@ public class PlainSnapshotMigrationTest {
     }
 
     private void givenPlaintextSnapshot(long snapshotId) throws Exception {
+        givenPlaintextSnapshot(snapshotId, "value");
+    }
+
+    private void givenPlaintextSnapshot(long snapshotId, String propertyValue) throws Exception {
         ComponentConfigurationImpl configuration = new ComponentConfigurationImpl(PID, null,
-                new HashMap<>(Collections.singletonMap("key", "value")));
+                new HashMap<>(Collections.singletonMap(PROPERTY_NAME, propertyValue)));
         XmlComponentConfigurations configurations = new XmlComponentConfigurations();
         configurations.setConfigurations(Collections.singletonList(configuration));
 
@@ -163,6 +180,15 @@ public class PlainSnapshotMigrationTest {
         List<String> pids = ((List<ComponentConfiguration>) this.result).stream().map(ComponentConfiguration::getPid)
                 .collect(Collectors.toList());
         assertEquals(Arrays.asList(expectedPids), pids);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void thenLoadedPropertyValueIs(String expectedValue) {
+        assertNotNull("no configurations were loaded", this.result);
+        List<Object> values = ((List<ComponentConfiguration>) this.result).stream()
+                .map(configuration -> configuration.getConfigurationProperties().get(PROPERTY_NAME))
+                .collect(Collectors.toList());
+        assertEquals(Collections.singletonList(expectedValue), values);
     }
 
     private void thenNoConfigurationsAreLoaded() {

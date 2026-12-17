@@ -13,7 +13,7 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
-import java.io.FilterOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.Channels;
@@ -77,10 +77,13 @@ public class AtomicFileWriter {
         final Path absoluteTarget = resolveTarget(target);
         requireAbsentOrRegularFile(absoluteTarget);
 
+        final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        content.writeTo(buffer);
+
         final Path tempFile = tempFileOf(absoluteTarget);
         boolean interrupted = Thread.interrupted();
         try {
-            while (!tryWriteTempFile(tempFile, content)) {
+            while (!tryWriteTempFile(tempFile, buffer)) {
                 interrupted = true;
             }
             moveDurably(tempFile, absoluteTarget);
@@ -132,34 +135,16 @@ public class AtomicFileWriter {
         return FileChannel.open(tempFile, options, PosixFilePermissions.asFileAttribute(this.permissions));
     }
 
-    private <E extends Exception> boolean tryWriteTempFile(final Path tempFile, final ContentWriter<E> content)
-            throws IOException, E {
+    private boolean tryWriteTempFile(final Path tempFile, final ByteArrayOutputStream content) throws IOException {
         Files.deleteIfExists(tempFile);
         try (FileChannel channel = createTempFile(tempFile)) {
             setPermissions(tempFile);
-            content.writeTo(new CloseShieldOutputStream(Channels.newOutputStream(channel)));
+            content.writeTo(Channels.newOutputStream(channel));
             sync(channel);
             return true;
         } catch (final ClosedByInterruptException e) {
             Thread.interrupted();
             return false;
-        }
-    }
-
-    private static final class CloseShieldOutputStream extends FilterOutputStream {
-
-        CloseShieldOutputStream(final OutputStream out) {
-            super(out);
-        }
-
-        @Override
-        public void write(final byte[] b, final int off, final int len) throws IOException {
-            this.out.write(b, off, len);
-        }
-
-        @Override
-        public void close() throws IOException {
-            flush();
         }
     }
 

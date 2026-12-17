@@ -18,12 +18,16 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import org.junit.After;
 import org.junit.Test;
 
 public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest {
+
+    private int generatedContents;
 
     @Test
     public void writesContentWhenThreadIsAlreadyInterrupted() throws Exception {
@@ -47,6 +51,29 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
         thenNoExceptionIsThrown();
         thenFileContains("data.bin", "new content");
         thenDirectoryContainsOnly("data.bin");
+        thenThreadIsStillInterrupted();
+    }
+
+    @Test
+    public void generatesContentOnceWhenThreadIsInterruptedDuringWrite() throws Exception {
+        givenTargetFile("data.bin", "old content");
+        givenThreadIsInterruptedDuringWrite();
+
+        whenCountedContentIsWritten("new content");
+
+        thenNoExceptionIsThrown();
+        thenFileContains("data.bin", "new content");
+        thenContentIsGeneratedTimes(1);
+    }
+
+    @Test
+    public void writesContentHidingStreamFailuresWhenItInterruptsTheThread() throws Exception {
+        givenTargetFile("data.bin", "old content");
+
+        whenContentInterruptingTheThreadIsPrinted("new content");
+
+        thenNoExceptionIsThrown();
+        thenFileContains("data.bin", "new content");
         thenThreadIsStillInterrupted();
     }
 
@@ -75,6 +102,30 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
         };
     }
 
+    private void whenCountedContentIsWritten(final String content) {
+        try {
+            this.writer.write(this.target, out -> {
+                this.generatedContents++;
+                out.write(content.getBytes(StandardCharsets.UTF_8));
+            });
+        } catch (Exception e) {
+            this.exception = e;
+        }
+    }
+
+    private void whenContentInterruptingTheThreadIsPrinted(final String content) {
+        try {
+            this.writer.write(this.target, out -> {
+                try (PrintStream printer = new PrintStream(out)) {
+                    Thread.currentThread().interrupt();
+                    printer.print(content);
+                }
+            });
+        } catch (Exception e) {
+            this.exception = e;
+        }
+    }
+
     private void thenNoExceptionIsThrown() {
         assertNull(this.exception);
     }
@@ -85,6 +136,10 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
 
     private void thenDirectoryContainsOnly(final String... expectedNames) {
         assertEquals(Set.of(expectedNames), listFolder());
+    }
+
+    private void thenContentIsGeneratedTimes(final int expected) {
+        assertEquals(expected, this.generatedContents);
     }
 
     private void thenThreadIsStillInterrupted() {

@@ -13,16 +13,14 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.Rule;
 import org.junit.rules.TemporaryFolder;
@@ -62,25 +60,24 @@ public abstract class AbstractAtomicFileWriterTest {
         Files.createDirectory(this.target);
     }
 
-    protected void thenNoExceptionIsThrown() {
-        assertNull(this.exception);
+    protected void whenContentIsWritten(final String content) {
+        whenContentIsWritten(this.target, content);
     }
 
-    protected void thenExceptionIsThrown(final Class<? extends Exception> expectedType) {
-        assertTrue("expected " + expectedType.getSimpleName() + " but was " + this.exception,
-                expectedType.isInstance(this.exception));
+    protected void whenContentIsWritten(final Path target, final String content) {
+        try {
+            this.writer.write(target, out -> out.write(content.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            this.exception = e;
+        }
     }
 
-    protected void thenFileContains(final String name, final String expected) throws IOException {
+    protected String readFile(final String name) throws IOException {
         final Path file = new File(this.folder.getRoot(), name).toPath();
-        assertTrue(name + " should exist", Files.isRegularFile(file));
-        assertEquals(expected, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+        return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
     }
 
-    protected void thenDirectoryContainsOnly(final String... expectedNames) {
-        final String[] actualNames = this.folder.getRoot().list();
-        Arrays.sort(actualNames);
-        Arrays.sort(expectedNames);
-        assertEquals(Arrays.asList(expectedNames), Arrays.asList(actualNames));
+    protected Set<String> listFolder() {
+        return new HashSet<>(Arrays.asList(this.folder.getRoot().list()));
     }
 }

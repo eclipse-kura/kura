@@ -21,7 +21,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.watchdog.CriticalComponent;
 
-class SupervisionTestWatchdogServiceImpl extends WatchdogServiceImpl {
+class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
     private static final long DEFAULT_GRACE_PERIOD_MS = 300000;
 
@@ -29,6 +29,7 @@ class SupervisionTestWatchdogServiceImpl extends WatchdogServiceImpl {
     private final List<String> shortTimeoutWarnings = new CopyOnWriteArrayList<>();
     private final CountingWatchdogDevice device = new CountingWatchdogDevice();
     private volatile boolean supervisionFailing;
+    private volatile Error supervisionError;
     private volatile boolean rebootFailing;
     private volatile long gracePeriodMs = DEFAULT_GRACE_PERIOD_MS;
     private volatile long unregisteredCheckinWarningIntervalNs = -1;
@@ -65,6 +66,10 @@ class SupervisionTestWatchdogServiceImpl extends WatchdogServiceImpl {
 
     @Override
     protected void checkCriticalComponents() {
+        final Error error = this.supervisionError;
+        if (error != null) {
+            throw error;
+        }
         if (this.supervisionFailing) {
             throw new IllegalStateException("injected supervision failure");
         }
@@ -94,6 +99,10 @@ class SupervisionTestWatchdogServiceImpl extends WatchdogServiceImpl {
 
     void setSupervisionFailing(final boolean supervisionFailing) {
         this.supervisionFailing = supervisionFailing;
+    }
+
+    void setSupervisionError(final Error supervisionError) {
+        this.supervisionError = supervisionError;
     }
 
     void setRebootFailing(final boolean rebootFailing) {

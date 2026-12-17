@@ -17,7 +17,6 @@ package org.eclipse.kura.core.configuration;
 import static java.util.Objects.requireNonNull;
 
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
@@ -97,6 +96,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
+    private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
+            Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
     private ComponentContext ctx;
     private BundleContext bundleContext;
@@ -238,6 +239,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // save the bundle context
         this.ctx = componentContext;
         this.bundleContext = componentContext.getBundleContext();
+
+        deleteStaleTempSnapshots();
 
         // Load the latest snapshot and push it to ConfigurationAdmin
         try {
@@ -979,18 +982,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private static String readFully(final File file) throws IOException {
-        final char[] buf = new char[4096];
-        final StringBuilder builder = new StringBuilder();
-
-        try (final FileReader r = new FileReader(file)) {
-            int rd;
-
-            while ((rd = r.read(buf, 0, buf.length)) > 0) {
-                builder.append(buf, 0, rd);
-            }
-        }
-
-        return builder.toString();
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private void encryptPlainSnapshots() throws KuraException, IOException {
@@ -1231,6 +1223,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         String snapshot = sbSnapshot.toString();
         return new File(snapshot);
+    }
+
+    private void deleteStaleTempSnapshots() {
+        final String snapshotsDirectory = getSnapshotsDirectory();
+        if (snapshotsDirectory == null) {
+            return;
+        }
+
+        final File[] staleTempSnapshots = new File(snapshotsDirectory)
+                .listFiles((dir, name) ->
+                        STALE_TEMP_SNAPSHOT_FILENAME_PATTERN.matcher(name).matches());
+        if (staleTempSnapshots == null) {
+            return;
+        }
+
+        for (final File staleTempSnapshot : staleTempSnapshots) {
+            try {
+                Files.delete(staleTempSnapshot.toPath());
+                logger.info("Deleted stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath());
+            } catch (final IOException e) {
+                logger.warn(
+                        "Failed to delete stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath(), e);
+            }
+        }
     }
 
     private void garbageCollectionOldSnapshots() {

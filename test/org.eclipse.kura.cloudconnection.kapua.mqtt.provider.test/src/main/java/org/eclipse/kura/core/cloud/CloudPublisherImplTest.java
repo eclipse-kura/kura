@@ -29,7 +29,6 @@ import org.eclipse.kura.cloudconnection.publisher.CloudPublisher;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.message.KuraPayload;
-import org.eclipse.kura.test.annotation.TestTarget;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -100,7 +99,6 @@ public class CloudPublisherImplTest {
         CloudPublisherImplTest.cloudPublisher = null;
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testServiceExists() {
         assertNotNull(CloudPublisherImplTest.cfgSvc);
@@ -109,13 +107,11 @@ public class CloudPublisherImplTest {
         assertNotNull(CloudPublisherImplTest.cloudPublisher);
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test(expected = IllegalArgumentException.class)
     public void testPublishNullMessage() throws KuraException {
         cloudPublisher.publish(null);
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testPublishQos0() throws KuraException {
         KuraPayload payload = new KuraPayload();
@@ -125,7 +121,6 @@ public class CloudPublisherImplTest {
         assertNull(result);
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testPublishQos1() throws KuraException {
         KuraPayload payload = new KuraPayload();

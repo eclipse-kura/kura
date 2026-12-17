@@ -18,6 +18,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.util.Set;
 import org.junit.After;
 import org.junit.Test;
 
@@ -35,6 +37,19 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
         thenThreadIsStillInterrupted();
     }
 
+    @Test
+    public void writesContentWhenThreadIsInterruptedDuringWrite() throws Exception {
+        givenTargetFile("data.bin", "old content");
+        givenThreadIsInterruptedDuringWrite();
+
+        whenContentIsWritten("new content");
+
+        thenNoExceptionIsThrown();
+        thenFileContains("data.bin", "new content");
+        thenDirectoryContainsOnly("data.bin");
+        thenThreadIsStillInterrupted();
+    }
+
     @After
     public void clearInterrupt() {
         Thread.interrupted();
@@ -44,12 +59,32 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
         Thread.currentThread().interrupt();
     }
 
+    private void givenThreadIsInterruptedDuringWrite() {
+        this.writer = new AtomicFileWriter() {
+
+            private boolean interrupted;
+
+            @Override
+            protected void sync(final FileChannel channel) throws IOException {
+                if (!this.interrupted) {
+                    this.interrupted = true;
+                    Thread.currentThread().interrupt();
+                }
+                super.sync(channel);
+            }
+        };
+    }
+
     private void thenNoExceptionIsThrown() {
         assertNull(this.exception);
     }
 
     private void thenFileContains(final String name, final String expected) throws IOException {
         assertEquals(expected, readFile(name));
+    }
+
+    private void thenDirectoryContainsOnly(final String... expectedNames) {
+        assertEquals(Set.of(expectedNames), listFolder());
     }
 
     private void thenThreadIsStillInterrupted() {

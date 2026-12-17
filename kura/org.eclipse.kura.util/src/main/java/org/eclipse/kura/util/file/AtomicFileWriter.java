@@ -17,6 +17,7 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.channels.Channels;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -77,11 +78,11 @@ public class AtomicFileWriter {
         requireAbsentOrRegularFile(absoluteTarget);
 
         final Path tempFile = tempFileOf(absoluteTarget);
-        Files.deleteIfExists(tempFile);
-        final FileChannel channel = createTempFile(tempFile);
-        final boolean interrupted = Thread.interrupted();
+        boolean interrupted = Thread.interrupted();
         try {
-            writeTempFile(tempFile, channel, content);
+            while (!tryWriteTempFile(tempFile, content)) {
+                interrupted = true;
+            }
             moveDurably(tempFile, absoluteTarget);
         } catch (final Exception e) {
             deleteAfterFailure(tempFile, e);
@@ -131,12 +132,17 @@ public class AtomicFileWriter {
         return FileChannel.open(tempFile, options, PosixFilePermissions.asFileAttribute(this.permissions));
     }
 
-    private <E extends Exception> void writeTempFile(
-            final Path tempFile, final FileChannel created, final ContentWriter<E> content) throws IOException, E {
-        try (FileChannel channel = created) {
+    private <E extends Exception> boolean tryWriteTempFile(final Path tempFile, final ContentWriter<E> content)
+            throws IOException, E {
+        Files.deleteIfExists(tempFile);
+        try (FileChannel channel = createTempFile(tempFile)) {
             setPermissions(tempFile);
             content.writeTo(new CloseShieldOutputStream(Channels.newOutputStream(channel)));
             sync(channel);
+            return true;
+        } catch (final ClosedByInterruptException e) {
+            Thread.interrupted();
+            return false;
         }
     }
 

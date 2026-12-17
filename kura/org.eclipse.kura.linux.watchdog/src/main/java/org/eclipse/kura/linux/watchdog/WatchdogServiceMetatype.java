@@ -72,6 +72,6 @@ public @interface WatchdogServiceMetatype {
             min = "0",
             max = "300000",
             description =
-                    "Time in ms, counted from the reboot request, during which the watchdog is still refreshed so that the system can shut down cleanly. When it expires the refresh stops. If the shutdown has stalled, in 'direct' mode the watchdog device then resets the system after its own timeout; in 'systemd' mode systemd terminates Kura and requests the reboot again. The value can be set between 0 and 300 seconds and should be longer than a normal shutdown. If it is set to 0 the refresh stops as soon as the reboot is requested. It has no effect when the WatchdogService runs without watchdog protection.")
+                    "Time in ms, counted from the reboot request, during which the watchdog is still refreshed so that the system can shut down cleanly. When it expires the refresh stops. If the shutdown has stalled, in 'direct' mode the watchdog device then resets the system after its own timeout; in 'systemd' mode systemd terminates the framework and requests the reboot again. The value can be set between 0 and 300 seconds and should be longer than a normal shutdown. If it is set to 0 the refresh stops as soon as the reboot is requested. It has no effect when the WatchdogService runs without watchdog protection.")
     int rebootGracePeriod() default 300000;
 }

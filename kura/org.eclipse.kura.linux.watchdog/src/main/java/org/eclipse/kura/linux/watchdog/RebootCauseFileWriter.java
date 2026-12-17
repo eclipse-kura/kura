@@ -16,6 +16,11 @@ package org.eclipse.kura.linux.watchdog;
 import java.io.File;
 import java.io.PrintStream;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +28,8 @@ import org.slf4j.LoggerFactory;
 public class RebootCauseFileWriter {
 
     private static final Logger logger = LoggerFactory.getLogger(RebootCauseFileWriter.class);
+
+    private static final Duration WRITE_TIMEOUT = Duration.ofSeconds(5);
 
     private final File rebootCauseFile;
     private final AtomicFileWriter fileWriter;
@@ -37,7 +44,28 @@ public class RebootCauseFileWriter {
     }
 
     public static void writeRebootCause(final String rebootCauseFilePath, final String cause) {
-        new RebootCauseFileWriter(rebootCauseFilePath).writeRebootCause(cause);
+        new RebootCauseFileWriter(rebootCauseFilePath).writeRebootCause(cause, WRITE_TIMEOUT);
+    }
+
+    void writeRebootCause(final String cause, final Duration timeout) {
+        final FutureTask<Void> writeTask = new FutureTask<>(() -> writeRebootCause(cause), null);
+        final Thread writeThread = new Thread(writeTask, "RebootCauseFileWriter");
+        writeThread.setDaemon(true);
+        writeThread.start();
+
+        try {
+            writeTask.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            logger.error(
+                    "Reboot cause file {} not written within {} ms. Continuing",
+                    this.rebootCauseFile,
+                    timeout.toMillis());
+        } catch (ExecutionException e) {
+            logger.error("Failed to write reboot cause file. Continuing", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            logger.warn("Interrupted while writing reboot cause file");
+        }
     }
 
     public void writeRebootCause(String cause) {

@@ -16,7 +16,8 @@ package org.eclipse.kura.linux.watchdog;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
+import java.util.function.Function;
+import org.eclipse.kura.executor.CommandExecutorService;
 
 public class WatchdogServiceOptions {
 
@@ -26,9 +27,9 @@ public class WatchdogServiceOptions {
         FALLBACK("fallback", FallbackWatchdogBackend::new);
 
         private final String value;
-        private final Supplier<WatchdogBackend> backendFactory;
+        private final Function<CommandExecutorService, WatchdogBackend> backendFactory;
 
-        WatchdogMode(String value, Supplier<WatchdogBackend> backendFactory) {
+        WatchdogMode(String value, Function<CommandExecutorService, WatchdogBackend> backendFactory) {
             this.backendFactory = backendFactory;
             this.value = value;
         }
@@ -37,8 +38,8 @@ public class WatchdogServiceOptions {
             return this.value;
         }
 
-        public WatchdogBackend newBackend() {
-            return this.backendFactory.get();
+        public WatchdogBackend newBackend(final CommandExecutorService executorService) {
+            return this.backendFactory.apply(executorService);
         }
 
         public static WatchdogMode fromString(String value) {

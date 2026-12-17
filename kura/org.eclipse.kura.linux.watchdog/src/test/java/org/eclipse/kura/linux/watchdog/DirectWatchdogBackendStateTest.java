@@ -17,6 +17,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.io.File;
 import java.io.IOException;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.junit.After;
 import org.junit.Test;
@@ -561,6 +563,10 @@ public class DirectWatchdogBackendStateTest {
         private long rebootRetryIntervalMs = LONG_PERIOD_MS;
         private int failingReboots;
         private int rebootRequests;
+
+        TestDirectBackend() {
+            super(mock(CommandExecutorService.class));
+        }
 
         @Override
         protected WatchdogDevice createWatchdogDevice(String watchdogDevice) throws IOException {

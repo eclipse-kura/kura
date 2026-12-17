@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.eclipse.kura.watchdog.WatchdogStatus;
@@ -46,6 +47,8 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
 
     private static final long DEACTIVATION_TIMEOUT_USEC = TimeUnit.MINUTES.toMicros(GRACE_PERIOD_MINUTES);
 
+    private final CommandExecutorService executorService;
+
     private long watchdogUsec;
     private long rebootRequestedAt;
     private String pidArg;
@@ -59,6 +62,10 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     private Instant lastRefreshTime;
     private String rebootCauseFilePath;
     private String activationFailure;
+
+    public SystemdWatchdogBackend(final CommandExecutorService executorService) {
+        this.executorService = executorService;
+    }
 
     @Override
     public WatchdogMode getMode() {
@@ -201,7 +208,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     }
 
     protected void rebootSystem() throws KuraException {
-        SystemUtils.rebootSystem();
+        SystemUtils.rebootSystem(this.executorService);
     }
 
     protected long getRebootRetryInterval() {

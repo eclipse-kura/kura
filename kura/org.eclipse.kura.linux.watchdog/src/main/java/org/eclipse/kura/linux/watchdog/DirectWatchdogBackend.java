@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.eclipse.kura.watchdog.WatchdogStatus;
@@ -41,9 +42,15 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
     private static final long GRACE_PERIOD_MS = Duration.ofMinutes(5).toMillis();
 
+    private final CommandExecutorService executorService;
+
     private WatchdogServiceOptions options = new WatchdogServiceOptions(Collections.emptyMap());
     private State state = new Disabled();
     private Optional<Instant> lastRefreshTime = Optional.empty();
+
+    public DirectWatchdogBackend(final CommandExecutorService executorService) {
+        this.executorService = executorService;
+    }
 
     @Override
     public WatchdogMode getMode() {
@@ -102,7 +109,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
     protected void stopWatchdogd() {
         for (final String stopCommand : STOP_WATCHDOGD_COMMANDS) {
             try {
-                SystemUtils.runCommand(stopCommand);
+                SystemUtils.runCommand(this.executorService, stopCommand);
                 Thread.sleep(5000);
                 return;
             } catch (KuraException e) {
@@ -116,7 +123,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
     }
 
     protected void rebootSystem() throws KuraException {
-        SystemUtils.rebootSystem();
+        SystemUtils.rebootSystem(this.executorService);
     }
 
     protected void writeRebootCause(final WatchdogServiceOptions options, final String rebootCause) {

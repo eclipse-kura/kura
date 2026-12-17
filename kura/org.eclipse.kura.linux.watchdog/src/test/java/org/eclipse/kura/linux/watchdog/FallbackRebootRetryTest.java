@@ -14,6 +14,7 @@
 package org.eclipse.kura.linux.watchdog;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.mock;
 
 import java.io.File;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.junit.Rule;
 import org.junit.Test;
@@ -148,6 +150,10 @@ public class FallbackRebootRetryTest {
         private long rebootRetryIntervalMs = LONG_PERIOD_MS;
         private int failingReboots;
         private int rebootRequests;
+
+        TestFallbackBackend() {
+            super(mock(CommandExecutorService.class));
+        }
 
         @Override
         protected void rebootSystem() throws KuraException {

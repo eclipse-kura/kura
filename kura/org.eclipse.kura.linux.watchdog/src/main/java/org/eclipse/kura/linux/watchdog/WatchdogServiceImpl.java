@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.kura.configuration.ConfigurableComponent;
+import org.eclipse.kura.executor.CommandExecutorService;
+import org.eclipse.kura.executor.PrivilegedExecutorService;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.CriticalComponent;
 import org.eclipse.kura.watchdog.WatchdogService;
@@ -38,6 +40,7 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.ConfigurationPolicy;
 import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Modified;
+import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,6 +79,22 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private WatchdogServiceOptions options;
     private final Map<WatchdogMode, WatchdogBackend> backends = new EnumMap<>(WatchdogMode.class);
     private final AtomicReference<Optional<WatchdogBackend>> activeBackend = new AtomicReference<>(Optional.empty());
+
+    private CommandExecutorService executorService;
+
+    @Reference(
+            name = "PrivilegedExecutorService",
+            service = PrivilegedExecutorService.class,
+            unbind = "unsetExecutorService")
+    public void setExecutorService(final CommandExecutorService executorService) {
+        this.executorService = executorService;
+    }
+
+    public void unsetExecutorService(final CommandExecutorService executorService) {
+        if (this.executorService != null && this.executorService.equals(executorService)) {
+            this.executorService = null;
+        }
+    }
 
     @Activate
     protected void activate(Map<String, Object> properties) {
@@ -218,7 +237,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     protected WatchdogBackend createBackend(final WatchdogMode mode) {
-        return mode.newBackend();
+        return mode.newBackend(this.executorService);
     }
 
     @SuppressWarnings("java:S1181")

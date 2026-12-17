@@ -16,6 +16,7 @@ package org.eclipse.kura.linux.watchdog;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.eclipse.kura.watchdog.WatchdogStatus;
@@ -26,6 +27,8 @@ public class FallbackWatchdogBackend implements WatchdogBackend {
 
     private static final Logger logger = LoggerFactory.getLogger(FallbackWatchdogBackend.class);
 
+    private final CommandExecutorService executorService;
+
     private boolean active = false;
     private boolean triggered = false;
     private boolean rebootAccepted = false;
@@ -33,6 +36,10 @@ public class FallbackWatchdogBackend implements WatchdogBackend {
     private long pingIntervalMs;
     private String rebootCauseFilePath;
     private Optional<WatchdogStatus> failedBackendStatus = Optional.empty();
+
+    public FallbackWatchdogBackend(final CommandExecutorService executorService) {
+        this.executorService = executorService;
+    }
 
     @Override
     public WatchdogMode getMode() {
@@ -93,7 +100,7 @@ public class FallbackWatchdogBackend implements WatchdogBackend {
     }
 
     protected void rebootSystem() throws KuraException {
-        SystemUtils.rebootSystem();
+        SystemUtils.rebootSystem(this.executorService);
     }
 
     protected long getRebootRetryInterval() {

@@ -17,6 +17,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.eclipse.kura.watchdog.WatchdogStatus;
 import org.junit.Rule;
@@ -376,6 +378,7 @@ public class SystemdWatchdogBackendTest {
         private int rebootRequests;
 
         TestSystemdBackend(String notifySocket, boolean notifyAvailable, String watchdogUsec) {
+            super(mock(CommandExecutorService.class));
             this.notifySocket = notifySocket;
             this.notifyAvailable = notifyAvailable;
             this.watchdogUsec = watchdogUsec;

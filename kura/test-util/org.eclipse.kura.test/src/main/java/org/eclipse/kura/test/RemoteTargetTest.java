@@ -118,7 +118,7 @@ public class RemoteTargetTest {
 
     private void runTests(ComponentContext componentContext) {
         logger.debug("systemService.getPlatform(): " + this.systemService.getPlatform());
-        this.testExtender = new TestExtender(this.systemService.getPlatform(), componentContext.getBundleContext());
+        this.testExtender = new TestExtender(componentContext.getBundleContext());
 
         this.bundleTracker = new BundleTracker<Object>(
                 componentContext.getBundleContext(),

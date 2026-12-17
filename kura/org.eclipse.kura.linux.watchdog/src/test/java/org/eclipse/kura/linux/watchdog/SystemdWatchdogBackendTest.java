@@ -49,6 +49,7 @@ public class SystemdWatchdogBackendTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     private TestSystemdBackend backend;
+    private int rebootGracePeriodMs = (int) LONG_PERIOD_MS;
     private String firstRebootCause;
     private boolean activated;
 
@@ -120,7 +121,7 @@ public class SystemdWatchdogBackendTest {
     }
 
     @Test
-    public void deactivationPingsThenRaisesTheTimeoutToTheGracePeriod() throws Exception {
+    public void deactivationPingsThenRaisesTheTimeout() throws Exception {
         givenBackend(NOTIFY_SOCKET, true, null);
         givenBackendIsConfigured();
 
@@ -303,8 +304,52 @@ public class SystemdWatchdogBackendTest {
         thenStatusIs(WatchdogState.REBOOT_REQUESTED);
     }
 
+    @Test
+    public void pingsStopWhenRebootGracePeriodIsOver() throws Exception {
+        givenBackend(NOTIFY_SOCKET, true, "30000000");
+        givenRebootGracePeriod((int) SHORT_PERIOD_MS);
+        givenBackendIsConfigured();
+
+        whenBackendIsTickedWithFailedComponent();
+        whenRebootGracePeriodElapses();
+        whenBackendIsTickedWithFailedComponent();
+
+        thenRebootsRequested(1);
+        thenMessagesSentAre("WATCHDOG=1");
+        thenStatusIs(WatchdogState.REBOOT_REQUESTED);
+    }
+
+    @Test
+    public void noPingIsSentAfterRebootRequestWhenRebootGracePeriodIsZero() throws Exception {
+        givenBackend(NOTIFY_SOCKET, true, "30000000");
+        givenRebootGracePeriod(0);
+        givenBackendIsConfigured();
+
+        whenBackendIsTickedWithFailedComponent();
+        whenBackendIsTickedWithFailedComponent();
+
+        thenRebootsRequested(1);
+        thenMessagesSentAre();
+    }
+
+    @Test
+    public void deactivationAfterRebootGracePeriodSendsNothing() throws Exception {
+        givenBackend(NOTIFY_SOCKET, true, null);
+        givenRebootGracePeriod(0);
+        givenBackendIsConfigured();
+
+        whenBackendIsTickedWithFailedComponent();
+        whenBackendIsDeactivated();
+
+        thenMessagesSentAre("WATCHDOG_USEC=30000000");
+    }
+
     private void givenBackend(String notifySocket, boolean notifyAvailable, String watchdogUsec) {
         this.backend = new TestSystemdBackend(notifySocket, notifyAvailable, watchdogUsec);
+    }
+
+    private void givenRebootGracePeriod(int newRebootGracePeriodMs) {
+        this.rebootGracePeriodMs = newRebootGracePeriodMs;
     }
 
     private void givenRebootRetryInterval(long retryIntervalMs) {
@@ -326,6 +371,10 @@ public class SystemdWatchdogBackendTest {
 
     private void whenBackendIsTickedWithFailedComponent() throws Exception {
         this.backend.onTick(Optional.of("testComponent"));
+    }
+
+    private void whenRebootGracePeriodElapses() throws InterruptedException {
+        Thread.sleep(this.rebootGracePeriodMs * 2L);
     }
 
     private void whenRetryIntervalElapses() throws InterruptedException {
@@ -368,6 +417,7 @@ public class SystemdWatchdogBackendTest {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("enabled", true);
         properties.put("watchdogMode", mode);
+        properties.put("rebootGracePeriod", this.rebootGracePeriodMs);
         properties.put("rebootCauseFilePath", new File(this.temporaryFolder.getRoot(), "reboot-cause").getPath());
         this.activated = this.backend.configure(new WatchdogServiceOptions(properties), Optional.empty());
     }

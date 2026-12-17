@@ -41,16 +41,13 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
 
     private static final long WATCHDOG_TIMEOUT_PING_INTERVALS = 3L;
 
-    private static final long GRACE_PERIOD_MINUTES = 5;
-
-    private static final long REBOOT_GRACE_PERIOD_NS = TimeUnit.MINUTES.toNanos(GRACE_PERIOD_MINUTES);
-
-    private static final long DEACTIVATION_TIMEOUT_USEC = TimeUnit.MINUTES.toMicros(GRACE_PERIOD_MINUTES);
+    private static final long DEACTIVATION_TIMEOUT_USEC = TimeUnit.MINUTES.toMicros(5);
 
     private final CommandExecutorService executorService;
 
     private long watchdogUsec;
-    private long rebootRequestedAt;
+    private long rebootGracePeriodMs;
+    private long refreshDeadline;
     private String pidArg;
     private String systemdNotifyPath = SYSTEMD_NOTIFY_PATHS[0];
     private long nextRebootAttemptAt;
@@ -77,6 +74,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
     public synchronized boolean configure(
             WatchdogServiceOptions options, final Optional<WatchdogStatus> failedBackendStatus) throws KuraException {
         this.rebootCauseFilePath = options.getRebootCauseFilePath();
+        this.rebootGracePeriodMs = options.getRebootGracePeriod();
         final boolean shouldBeActive = options.isEnabled() && options.getWatchdogMode() == getMode();
 
         this.activationFailure = null;
@@ -157,7 +155,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
         this.activationFailure = null;
         if (this.active) {
             this.active = false;
-            if (!this.usecFromEnvironment) {
+            if (!this.usecFromEnvironment && isRefreshAllowed()) {
                 sendNotify("WATCHDOG=1");
                 sendNotify("WATCHDOG_USEC=" + DEACTIVATION_TIMEOUT_USEC);
             }
@@ -176,11 +174,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
             requestReboot(failedCriticalComponent.get());
         }
 
-        if (this.triggered && !this.rebootAccepted) {
-            return TickResult.unchanged();
-        }
-
-        if (this.rebootAccepted && System.nanoTime() - this.rebootRequestedAt >= REBOOT_GRACE_PERIOD_NS) {
+        if (!isRefreshAllowed()) {
             return TickResult.unchanged();
         }
 
@@ -191,7 +185,15 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
         return TickResult.unchanged();
     }
 
+    private boolean isRefreshAllowed() {
+        if (!this.triggered) {
+            return true;
+        }
+        return this.rebootAccepted && System.nanoTime() - this.refreshDeadline < 0;
+    }
+
     private void requestReboot(final String failedCriticalComponent) {
+        final long requestTime = System.nanoTime();
         if (!this.triggered) {
             this.failureTime = Instant.now();
         }
@@ -200,7 +202,7 @@ public class SystemdWatchdogBackend implements WatchdogBackend {
             RebootCauseFileWriter.writeRebootCause(this.rebootCauseFilePath, failedCriticalComponent, this.failureTime);
             rebootSystem();
             this.rebootAccepted = true;
-            this.rebootRequestedAt = System.nanoTime();
+            this.refreshDeadline = requestTime + TimeUnit.MILLISECONDS.toNanos(this.rebootGracePeriodMs);
         } catch (KuraException e) {
             logger.error(
                     "System reboot failed. Watchdog will not be refreshed until a reboot request is accepted. "

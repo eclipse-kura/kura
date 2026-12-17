@@ -85,8 +85,8 @@ class HookedWatchdogServiceImpl extends WatchdogServiceImpl {
             }
 
             @Override
-            protected long getGracePeriod() {
-                return HookedWatchdogServiceImpl.this.getGracePeriod();
+            protected long getDeviceGracePeriod() {
+                return HookedWatchdogServiceImpl.this.getDeviceGracePeriod();
             }
 
             @Override
@@ -108,7 +108,7 @@ class HookedWatchdogServiceImpl extends WatchdogServiceImpl {
         // do not run system commands in tests
     }
 
-    protected long getGracePeriod() {
+    protected long getDeviceGracePeriod() {
         return DEFAULT_GRACE_PERIOD_MS;
     }
 

@@ -57,6 +57,9 @@ public class WatchdogServiceOptions {
     public static final int DEFAULT_PING_INTERVAL_MS = 10000;
     public static final int MIN_PING_INTERVAL_MS = 1000;
     public static final int MAX_PING_INTERVAL_MS = 60000;
+    public static final int DEFAULT_REBOOT_GRACE_PERIOD_MS = 300000;
+    public static final int MIN_REBOOT_GRACE_PERIOD_MS = 0;
+    public static final int MAX_REBOOT_GRACE_PERIOD_MS = 300000;
 
     private static final ConfigurationProperty<Boolean> PROPERTY_ENABLED =
             new ConfigurationProperty<>("enabled", false);
@@ -70,6 +73,8 @@ public class WatchdogServiceOptions {
             new ConfigurationProperty<>("watchdogMode", "systemd");
     private static final ConfigurationProperty<Boolean> PROPERTY_FAIL_ON_UNAVAILABLE_DEVICE =
             new ConfigurationProperty<>("failOnUnavailableDevice", false);
+    private static final ConfigurationProperty<Integer> PROPERTY_REBOOT_GRACE_PERIOD =
+            new ConfigurationProperty<>("rebootGracePeriod", DEFAULT_REBOOT_GRACE_PERIOD_MS);
 
     private static final String WD_ENABLED_TEMPORARY_FILE_PATH = "/tmp/watchdog";
 
@@ -87,9 +92,21 @@ public class WatchdogServiceOptions {
         return PROPERTY_PING_INTERVAL.get(this.properties);
     }
 
+    public int getRebootGracePeriod() {
+        return PROPERTY_REBOOT_GRACE_PERIOD.get(this.properties);
+    }
+
     public WatchdogServiceOptions withDefaultPingInterval() {
+        return withProperty(PROPERTY_PING_INTERVAL.key, DEFAULT_PING_INTERVAL_MS);
+    }
+
+    public WatchdogServiceOptions withDefaultRebootGracePeriod() {
+        return withProperty(PROPERTY_REBOOT_GRACE_PERIOD.key, DEFAULT_REBOOT_GRACE_PERIOD_MS);
+    }
+
+    private WatchdogServiceOptions withProperty(final String key, final Object value) {
         final Map<String, Object> newProperties = new HashMap<>(this.properties);
-        newProperties.put(PROPERTY_PING_INTERVAL.key, DEFAULT_PING_INTERVAL_MS);
+        newProperties.put(key, value);
         return new WatchdogServiceOptions(newProperties);
     }
 
@@ -129,6 +146,7 @@ public class WatchdogServiceOptions {
                 getWatchdogDevice(),
                 getRebootCauseFilePath(),
                 isFailOnUnavailableDevice(),
+                getRebootGracePeriod(),
                 getWatchdogMode());
     }
 
@@ -146,6 +164,7 @@ public class WatchdogServiceOptions {
                 && Objects.equals(getWatchdogDevice(), other.getWatchdogDevice())
                 && Objects.equals(getRebootCauseFilePath(), other.getRebootCauseFilePath())
                 && isFailOnUnavailableDevice() == other.isFailOnUnavailableDevice()
+                && getRebootGracePeriod() == other.getRebootGracePeriod()
                 && getWatchdogMode() == other.getWatchdogMode();
     }
 

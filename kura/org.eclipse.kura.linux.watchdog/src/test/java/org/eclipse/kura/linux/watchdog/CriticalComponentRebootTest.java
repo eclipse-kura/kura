@@ -35,11 +35,11 @@ public class CriticalComponentRebootTest {
     private static final String WATCHDOG_DEVICE = "target/criticalComponentRebootTestDevice";
     private static final String REBOOT_CAUSE_FILE = "target/criticalComponentRebootCause";
     private static final int PING_INTERVAL_MS = 20;
-    private static final long SHORT_GRACE_PERIOD_MS = 200;
-    private static final long LONG_GRACE_PERIOD_MS = 10000;
+    private static final int SHORT_GRACE_PERIOD_MS = 200;
+    private static final int LONG_GRACE_PERIOD_MS = 10000;
     private static final long OBSERVATION_TIME_MS = 200;
 
-    private long gracePeriodMs = LONG_GRACE_PERIOD_MS;
+    private int gracePeriodMs = LONG_GRACE_PERIOD_MS;
     private boolean rebootFails;
     private RebootTestDevice device;
     private RebootWatchdogServiceImpl svc;
@@ -95,7 +95,7 @@ public class CriticalComponentRebootTest {
         new File(REBOOT_CAUSE_FILE).delete();
     }
 
-    private void givenGracePeriod(long newGracePeriodMs) {
+    private void givenGracePeriod(int newGracePeriodMs) {
         this.gracePeriodMs = newGracePeriodMs;
     }
 
@@ -110,6 +110,7 @@ public class CriticalComponentRebootTest {
         properties.put("watchdogMode", "direct");
         properties.put("pingInterval", PING_INTERVAL_MS);
         properties.put("rebootCauseFilePath", REBOOT_CAUSE_FILE);
+        properties.put("rebootGracePeriod", this.gracePeriodMs);
         this.svc = new RebootWatchdogServiceImpl();
         this.svc.activate(properties);
     }
@@ -135,7 +136,7 @@ public class CriticalComponentRebootTest {
     }
 
     private void whenGracePeriodElapses() throws Exception {
-        Thread.sleep(this.gracePeriodMs * 2);
+        Thread.sleep(this.gracePeriodMs * 2L);
         awaitPendingTasks();
     }
 
@@ -230,11 +231,6 @@ public class CriticalComponentRebootTest {
         @Override
         protected void stopWatchdogd() {
             // do not run system commands in tests
-        }
-
-        @Override
-        protected long getGracePeriod() {
-            return CriticalComponentRebootTest.this.gracePeriodMs;
         }
 
         @Override

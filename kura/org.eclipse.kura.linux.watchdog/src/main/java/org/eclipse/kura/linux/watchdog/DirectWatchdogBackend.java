@@ -40,7 +40,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         "systemctl stop watchdog", "service watchdog stop", "/etc/init.d/watchdog stop", "/etc/init.d/watchdog.sh stop"
     };
 
-    private static final long GRACE_PERIOD_MS = Duration.ofMinutes(5).toMillis();
+    private static final long DEVICE_GRACE_PERIOD_MS = Duration.ofMinutes(5).toMillis();
 
     private final CommandExecutorService executorService;
 
@@ -84,7 +84,10 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
     @Override
     public synchronized void deactivate() {
-        this.state.device.ifPresent(this::releaseDeviceForShutdown);
+        if (this.state.isRefreshAllowed()) {
+            this.state.device.ifPresent(this::refreshDevice);
+        }
+        this.state.device.ifPresent(this::closeDevice);
         this.state = new Disabled();
     }
 
@@ -131,8 +134,8 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         RebootCauseFileWriter.writeRebootCause(options.getRebootCauseFilePath(), rebootCause, failureTime);
     }
 
-    protected long getGracePeriod() {
-        return GRACE_PERIOD_MS;
+    protected long getDeviceGracePeriod() {
+        return DEVICE_GRACE_PERIOD_MS;
     }
 
     protected long getRebootRetryInterval() {
@@ -161,11 +164,6 @@ public class DirectWatchdogBackend implements WatchdogBackend {
         } catch (IOException e) {
             logger.error("Failed to refresh watchdog device", e);
         }
-    }
-
-    private void releaseDeviceForShutdown(final WatchdogDevice device) {
-        refreshDevice(device);
-        closeDevice(device);
     }
 
     private void disarmAndCloseDevice(final WatchdogDevice device) {
@@ -247,6 +245,10 @@ public class DirectWatchdogBackend implements WatchdogBackend {
             return 0;
         }
 
+        boolean isRefreshAllowed() {
+            return true;
+        }
+
         final long refreshIntervalMs() {
             return WatchdogServiceOptions.limitPingInterval(options.getPingInterval(), hardwareTimeoutMs());
         }
@@ -286,7 +288,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
     private class AwaitingDevice extends State {
 
-        private final long gracePeriodEnd = System.nanoTime() + toNanos(getGracePeriod());
+        private final long gracePeriodEnd = System.nanoTime() + toNanos(getDeviceGracePeriod());
 
         AwaitingDevice() {
             super(WatchdogState.DEVICE_UNAVAILABLE, Optional.empty(), "Watchdog device is unavailable");
@@ -337,7 +339,7 @@ public class DirectWatchdogBackend implements WatchdogBackend {
                 logger.error(
                         "Watchdog device is unavailable and fail on unavailable device property is enabled. "
                                 + "System will reboot in {} ms if the device does not become available",
-                        getGracePeriod());
+                        getDeviceGracePeriod());
             }
             return this;
         }
@@ -427,13 +429,14 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
         @Override
         State enter() {
+            final long requestTime = System.nanoTime();
             try {
                 logger.debug("Requesting reboot.");
                 writeRebootCause(options, this.rebootCause, this.failureTime);
                 rebootSystem();
                 this.accepted = true;
-                this.deadline = System.nanoTime() + toNanos(getGracePeriod());
-                this.device.ifPresent(DirectWatchdogBackend.this::refreshDevice);
+                this.deadline = requestTime + toNanos(options.getRebootGracePeriod());
+                refreshIfAllowed();
             } catch (KuraException e) {
                 if (this.device.isPresent()) {
                     logger.error("System reboot failed. Watchdog will not be refreshed", e);
@@ -452,22 +455,33 @@ public class DirectWatchdogBackend implements WatchdogBackend {
 
         @Override
         State onTick(final Optional<String> failedCriticalComponent) {
-            final boolean deadlineReached = System.nanoTime() - this.deadline >= 0;
-
             if (this.accepted) {
-                if (!deadlineReached) {
-                    this.device.ifPresent(DirectWatchdogBackend.this::refreshDevice);
-                }
+                refreshIfAllowed();
                 return this;
             }
 
-            if (this.device.isPresent() || !deadlineReached) {
+            if (this.device.isPresent() || !isDeadlineReached()) {
                 return this;
             }
 
             logger.warn("Retrying system reboot");
             return new Rebooting(
                     this.device, this.hardwareTimeoutMs, this.failureReason, this.rebootCause, this.failureTime);
+        }
+
+        @Override
+        boolean isRefreshAllowed() {
+            return this.accepted && !isDeadlineReached();
+        }
+
+        private boolean isDeadlineReached() {
+            return System.nanoTime() - this.deadline >= 0;
+        }
+
+        private void refreshIfAllowed() {
+            if (isRefreshAllowed()) {
+                this.device.ifPresent(DirectWatchdogBackend.this::refreshDevice);
+            }
         }
 
         @Override

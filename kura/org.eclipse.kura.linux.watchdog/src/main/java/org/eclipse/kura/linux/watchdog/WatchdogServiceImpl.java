@@ -176,17 +176,36 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     private Optional<WatchdogServiceOptions> getAcceptedOptions(final WatchdogServiceOptions newOptions) {
         final int pingInterval = newOptions.getPingInterval();
-        if (pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS) {
+        final int rebootGracePeriod = newOptions.getRebootGracePeriod();
+        final boolean pingIntervalValid =
+                pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS;
+        final boolean rebootGracePeriodValid = rebootGracePeriod >= WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS
+                && rebootGracePeriod <= WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS;
+
+        if (pingIntervalValid && rebootGracePeriodValid) {
             return Optional.of(newOptions);
         }
 
         if (this.options != null) {
-            logRejectedPingInterval(pingInterval);
+            if (!pingIntervalValid) {
+                logRejectedPingInterval(pingInterval);
+            }
+            if (!rebootGracePeriodValid) {
+                logRejectedRebootGracePeriod(rebootGracePeriod);
+            }
             return Optional.empty();
         }
 
-        logDefaultPingIntervalUsed(pingInterval);
-        return Optional.of(newOptions.withDefaultPingInterval());
+        WatchdogServiceOptions acceptedOptions = newOptions;
+        if (!pingIntervalValid) {
+            logDefaultPingIntervalUsed(pingInterval);
+            acceptedOptions = acceptedOptions.withDefaultPingInterval();
+        }
+        if (!rebootGracePeriodValid) {
+            logDefaultRebootGracePeriodUsed(rebootGracePeriod);
+            acceptedOptions = acceptedOptions.withDefaultRebootGracePeriod();
+        }
+        return Optional.of(acceptedOptions);
     }
 
     protected int getMinPingInterval() {
@@ -210,6 +229,25 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                 getMinPingInterval(),
                 WatchdogServiceOptions.MAX_PING_INTERVAL_MS,
                 WatchdogServiceOptions.DEFAULT_PING_INTERVAL_MS);
+    }
+
+    protected void logRejectedRebootGracePeriod(final int rebootGracePeriod) {
+        logger.error(
+                "Watchdog configuration rejected: the reboot grace period of {} ms is outside the allowed range of {} to"
+                        + " {} ms. Keeping the previous configuration",
+                rebootGracePeriod,
+                WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS);
+    }
+
+    protected void logDefaultRebootGracePeriodUsed(final int rebootGracePeriod) {
+        logger.error(
+                "The watchdog reboot grace period of {} ms is outside the allowed range of {} to {} ms and there is no"
+                        + " previous configuration. Using the default reboot grace period of {} ms",
+                rebootGracePeriod,
+                WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.DEFAULT_REBOOT_GRACE_PERIOD_MS);
     }
 
     @Deactivate

@@ -49,6 +49,7 @@ public class DirectWatchdogBackendStateTest {
             new File(new WatchdogServiceOptions(new HashMap<>()).getWatchdogEnabledTemporaryFilePath());
 
     private TestDirectBackend backend;
+    private int rebootGracePeriodMs = (int) LONG_PERIOD_MS;
     private boolean active;
     private TickResult tickResult;
 
@@ -140,7 +141,7 @@ public class DirectWatchdogBackendStateTest {
     @Test
     public void supervisionStartsWhenDeviceBecomesAvailableDuringGracePeriod() throws Exception {
         givenBackend();
-        givenGracePeriod(LONG_PERIOD_MS);
+        givenDeviceGracePeriod(LONG_PERIOD_MS);
         givenDeviceDoesNotExist();
         givenConfigured(options(true, DEVICE, true));
         givenDeviceExists();
@@ -157,7 +158,7 @@ public class DirectWatchdogBackendStateTest {
     @Test
     public void criticalComponentFailureIsIgnoredWhileDeviceIsUnavailable() throws Exception {
         givenBackend();
-        givenGracePeriod(LONG_PERIOD_MS);
+        givenDeviceGracePeriod(LONG_PERIOD_MS);
         givenDeviceDoesNotExist();
         givenConfigured(options(true, DEVICE, true));
 
@@ -170,11 +171,11 @@ public class DirectWatchdogBackendStateTest {
     @Test
     public void rebootIsRequestedWhenDeviceIsStillUnavailableAfterGracePeriod() throws Exception {
         givenBackend();
-        givenGracePeriod(SHORT_PERIOD_MS);
+        givenDeviceGracePeriod(SHORT_PERIOD_MS);
         givenDeviceDoesNotExist();
         givenConfigured(options(true, DEVICE, true));
 
-        whenGracePeriodElapses();
+        whenDeviceGracePeriodElapses();
         whenBackendIsTicked(false);
         whenBackendIsTicked(false);
 
@@ -198,18 +199,113 @@ public class DirectWatchdogBackendStateTest {
     }
 
     @Test
-    public void refreshStopsWhenGracePeriodAfterRebootRequestIsOver() throws Exception {
+    public void refreshStopsWhenRebootGracePeriodIsOver() throws Exception {
         givenBackend();
-        givenGracePeriod(SHORT_PERIOD_MS);
+        givenRebootGracePeriod((int) SHORT_PERIOD_MS);
         givenConfigured(options(true, DEVICE, false));
         givenCriticalFailureReported();
 
-        whenGracePeriodElapses();
+        whenRebootGracePeriodElapses();
         whenBackendIsTicked(true);
 
         thenDeviceReceived(DEVICE, "w");
         thenStateIs(WatchdogState.REBOOT_REQUESTED);
         thenDeviceIsOpen();
+    }
+
+    @Test
+    public void deviceIsNotRefreshedAfterRebootRequestWhenRebootGracePeriodIsZero() throws Exception {
+        givenBackend();
+        givenRebootGracePeriod(0);
+        givenConfigured(options(true, DEVICE, false));
+
+        whenBackendIsTicked(true);
+        whenBackendIsTicked(true);
+
+        thenRebootsRequested(1);
+        thenDeviceReceived(DEVICE, "");
+        thenDeviceIsOpen();
+    }
+
+    @Test
+    public void rebootGracePeriodIncludesTheExecutionOfTheRebootCommand() throws Exception {
+        givenBackend();
+        givenRebootGracePeriod((int) SHORT_PERIOD_MS);
+        givenRebootCommandDuration(SHORT_PERIOD_MS * 2);
+        givenConfigured(options(true, DEVICE, false));
+
+        whenBackendIsTicked(true);
+        whenBackendIsTicked(true);
+
+        thenDeviceReceived(DEVICE, "");
+    }
+
+    @Test
+    public void pendingRebootGracePeriodIsNotExtendedByReconfiguration() throws Exception {
+        givenBackend();
+        givenRebootGracePeriod((int) SHORT_PERIOD_MS);
+        givenConfigured(options(true, DEVICE, false));
+        givenCriticalFailureReported();
+        givenRebootGracePeriod((int) LONG_PERIOD_MS);
+        givenConfigured(options(true, DEVICE, false));
+
+        whenPeriodElapses(SHORT_PERIOD_MS);
+        whenBackendIsTicked(true);
+
+        thenDeviceReceived(DEVICE, "w");
+    }
+
+    @Test
+    public void rebootGracePeriodDoesNotChangeTheDeviceGracePeriod() throws Exception {
+        givenBackend();
+        givenDeviceGracePeriod(LONG_PERIOD_MS);
+        givenRebootGracePeriod(0);
+        givenDeviceDoesNotExist();
+        givenConfigured(options(true, DEVICE, true));
+
+        whenBackendIsTicked(false);
+
+        thenRebootsRequested(0);
+        thenStateIs(WatchdogState.DEVICE_UNAVAILABLE);
+    }
+
+    @Test
+    public void deactivationDuringRebootGracePeriodRefreshesTheDevice() throws Exception {
+        givenBackend();
+        givenConfigured(options(true, DEVICE, false));
+        givenCriticalFailureReported();
+
+        whenBackendIsDeactivated();
+
+        thenDeviceReceived(DEVICE, "ww");
+        thenDeviceIsClosed(DEVICE);
+    }
+
+    @Test
+    public void deactivationAfterRebootGracePeriodDoesNotRefreshTheDevice() throws Exception {
+        givenBackend();
+        givenRebootGracePeriod((int) SHORT_PERIOD_MS);
+        givenConfigured(options(true, DEVICE, false));
+        givenCriticalFailureReported();
+
+        whenRebootGracePeriodElapses();
+        whenBackendIsDeactivated();
+
+        thenDeviceReceived(DEVICE, "w");
+        thenDeviceIsClosed(DEVICE);
+    }
+
+    @Test
+    public void deactivationAfterRefusedRebootDoesNotRefreshTheDevice() throws Exception {
+        givenBackend();
+        givenRebootsFailing(Integer.MAX_VALUE);
+        givenConfigured(options(true, DEVICE, false));
+        givenCriticalFailureReported();
+
+        whenBackendIsDeactivated();
+
+        thenDeviceReceived(DEVICE, "");
+        thenDeviceIsClosed(DEVICE);
     }
 
     @Test
@@ -230,13 +326,13 @@ public class DirectWatchdogBackendStateTest {
     @Test
     public void rebootIsRetriedWhenItFailsWithoutDevice() throws Exception {
         givenBackend();
-        givenGracePeriod(SHORT_PERIOD_MS);
+        givenDeviceGracePeriod(SHORT_PERIOD_MS);
         givenRebootRetryInterval(SHORT_PERIOD_MS);
         givenRebootsFailing(2);
         givenDeviceDoesNotExist();
         givenConfigured(options(true, DEVICE, true));
 
-        whenGracePeriodElapses();
+        whenDeviceGracePeriodElapses();
         whenBackendIsTicked(false);
         whenRetryIntervalElapses();
         whenBackendIsTicked(false);
@@ -415,8 +511,16 @@ public class DirectWatchdogBackendStateTest {
         this.backend.timeoutSeconds = seconds;
     }
 
-    private void givenGracePeriod(long gracePeriodMs) {
-        this.backend.gracePeriodMs = gracePeriodMs;
+    private void givenDeviceGracePeriod(long deviceGracePeriodMs) {
+        this.backend.deviceGracePeriodMs = deviceGracePeriodMs;
+    }
+
+    private void givenRebootGracePeriod(int newRebootGracePeriodMs) {
+        this.rebootGracePeriodMs = newRebootGracePeriodMs;
+    }
+
+    private void givenRebootCommandDuration(long rebootDurationMs) {
+        this.backend.rebootDurationMs = rebootDurationMs;
     }
 
     private void givenRebootRetryInterval(long retryIntervalMs) {
@@ -444,8 +548,16 @@ public class DirectWatchdogBackendStateTest {
         this.backend.deactivate();
     }
 
-    private void whenGracePeriodElapses() throws InterruptedException {
-        Thread.sleep(this.backend.gracePeriodMs * 2);
+    private void whenDeviceGracePeriodElapses() throws InterruptedException {
+        Thread.sleep(this.backend.deviceGracePeriodMs * 2);
+    }
+
+    private void whenRebootGracePeriodElapses() throws InterruptedException {
+        whenPeriodElapses(this.rebootGracePeriodMs);
+    }
+
+    private void whenPeriodElapses(long periodMs) throws InterruptedException {
+        Thread.sleep(periodMs * 2);
     }
 
     private void whenRetryIntervalElapses() throws InterruptedException {
@@ -555,6 +667,7 @@ public class DirectWatchdogBackendStateTest {
         properties.put("watchdogDevice", device);
         properties.put("failOnUnavailableDevice", failOnUnavailableDevice);
         properties.put("pingInterval", pingInterval);
+        properties.put("rebootGracePeriod", this.rebootGracePeriodMs);
         return new WatchdogServiceOptions(properties);
     }
 
@@ -567,10 +680,11 @@ public class DirectWatchdogBackendStateTest {
         private boolean deviceExists = true;
         private boolean openFails;
         private int timeoutSeconds;
-        private long gracePeriodMs = LONG_PERIOD_MS;
+        private long deviceGracePeriodMs = LONG_PERIOD_MS;
         private long rebootRetryIntervalMs = LONG_PERIOD_MS;
         private int failingReboots;
         private int rebootRequests;
+        private long rebootDurationMs;
 
         TestDirectBackend() {
             super(mock(CommandExecutorService.class));
@@ -606,14 +720,23 @@ public class DirectWatchdogBackendStateTest {
         @Override
         protected void rebootSystem() throws KuraException {
             this.rebootRequests++;
+            sleep(this.rebootDurationMs);
             if (this.rebootRequests <= this.failingReboots) {
                 throw new KuraException(KuraErrorCode.OS_COMMAND_ERROR, "reboot", 1);
             }
         }
 
+        private static void sleep(long durationMs) {
+            try {
+                Thread.sleep(durationMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         @Override
-        protected long getGracePeriod() {
-            return this.gracePeriodMs;
+        protected long getDeviceGracePeriod() {
+            return this.deviceGracePeriodMs;
         }
 
         @Override

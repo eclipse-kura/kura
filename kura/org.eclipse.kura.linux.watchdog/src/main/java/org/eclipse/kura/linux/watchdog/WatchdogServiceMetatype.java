@@ -64,6 +64,14 @@ public @interface WatchdogServiceMetatype {
     @AttributeDefinition(
             name = "Fail on unavailable device",
             description =
-                    "Only used when watchdogMode is 'direct'. If enabled and the watchdog device does not exist or cannot be opened, the WatchdogService requests a system reboot instead of degrading to a software reboot on critical component failure. The device is checked again at every refresh interval for a grace period of 5 minutes, as for a critical component timeout: if it becomes available, supervision starts and no reboot is requested. The reboot cause is written to the reboot cause file.")
+                    "Only used when watchdogMode is 'direct'. If enabled and the watchdog device does not exist or cannot be opened, the WatchdogService requests a system reboot instead of degrading to a software reboot on critical component failure. The device is checked again at every refresh interval for 5 minutes: if it becomes available, supervision starts and no reboot is requested. The reboot cause is written to the reboot cause file.")
     boolean failOnUnavailableDevice() default false;
+
+    @AttributeDefinition(
+            name = "Reboot grace period",
+            min = "0",
+            max = "300000",
+            description =
+                    "Time in ms, counted from the reboot request, during which the watchdog is still refreshed so that the system can shut down cleanly. When it expires the refresh stops. If the shutdown has stalled, in 'direct' mode the watchdog device then resets the system after its own timeout; in 'systemd' mode systemd terminates Kura and requests the reboot again. The value can be set between 0 and 300 seconds and should be longer than a normal shutdown. If it is set to 0 the refresh stops as soon as the reboot is requested. It has no effect when the WatchdogService runs without watchdog protection.")
+    int rebootGracePeriod() default 300000;
 }

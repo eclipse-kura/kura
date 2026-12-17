@@ -13,10 +13,10 @@
  *******************************************************************************/
 package org.eclipse.kura.util.file;
 
-import java.io.FileOutputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -27,6 +27,7 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -75,9 +76,11 @@ public class AtomicFileWriter {
         final Path absoluteTarget = resolveTarget(target);
         requireAbsentOrRegularFile(absoluteTarget);
 
-        final Path tempFile = createTempFile(absoluteTarget);
+        final Path tempFile = tempFileOf(absoluteTarget);
+        Files.deleteIfExists(tempFile);
+        final FileChannel channel = createTempFile(tempFile);
         try {
-            writeTempFile(tempFile, content);
+            writeTempFile(tempFile, channel, content);
             moveDurably(tempFile, absoluteTarget);
         } catch (final Exception e) {
             deleteAfterFailure(tempFile, e);
@@ -115,19 +118,20 @@ public class AtomicFileWriter {
         }
     }
 
-    private static Path createTempFile(final Path absoluteTarget) throws IOException {
-        final Path tempFile = tempFileOf(absoluteTarget);
-        Files.deleteIfExists(tempFile);
-        return Files.createFile(tempFile);
+    protected FileChannel createTempFile(final Path tempFile) throws IOException {
+        final Set<StandardOpenOption> options = EnumSet.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        if (Files.getFileAttributeView(tempFile.getParent(), PosixFileAttributeView.class) == null) {
+            return FileChannel.open(tempFile, options);
+        }
+        return FileChannel.open(tempFile, options, PosixFilePermissions.asFileAttribute(this.permissions));
     }
 
-    private <E extends Exception> void writeTempFile(final Path tempFile, final ContentWriter<E> content)
-            throws IOException, E {
-        setPermissions(tempFile);
-
-        try (FileOutputStream out = new FileOutputStream(tempFile.toFile())) {
-            content.writeTo(new CloseShieldOutputStream(out));
-            sync(out);
+    private <E extends Exception> void writeTempFile(
+            final Path tempFile, final FileChannel created, final ContentWriter<E> content) throws IOException, E {
+        try (FileChannel channel = created) {
+            setPermissions(tempFile);
+            content.writeTo(new CloseShieldOutputStream(Channels.newOutputStream(channel)));
+            sync(channel);
         }
     }
 
@@ -156,8 +160,8 @@ public class AtomicFileWriter {
         }
     }
 
-    protected void sync(final FileOutputStream out) throws IOException {
-        out.getFD().sync();
+    protected void sync(final FileChannel channel) throws IOException {
+        channel.force(true);
     }
 
     protected void atomicMove(final Path source, final Path destination) throws IOException {

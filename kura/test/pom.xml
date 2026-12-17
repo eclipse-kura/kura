@@ -249,20 +249,6 @@
                     </executions>
                 </plugin>
                 <plugin>
-                    <!-- Report of the test modules, in kura/test/target/allure-report. The module
-                         allure-report makes it in every build that runs the tests. To make it again from
-                         the results of the last build: mvn -f kura/test/pom.xml allure:aggregate -->
-                    <groupId>io.qameta.allure</groupId>
-                    <artifactId>allure-maven</artifactId>
-                    <version>${allure-maven.version}</version>
-                    <configuration>
-                        <reportVersion>${allure-report.version}</reportVersion>
-                        <resultsDirectory>allure-results</resultsDirectory>
-                        <reportDirectory>${kura.basedir}/test/target/allure-report</reportDirectory>
-                        <installDirectory>${kura.basedir}/test/target/allure-commandline</installDirectory>
-                    </configuration>
-                </plugin>
-                <plugin>
                     <groupId>org.eclipse.tycho</groupId>
                     <artifactId>tycho-surefire-plugin</artifactId>
                     <version>${tycho-version}</version>
@@ -1055,10 +1041,6 @@
         <kura.basedir>${project.basedir}/..</kura.basedir>
         <!-- Allure 2, since Allure 3 needs Java 17 -->
         <allure.version>2.35.6</allure.version>
-        <!-- allure:aggregate fails from 2.15.0 on, see https://github.com/allure-framework/allure-maven/issues/405:
-             it is fixed in 3.0.0, which needs Java 17 -->
-        <allure-maven.version>2.14.0</allure-maven.version>
-        <allure-report.version>2.46.2</allure-report.version>
         <kura-test-annotations.version>1.0.0</kura-test-annotations.version>
         <allure.listener>io.qameta.allure.junit4.AllureJunit4</allure.listener>
         <!-- Empty: tycho-surefire starts also for the bundles without tests to run inside OSGi, and fails

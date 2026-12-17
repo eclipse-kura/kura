@@ -67,6 +67,20 @@ node {
         }
     }
 
+    stage('Generate Allure report') {
+        timeout(time: 30, unit: 'MINUTES') {
+            dir("kura") {
+                withMaven(jdk: 'adoptopenjdk-hotspot-jdk8-latest', maven: 'apache-maven-3.9.6', publisherStrategy: 'EXPLICIT') {
+                    // Maven is used only to download the Allure CLI, which generates the report
+                    sh "mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.6.1:unpack -Dartifact=io.qameta.allure:allure-commandline:2.46.2:zip -DoutputDirectory=kura/target/allure"
+                    sh "bash kura/target/allure/allure-2.46.2/bin/allure generate --clean --single-file --output kura/target/allure/allure-report kura/test/*/target/allure-results"
+                }
+
+                archiveArtifacts artifacts: 'kura/target/allure/allure-report/index.html', allowEmptyArchive: false
+            }
+        }
+    }
+
     stage('Generate coverage report') {
         timeout(time: 30, unit: 'MINUTES') {
             // read the script from the trusted revision: the build fails if an untrusted PR modifies it

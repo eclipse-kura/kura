@@ -30,7 +30,7 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
     private int generatedContents;
 
     @Test
-    public void writesContentWhenThreadIsAlreadyInterrupted() throws Exception {
+    public void writesContentWhenThreadIsAlreadyInterrupted() throws IOException {
         givenTargetFile("data.bin", "old content");
         givenInterruptedThread();
 
@@ -42,7 +42,7 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
     }
 
     @Test
-    public void writesContentWhenThreadIsInterruptedDuringWrite() throws Exception {
+    public void writesContentWhenThreadIsInterruptedDuringWrite() throws IOException {
         givenTargetFile("data.bin", "old content");
         givenThreadIsInterruptedDuringWrite();
 
@@ -55,7 +55,7 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
     }
 
     @Test
-    public void generatesContentOnceWhenThreadIsInterruptedDuringWrite() throws Exception {
+    public void generatesContentOnceWhenThreadIsInterruptedDuringWrite() throws IOException {
         givenTargetFile("data.bin", "old content");
         givenThreadIsInterruptedDuringWrite();
 
@@ -67,7 +67,7 @@ public class AtomicFileInterruptedWriteTest extends AbstractAtomicFileWriterTest
     }
 
     @Test
-    public void writesContentHidingStreamFailuresWhenItInterruptsTheThread() throws Exception {
+    public void writesContentHidingStreamFailuresWhenItInterruptsTheThread() throws IOException {
         givenTargetFile("data.bin", "old content");
 
         whenContentInterruptingTheThreadIsPrinted("new content");

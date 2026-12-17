@@ -32,6 +32,5 @@ Service-Component: OSGI-INF/*.xml
 Fragment-Host: org.eclipse.kura.linux.net
 Unit-Test: true
 Bundle-ClassPath: .
-Require-Bundle: org.eclipse.kura.test;bundle-version="1.0.0",
- org.junit;bundle-version="4.10.0"
+Require-Bundle: org.junit;bundle-version="4.10.0"
 Bundle-ActivationPolicy: lazy

@@ -139,8 +139,10 @@ public interface ConfigurationService {
      * <br>
      * Before the configuration is created, the properties, merged with the default configuration of the factory, are
      * validated by the Configuration Service against the ObjectClassDefinition of the factory; if the validation
-     * fails, no configuration is created. A required attribute that has no default value in the ObjectClassDefinition
-     * must be passed in the properties, otherwise no configuration is created.
+     * fails, no configuration is created. A required attribute that has no usable default value in the
+     * ObjectClassDefinition (no default, an empty default on an attribute that is not a {@code String} or
+     * {@code Password}, or a default that does not pass the validation of the attribute) must be passed in the
+     * properties, otherwise no configuration is created.
      * If no ObjectClassDefinition is registered for the factory, such as for a {@link SelfConfiguringComponent}
      * factory or a factory that is not installed yet, the configuration is created without validation; its values are
      * validated by the next update of the component.
@@ -163,7 +165,7 @@ public interface ConfigurationService {
      *            if set to true a snapshot will be taken.
      * @throws KuraException
      *             if pid is null, it already exists, the properties do not pass the validation of the
-     *             ObjectClassDefinition of the factory, a required attribute without default value is missing
+     *             ObjectClassDefinition of the factory, a required attribute without usable default value is missing
      *             ({@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING}) or creation
      *             fails.
      *

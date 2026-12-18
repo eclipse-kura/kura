@@ -353,7 +353,6 @@ public class SystemServiceTest {
         assertFalse(systemService.getDefaultLogManager().isPresent());
     }
 
-    @TestTarget(targetPlatforms = { TestTarget.PLATFORM_ALL })
     @Test
     public void shouldEnableConfigurationValidationByDefault() {
         whenConfigurationValidationFlagIsRead();

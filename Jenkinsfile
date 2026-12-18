@@ -22,9 +22,11 @@ node {
 
     deleteDir()
 
+    def scmVars
+
     stage('Preparation') {
         dir("kura") {
-            checkout scm
+            scmVars = checkout scm
         }
     }
 
@@ -64,6 +66,48 @@ node {
     stage('Generate test reports') {
         dir("kura") {
             junit 'kura/test/*/target/surefire-reports/*.xml,kura/examples/test/*/target/surefire-reports/*.xml'
+        }
+    }
+
+    stage('Generate Allure report') {
+        timeout(time: 30, unit: 'MINUTES') {
+            dir("kura") {
+                def kuraVersion = readProperties(file: 'kura/distrib/config/kura.build.properties')['kura.version']
+
+                // "Environment" box of the report: the rows without a value are skipped
+                def environment = [
+                    'Kura version': kuraVersion,
+                    'Pull request': env.CHANGE_URL,
+                    'Branch': env.CHANGE_BRANCH ?: env.BRANCH_NAME,
+                    'Target branch': env.CHANGE_TARGET,
+                    'Built commit': scmVars.GIT_COMMIT,
+                    'Jenkins node': env.NODE_NAME,
+                    'Jenkins node labels': env.NODE_LABELS,
+                    'Jenkins executor': env.EXECUTOR_NUMBER
+                ]
+                // in a .properties file the spaces in the keys must be escaped
+                def environmentRows = environment.findAll { it.value }.collect { "${it.key.replace(' ', '\\ ')}=${it.value}" }
+                writeFile file: 'kura/target/allure/run-info/environment.properties', text: environmentRows.join('\n'), encoding: 'UTF-8'
+
+                // "Executors" box and title of the report
+                // toString(): writeJSON may not write a GString as a plain string
+                writeJSON file: 'kura/target/allure/run-info/executor.json', json: [
+                    name: 'Jenkins',
+                    type: 'jenkins',
+                    buildOrder: currentBuild.number,
+                    buildName: currentBuild.fullDisplayName,
+                    buildUrl: env.BUILD_URL,
+                    reportName: "Eclipse Kura ${kuraVersion} - Build #${env.BUILD_NUMBER}".toString()
+                ]
+
+                withMaven(jdk: 'adoptopenjdk-hotspot-jdk8-latest', maven: 'apache-maven-3.9.6', publisherStrategy: 'EXPLICIT') {
+                    // Maven is used only to download the Allure CLI, which generates the report
+                    sh "mvn -B org.apache.maven.plugins:maven-dependency-plugin:3.6.1:unpack -Dartifact=io.qameta.allure:allure-commandline:2.46.2:zip -DoutputDirectory=kura/target/allure"
+                    sh "bash kura/target/allure/allure-2.46.2/bin/allure generate --clean --single-file --output kura/target/allure/allure-report kura/target/allure/run-info kura/test/*/target/allure-results"
+                }
+
+                archiveArtifacts artifacts: 'kura/target/allure/allure-report/index.html', allowEmptyArchive: false
+            }
         }
     }
 

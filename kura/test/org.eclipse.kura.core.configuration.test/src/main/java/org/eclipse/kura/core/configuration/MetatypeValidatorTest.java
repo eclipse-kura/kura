@@ -588,14 +588,29 @@ public class MetatypeValidatorTest {
     }
 
     @Test
-    public void requiredAttributeWithAnEmptyDefaultIsNotMissingAtCreation() {
+    public void requiredAttributeWithAnEmptyDefaultMergedAtCreationIsAccepted() {
         givenAttribute(Tscalar.STRING, 0);
         givenRequired(true);
         givenDefault("");
+        givenProperty(ATTRIBUTE, "");
+
+
 
         whenCreationPropertiesAreChecked();
 
         thenValueIsAccepted();
+    }
+
+    @Test
+    public void requiredAttributeWithADefaultThatWasNotMergedIsMissingAtCreation() {
+        givenAttribute(Tscalar.INTEGER, 0);
+        givenRequired(true);
+        givenDefault("0");
+
+        whenCreationPropertiesAreChecked();
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+        thenErrorMessageContains(ATTRIBUTE);
     }
 
     @Test

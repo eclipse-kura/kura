@@ -36,12 +36,17 @@ final class ExternalMetatypeBundle {
     static final String REQUIRED_PID = SYMBOLIC_NAME + ".RequiredAttributeComponent";
     static final String FACTORY_PID = SYMBOLIC_NAME + ".FactoryComponent";
     static final String REQUIRED_FACTORY_PID = SYMBOLIC_NAME + ".RequiredAttributeFactoryComponent";
+    static final String UNUSABLE_DEFAULT_FACTORY_PID = SYMBOLIC_NAME + ".UnusableDefaultFactoryComponent";
+
 
     static final String INT_ATTR = "int.attr";
     static final String OPTION_ATTR = "option.attr";
     static final String REQUIRED_ATTR = "required.attr";
     static final String OPTIONAL_ATTR = "optional.attr";
     static final String EMPTY_DEFAULT_ATTR = "empty.default.attr";
+    static final String OUT_OF_RANGE_DEFAULT_ATTR = "out.of.range.default.attr";
+    static final String EMPTY_INTEGER_DEFAULT_ATTR = "empty.integer.default.attr";
+
 
     static final int INT_DEFAULT = 5;
     static final String OPTION_DEFAULT = "first";
@@ -72,8 +77,11 @@ final class ExternalMetatypeBundle {
         attributes.putValue("Bundle-Version", "1.0.0");
         attributes.putValue("Import-Package",
                 "org.eclipse.kura.configuration," + ExternalComponent.class.getPackage().getName());
-        attributes.putValue("Service-Component",
-                "OSGI-INF/validated.xml,OSGI-INF/required.xml,OSGI-INF/factory.xml,OSGI-INF/requiredfactory.xml");
+        attributes.putValue(
+                "Service-Component",
+                "OSGI-INF/validated.xml,OSGI-INF/required.xml,OSGI-INF/factory.xml,OSGI-INF/requiredfactory.xml,"
+                        + "OSGI-INF/unusabledefaultfactory.xml");
+
 
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
@@ -82,10 +90,15 @@ final class ExternalMetatypeBundle {
             addEntry(jar, "OSGI-INF/required.xml", component(REQUIRED_PID, true));
             addEntry(jar, "OSGI-INF/factory.xml", component(FACTORY_PID, false));
             addEntry(jar, "OSGI-INF/requiredfactory.xml", component(REQUIRED_FACTORY_PID, false));
+            addEntry(jar, "OSGI-INF/unusabledefaultfactory.xml", component(UNUSABLE_DEFAULT_FACTORY_PID, false));
             addEntry(jar, "OSGI-INF/metatype/" + VALIDATED_PID + ".xml", validatedMetatype());
             addEntry(jar, "OSGI-INF/metatype/" + REQUIRED_PID + ".xml", requiredMetatype());
             addEntry(jar, "OSGI-INF/metatype/" + FACTORY_PID + ".xml", factoryMetatype());
             addEntry(jar, "OSGI-INF/metatype/" + REQUIRED_FACTORY_PID + ".xml", requiredFactoryMetatype());
+            addEntry(
+                    jar,
+                    "OSGI-INF/metatype/" + UNUSABLE_DEFAULT_FACTORY_PID + ".xml",
+                    unusableDefaultFactoryMetatype());
         }
 
         return out.toByteArray();
@@ -146,6 +159,17 @@ final class ExternalMetatypeBundle {
                         + " required=\"true\"/>\n" + "  <AD id=\"" + EMPTY_DEFAULT_ATTR + "\" name=\""
                         + EMPTY_DEFAULT_ATTR + "\" type=\"String\" cardinality=\"0\" required=\"true\" default=\"\"/>\n",
                 "pid=\"" + REQUIRED_FACTORY_PID + "\" factoryPid=\"" + REQUIRED_FACTORY_PID + "\"");
+    }
+
+
+    private static String unusableDefaultFactoryMetatype() {
+        return metatype(
+                UNUSABLE_DEFAULT_FACTORY_PID,
+                "  <AD id=\"" + OUT_OF_RANGE_DEFAULT_ATTR + "\" name=\"" + OUT_OF_RANGE_DEFAULT_ATTR + "\""
+                        + " type=\"Integer\" cardinality=\"0\" required=\"true\" min=\"1\" default=\"0\"/>\n"
+                        + "  <AD id=\"" + EMPTY_INTEGER_DEFAULT_ATTR + "\" name=\"" + EMPTY_INTEGER_DEFAULT_ATTR + "\""
+                        + " type=\"Integer\" cardinality=\"0\" required=\"true\" default=\"\"/>\n",
+                "pid=\"" + UNUSABLE_DEFAULT_FACTORY_PID + "\" factoryPid=\"" + UNUSABLE_DEFAULT_FACTORY_PID + "\"");
     }
 
     static String metatype(final String pid, final String attributes, final String designate) {

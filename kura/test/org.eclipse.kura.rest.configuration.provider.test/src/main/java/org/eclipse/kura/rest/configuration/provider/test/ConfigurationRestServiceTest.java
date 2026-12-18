@@ -49,10 +49,10 @@ import java.util.stream.Collectors;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.Icon;
@@ -462,6 +462,8 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
                         + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}" + "}" + "]}");
 
         thenResponseCodeIs(500);
+        thenResponseElementIs(
+                Json.value("update:foo"), self().field("failures").arrayItem(0).field("id"));
         thenSnapshotIsNotTaken();
     }
 
@@ -1551,8 +1553,10 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
     }
 
     private void givenMockUpdateConfigurationsReportsPartialSuccess() throws KuraException {
-        doThrow(new KuraPartialSuccessException("updateConfigurations",
-                Collections.singletonList(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "foo"))))
+        doThrow(new KuraPartialConfigurationUpdateException(
+                        "updateConfigurations",
+                        Collections.singletonList("foo"),
+                        Collections.singletonList(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "foo"))))
                         .when(configurationService)
                         .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }

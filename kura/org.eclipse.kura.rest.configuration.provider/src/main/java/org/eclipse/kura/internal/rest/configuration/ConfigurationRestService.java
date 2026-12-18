@@ -43,12 +43,12 @@ import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
 
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.cloudconnection.request.RequestHandler;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.OCDService;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.crypto.CryptoService;
@@ -522,9 +522,15 @@ public class ConfigurationRestService {
             this.configurationService.updateConfigurations(configurations, request.isTakeSnapshot());
         } catch (final KuraConfigurationUpdateException e) {
             throw toWebApplicationException(e);
-        } catch (final KuraPartialSuccessException e) {
+        } catch (final KuraPartialConfigurationUpdateException e) {
             final FailureHandler handler = new FailureHandler();
-            e.getCauses().forEach(cause -> handler.processFailure(UPDATE_SUBTASK_ID, toException(cause)));
+            final List<String> failedPids = e.getFailedPids();
+            final List<Throwable> causes = e.getCauses();
+
+            for (int i = 0; i < causes.size(); i++) {
+                handler.processFailure(UPDATE_SUBTASK_ID + ":" + failedPids.get(i), toException(causes.get(i)));
+            }
+
             handler.checkStatus();
         } catch (final KuraException e) {
             throw DefaultExceptionHandler.toWebApplicationException(e);

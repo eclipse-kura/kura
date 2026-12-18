@@ -8,6 +8,12 @@ Bundle-License: Eclipse Public License v2.0
 Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=1.8))"
 Bundle-ActivationPolicy: lazy
 Fragment-Host: org.eclipse.kura.rest.packages.provider
+Bundle-ClassPath: .,
+ lib/allure-junit4.jar,
+ lib/allure-java-commons.jar,
+ lib/allure-model.jar,
+ lib/allure-test-filter.jar,
+ lib/kura-test-annotations-java8.jar
 Import-Package: com.eclipsesource.json;version="0.9.5",
  javax.ws.rs.client;version="2.0.1",
  javax.ws.rs.container;version="[2.0.1,3.0.0)",
@@ -26,6 +32,7 @@ Import-Package: com.eclipsesource.json;version="0.9.5",
  org.glassfish.jersey.media.multipart.file;version="2.22.2",
  org.junit;version="[4.12.0,5.0.0)",
  org.junit.runner;version="[4.12.0,5.0.0)",
+ org.junit.runner.notification;version="[4.12.0,5.0.0)",
  org.junit.runners;version="[4.12.0,5.0.0)",
  org.mockito;version="[4.0.0,5.0.0)",
  org.mockito.invocation;version="[4.0.0,5.0.0)",

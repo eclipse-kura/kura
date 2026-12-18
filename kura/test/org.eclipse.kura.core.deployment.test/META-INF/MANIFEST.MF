@@ -7,6 +7,12 @@ Bundle-Vendor: Eclipse Kura
 Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=1.8))"
 Bundle-License: Eclipse Public License v2.0
 Fragment-Host: org.eclipse.kura.core.deployment
+Bundle-ClassPath: .,
+ lib/allure-junit4.jar,
+ lib/allure-java-commons.jar,
+ lib/allure-model.jar,
+ lib/allure-test-filter.jar,
+ lib/kura-test-annotations-java8.jar
 Import-Package: javax.ws.rs;version="2.0.1",
  javax.ws.rs.core;version="2.0.1",
  org.bouncycastle.asn1;version="1.86",
@@ -36,12 +42,14 @@ Import-Package: javax.ws.rs;version="2.0.1",
  org.eclipse.kura.system;version="[1.1,2.0)",
  org.junit;version="4.12.0",
  org.junit.runner;version="4.12.0",
+ org.junit.runner.notification;version="4.12.0",
  org.junit.runners;version="4.12.0",
  org.mockito;version="4.0.0",
  org.mockito.invocation;version="4.0.0",
  org.mockito.stubbing;version="4.0.0",
  org.osgi.framework;version="1.7",
  org.osgi.service.cm;version="1.4",
- org.osgi.service.component;version="1.2"
+ org.osgi.service.component;version="1.2",
+ org.slf4j;version="[1.7.0,2.0.0)"
 Require-Bundle: org.eclipse.kura.http.server.manager,
  org.eclipse.kura.rest.provider

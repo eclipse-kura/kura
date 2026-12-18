@@ -29,6 +29,7 @@
 		<kura.basedir>${project.basedir}/../..</kura.basedir>
 		<org.eclipse.milo.version>0.6.4</org.eclipse.milo.version>
 		<sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+		<tycho.surefire.listener>${allure.listener}</tycho.surefire.listener>
 	</properties>
 
 	<dependencies>

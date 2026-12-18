@@ -1,0 +1,2 @@
+# jars embedded in the test bundles at build time
+/*/lib/

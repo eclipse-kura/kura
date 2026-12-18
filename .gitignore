@@ -37,6 +37,9 @@ javaConfig.json
 .sonar
 .sonarlint
 
+# Allure 3 and Node.js, installed by allure-maven
+.allure/
+
 # Local runtime / misc
 kura/data
 kura/snapshots

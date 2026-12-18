@@ -88,6 +88,8 @@ If a component already exists on the system and its configuration is supplied as
 
 Starting from Kura 5.6.3, if a component already exists on the system, the `service.factoryPid` property specified in the request must match the factory pid of the existing component, otherwise the request is rejected with the `400` status and no changes are applied to the system.
 
+Starting from Kura 6.0 and 5.7.0, when strict configuration validation is enabled, the configurations of the components referenced by the graph and the graph layout are applied all together, as described in [Configuration validation](../core-services/configuration-service.md#configuration-validation): if one of them is rejected, or a component of the new graph cannot be created, the graph is not updated: the components created for the new graph are removed, the components deleted for it (the ones the new graph no longer references and every Wire Asset, which is always recreated) are created again with their previous configuration, and the previous wires are restored.
+
 WireAsset configurations are treated sligtly differently, an update to a WireAsset configuration is performed by deleting the existing component and creating a new instance with the received configuration. This behavior is necessary in order to allow channel removal.
 
 It is also allowed to specify Driver or Asset configurations that are not referenced by the Wire Graph included in the request body.

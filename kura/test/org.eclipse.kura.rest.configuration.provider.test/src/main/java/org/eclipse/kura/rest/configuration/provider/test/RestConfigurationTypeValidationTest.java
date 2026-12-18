@@ -82,6 +82,7 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
     @Test
     public void numericStringForIntegerPropertyIsRejectedOverRest() throws Exception {
         givenCurrentPoolMaxSize();
+        givenSnapshotsAreRemembered();
 
         whenUpdateIsRequestedWith("STRING", "\"20\"");
 
@@ -89,6 +90,7 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         thenResponseBodyReportsRejectedPid(H2_DB_SERVICE_PID);
         thenPoolMaxSizeIs(this.initialPoolMaxSize);
         thenConfigurationAdminHoldsInteger(this.initialPoolMaxSize);
+        thenNoSnapshotIsTaken();
     }
 
     @Test
@@ -110,11 +112,15 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         this.initialPoolMaxSize = (Integer) value;
     }
 
+    private void givenSnapshotsAreRemembered() throws Exception {
+        this.snapshotsBeforeUpdate = new TreeSet<>(getConfigurationService().getSnapshots());
+    }
+
     private void whenUpdateIsRequestedWith(final String type, final String jsonValue) {
         whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update",
                 "{\"configs\":[{\"pid\":\"" + H2_DB_SERVICE_PID + "\",\"properties\":{\"" + POOL_MAX_SIZE_PROPERTY
                         + "\":{\"type\":\"" + type + "\",\"value\":" + jsonValue
-                        + "}}}],\"takeSnapshot\":false}");
+                        + "}}}]}");
     }
 
     private void thenResponseBodyReportsRejectedPid(final String pid) {
@@ -135,6 +141,10 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
         assertNotNull("ConfigurationAdmin has no entry for " + H2_DB_SERVICE_PID, configs);
         assertEquals(1, configs.length);
         assertEquals(Integer.valueOf(expected), configs[0].getProperties().get(POOL_MAX_SIZE_PROPERTY));
+    }
+
+    private void thenNoSnapshotIsTaken() throws Exception {
+        assertEquals(this.snapshotsBeforeUpdate, new TreeSet<>(getConfigurationService().getSnapshots()));
     }
 
     private static Object getCurrentPoolMaxSize() throws Exception {

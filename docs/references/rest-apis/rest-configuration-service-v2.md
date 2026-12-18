@@ -245,7 +245,7 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
     * **403**
       * **description** : Since Kura 5.6.3, the request includes the UserAdmin persistence component configuration and the requesting identity does not hold the `kura.admin` permission. No changes are applied to the system.
     * **500**
-      * **description** : With strict validation enabled, a configuration could not be read or stored: the configurations already applied by the request are restored and the response lists the rejected components. With strict validation disabled, one or more configurations could not be applied: the response contains a message describing the failure of each of them, with the operation id `update`. In case of an unexpected failure, a generic error response will be returned.
+      * **description** : With strict validation enabled, a configuration could not be read or stored, or the snapshot could not be written: the configurations already applied by the request are restored and the response lists the rejected components. With strict validation disabled, one or more configurations could not be applied: the response contains a message describing the failure of each of them, with the operation id `update:$pid`, where `$pid` is the `kura.service.pid` of the component. In case of an unexpected failure, a generic error response will be returned.
       * **response body** :
 
         **Variants**:

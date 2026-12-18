@@ -42,10 +42,10 @@ node {
             dir("kura") {
                 withMaven(jdk: 'adoptopenjdk-hotspot-jdk8-latest', maven: 'apache-maven-3.9.6', publisherStrategy: 'EXPLICIT') {
                     sh "touch /tmp/isJenkins.txt"
-                    sh "mvn -f target-platform/pom.xml clean install -Pno-mirror -Pcheck-exists-plugin"
-                    sh "mvn -f kura/pom.xml clean install -Pcheck-exists-plugin"
-                    sh "mvn -f kura/distrib/pom.xml clean install -DbuildAll"
-                    sh "mvn -f kura/examples/pom.xml clean install -Pcheck-exists-plugin"
+                    sh "mvn -B -f target-platform/pom.xml clean install -Pno-mirror -Pcheck-exists-plugin"
+                    sh "mvn -B -f kura/pom.xml clean install -Pcheck-exists-plugin"
+                    sh "mvn -B -f kura/distrib/pom.xml clean install -DbuildAll"
+                    sh "mvn -B -f kura/examples/pom.xml clean install -Pcheck-exists-plugin"
                 }
             }
         }
@@ -55,7 +55,7 @@ node {
         timeout(time: 2, unit: 'HOURS') {
             dir("kura") {
                 withMaven(jdk: 'adoptopenjdk-hotspot-jdk8-latest', maven: 'apache-maven-3.9.6', publisherStrategy: 'EXPLICIT') {
-                    sh "mvn -f kura/pom.xml pmd:aggregate-pmd-check@en50716"
+                    sh "mvn -B -f kura/pom.xml pmd:aggregate-pmd-check@en50716"
                 }
 
                 archiveArtifacts artifacts: 'kura/target/pmd.xml', allowEmptyArchive: false
@@ -144,7 +144,7 @@ node {
                     withCredentials([string(credentialsId: 'sonarcloud-token', variable: 'SONARCLOUD_TOKEN')]) {
                         withSonarQubeEnv {
                             sh '''
-                                mvn -f kura/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+                                mvn -B -f kura/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
                                     -Dmaven.test.failure.ignore=true \
                                     -Dsonar.organization=eclipse \
                                     -Dsonar.host.url=${SONAR_HOST_URL} \

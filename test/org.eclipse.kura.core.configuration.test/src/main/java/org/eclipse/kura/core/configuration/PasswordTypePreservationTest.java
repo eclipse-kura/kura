@@ -21,13 +21,15 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Constructor;
+import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.Password;
+import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
@@ -331,11 +333,24 @@ public class PasswordTypePreservationTest {
         properties.put(PASSWORD_PROPERTY, passwordValue);
 
         TestUtil.invokePrivate(
-                this.configurationService,
-                "rollbackConfigurationInternal",
-                new Class<?>[] {ComponentConfiguration.class, Optional.class},
+                newSnapshotRollback(),
+                "rollbackConfiguration",
+                new Class<?>[] {ComponentConfiguration.class, Configuration.class, OCD.class},
                 new ComponentConfigurationImpl(PID, null, properties),
-                Optional.of(this.configuration));
+                this.configuration,
+                TestUtil.invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] {String.class}, PID));
+    }
+
+    private Object newSnapshotRollback() throws ReflectiveOperationException {
+        final Class<?> snapshotRollback = Arrays.stream(ConfigurationServiceImpl.class.getDeclaredClasses())
+                .filter(nested -> nested.getSimpleName().equals("SnapshotRollback"))
+                .findFirst()
+                .orElseThrow(() -> new ClassNotFoundException("SnapshotRollback"));
+        final Constructor<?> constructor =
+                snapshotRollback.getDeclaredConstructor(ConfigurationServiceImpl.class, Map.class);
+
+        constructor.setAccessible(true);
+        return constructor.newInstance(this.configurationService, new HashMap<>());
     }
 
     private void whenPasswordIsUpdatedTo(String newSecret) throws Throwable {

@@ -323,11 +323,13 @@ public interface ConfigurationService {
      * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
      * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
      * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
-     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
-     * this call are restored.
+     * reason of each rejection is logged. If a configuration cannot be stored, or the requested snapshot cannot be
+     * written, the configurations already applied by this call are restored and every requested component is reported
+     * as rejected.
      * <br>
      * When strict configuration validation is disabled, the configurations that can be stored are applied and the
-     * others are reported with a {@link org.eclipse.kura.KuraPartialSuccessException}.
+     * others are reported with a {@link KuraPartialConfigurationUpdateException}, which names the
+     * {@code kura.service.pid} of every component that was not updated.
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
      * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
@@ -345,7 +347,7 @@ public interface ConfigurationService {
      * @throws KuraException
      *             if {@code configs}, any entry, its PID or its properties is {@code null}
      *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more components cannot
-     *             be updated ({@link org.eclipse.kura.KuraPartialSuccessException})
+     *             be updated ({@link KuraPartialConfigurationUpdateException})
      */
     public void updateConfigurations(List<ComponentConfiguration> configs) throws KuraException;
 
@@ -372,11 +374,13 @@ public interface ConfigurationService {
      * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
      * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
      * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
-     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
-     * this call are restored.
+     * reason of each rejection is logged. If a configuration cannot be stored, or the requested snapshot cannot be
+     * written, the configurations already applied by this call are restored and every requested component is reported
+     * as rejected.
      * <br>
      * When strict configuration validation is disabled, the configurations that can be stored are applied and the
-     * others are reported with a {@link org.eclipse.kura.KuraPartialSuccessException}.
+     * others are reported with a {@link KuraPartialConfigurationUpdateException}, which names the
+     * {@code kura.service.pid} of every component that was not updated.
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
      * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
@@ -396,7 +400,7 @@ public interface ConfigurationService {
      * @throws KuraException
      *             if {@code configs}, any entry, its PID or its properties is {@code null}
      *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more components cannot
-     *             be updated ({@link org.eclipse.kura.KuraPartialSuccessException})
+     *             be updated ({@link KuraPartialConfigurationUpdateException})
      *
      * @since 1.0.8
      */

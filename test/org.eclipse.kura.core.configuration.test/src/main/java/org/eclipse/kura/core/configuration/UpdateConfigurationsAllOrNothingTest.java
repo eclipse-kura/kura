@@ -38,6 +38,7 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.FrameworkUtil;
@@ -151,6 +152,51 @@ public class UpdateConfigurationsAllOrNothingTest {
     }
 
     @Test
+    public void configurationRefusedByConfigurationAdminRestoresTheComponentsAlreadyUpdated() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenConfigAdminRefusesThePropertiesOf(REQUIRED_PID);
+
+        whenConfigurationsAreUpdated(
+                configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
+                configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
+
+        thenUpdateWasRejectedFor(REQUIRED_PID);
+        thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, INT_DEFAULT);
+        thenNoSnapshotWasWritten();
+    }
+
+    @Test
+    public void snapshotFailureRestoresTheComponentsAndRejectsTheRequest() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenSnapshotWritingFails();
+
+        whenConfigurationsAreUpdated(
+                configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
+                factoryConfiguration(FACTORY_INSTANCE_PID, 7));
+
+        thenUpdateWasRejectedFor(VALIDATED_PID, FACTORY_INSTANCE_PID);
+        thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, INT_DEFAULT);
+        thenFactoryInstanceCountIs(0);
+        thenNoSnapshotWasWritten();
+    }
+
+    @Test
+    public void storageFailureKeepsADeletedFactoryInstanceOutOfTheNextSnapshot() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenFactoryInstanceDeletedWithoutSnapshot(FACTORY_INSTANCE_PID);
+        givenConfigAdminUpdateFailsFor(REQUIRED_PID);
+
+        whenConfigurationsAreUpdated(
+                factoryConfiguration(FACTORY_INSTANCE_PID, 7),
+                configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
+        whenSnapshotIsTaken();
+
+        thenUpdateWasRejectedFor(REQUIRED_PID);
+        thenFactoryInstanceCountIs(0);
+        thenLatestSnapshotDoesNotContain(FACTORY_INSTANCE_PID);
+    }
+
+    @Test
     public void noSnapshotIsTakenWhenItIsNotRequested() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
 
@@ -185,9 +231,24 @@ public class UpdateConfigurationsAllOrNothingTest {
                 configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
                 configuration(UNTRACKED_PID, Collections.singletonMap("key", "value")));
 
-        thenPartialSuccessWasReported();
+        thenPartialUpdateFailedFor(UNTRACKED_PID);
         thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, 8);
         thenOneSnapshotWasWritten();
+    }
+
+    @Test
+    public void configurationRefusedByConfigurationAdminIsReportedWhenValidationIsDisabled() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenConfigurationValidationDisabled();
+        givenConfigAdminRefusesThePropertiesOf(REQUIRED_PID);
+
+        whenConfigurationsAreUpdated(
+                configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")),
+                configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)));
+
+        thenPartialUpdateFailedFor(REQUIRED_PID);
+        thenComponentPropertyEquals(REQUIRED_PID, OPTIONAL_ATTR, OPTIONAL_DEFAULT);
+        thenComponentPropertyEquals(VALIDATED_PID, INT_ATTR, 8);
     }
 
     @Test
@@ -250,6 +311,22 @@ public class UpdateConfigurationsAllOrNothingTest {
         this.isolated.failUpdatesFor(servicePid);
     }
 
+    private void givenConfigAdminRefusesThePropertiesOf(final String servicePid) {
+        this.isolated.rejectUpdatesFor(servicePid);
+    }
+
+    private void givenSnapshotWritingFails() {
+        this.isolated.failSnapshotWriting();
+    }
+
+    private void givenFactoryInstanceDeletedWithoutSnapshot(final String pid) throws Throwable {
+        this.isolated
+                .getService()
+                .createFactoryConfiguration(FACTORY_PID, pid, Collections.singletonMap(INT_ATTR, 7), true);
+        this.isolated.getService().deleteFactoryConfiguration(pid, false);
+        this.snapshotsBefore = new TreeSet<>(this.isolated.getService().getSnapshots());
+    }
+
     private void whenConfigurationsAreUpdated(final ComponentConfiguration... configurations) {
         try {
             this.isolated.getService().updateConfigurations(Arrays.asList(configurations));
@@ -264,6 +341,10 @@ public class UpdateConfigurationsAllOrNothingTest {
         } catch (final Throwable t) {
             this.caught = t;
         }
+    }
+
+    private void whenSnapshotIsTaken() throws KuraException {
+        this.isolated.getService().snapshot();
     }
 
     private void whenNullListIsUpdated() {
@@ -291,10 +372,14 @@ public class UpdateConfigurationsAllOrNothingTest {
         assertEquals(Arrays.asList(pids), ((KuraConfigurationUpdateException) this.caught).getFailedPids());
     }
 
-    private void thenPartialSuccessWasReported() {
+    private void thenPartialUpdateFailedFor(final String... pids) {
         assertTrue(
-                "Expected KuraPartialSuccessException, got " + this.caught,
-                this.caught instanceof KuraPartialSuccessException);
+                "Expected KuraPartialConfigurationUpdateException, got " + this.caught,
+                this.caught instanceof KuraPartialConfigurationUpdateException);
+        assertEquals(Arrays.asList(pids), ((KuraPartialConfigurationUpdateException) this.caught).getFailedPids());
+        assertEquals(
+                pids.length,
+                ((KuraPartialSuccessException) this.caught).getCauses().size());
     }
 
     private void thenRejectionNames(final String text) {
@@ -339,6 +424,15 @@ public class UpdateConfigurationsAllOrNothingTest {
                 .orElse(null);
         assertNotNull("Component " + pid + " missing from snapshot", config);
         assertEquals(expectedValue, config.getConfigurationProperties().get(key));
+    }
+
+    private void thenLatestSnapshotDoesNotContain(final String pid) throws KuraException {
+        final Long latestId = ((TreeSet<Long>) this.isolated.getService().getSnapshots()).last();
+        final List<ComponentConfiguration> snapshot = this.isolated.getService().getSnapshot(latestId);
+
+        assertTrue(
+                "Component " + pid + " found in the snapshot",
+                snapshot.stream().noneMatch(c -> pid.equals(c.getPid())));
     }
 
     private void thenComponentPropertyEquals(final String pid, final String key, final Object expectedValue)

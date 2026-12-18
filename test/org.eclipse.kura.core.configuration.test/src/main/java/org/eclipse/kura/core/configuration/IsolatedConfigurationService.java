@@ -22,6 +22,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,9 +35,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraIOException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.core.testutil.TestUtil;
@@ -63,6 +67,8 @@ final class IsolatedConfigurationService {
     private final Map<String, Configuration> configurations = new ConcurrentHashMap<>();
     private final Map<String, List<Dictionary<String, Object>>> updates = new ConcurrentHashMap<>();
     private final Set<String> failingUpdateServicePids = ConcurrentHashMap.newKeySet();
+    private final Set<String> rejectingUpdateServicePids = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean failingSnapshots = new AtomicBoolean();
     private final Map<String, AtomicInteger> failingLookupAfterCalls = new ConcurrentHashMap<>();
     private final AtomicInteger factoryInstanceCounter = new AtomicInteger();
     private final Path snapshotDirectory;
@@ -168,26 +174,58 @@ final class IsolatedConfigurationService {
         this.failingUpdateServicePids.add(servicePid);
     }
 
+    void storeProperties(final String servicePid, final Map<String, Object> properties) throws IOException {
+        getConfiguration(servicePid, null).update(new Hashtable<>(properties));
+    }
+
+    void rejectUpdatesFor(final String servicePid) {
+        this.rejectingUpdateServicePids.add(servicePid);
+    }
+
+    void failSnapshotWriting() {
+        this.failingSnapshots.set(true);
+    }
+
     void failGetConfigurationAfterCalls(final String servicePid, final int succeedingCalls) {
         this.failingLookupAfterCalls.put(servicePid, new AtomicInteger(succeedingCalls));
     }
 
     void clearFailures() {
         this.failingUpdateServicePids.clear();
+        this.rejectingUpdateServicePids.clear();
+        this.failingSnapshots.set(false);
         this.failingLookupAfterCalls.clear();
     }
 
-    private ConfigurationServiceImpl newService() throws NoSuchFieldException {
+    private ConfigurationServiceImpl newService() throws NoSuchFieldException, KuraException {
         final ConfigurationServiceImpl newService = new ConfigurationServiceImpl();
 
         newService.setMetaTypeService((MetaTypeService) TestUtil.getFieldValue(this.running, "metaTypeService"));
         newService.setCryptoService((CryptoService) TestUtil.getFieldValue(this.running, "cryptoService"));
-        newService.setXmlMarshaller((Marshaller) TestUtil.getFieldValue(this.running, "xmlMarshaller"));
+        newService.setXmlMarshaller(
+                failingWhenRequested((Marshaller) TestUtil.getFieldValue(this.running, "xmlMarshaller")));
         newService.setXmlUnmarshaller((Unmarshaller) TestUtil.getFieldValue(this.running, "xmlUnmarshaller"));
         newService.setSystemService(this.systemService);
         newService.setConfigurationAdmin(this.configurationAdmin);
 
         return newService;
+    }
+
+    private Marshaller failingWhenRequested(final Marshaller marshaller) throws KuraException {
+        final Marshaller result = mock(Marshaller.class, AdditionalAnswers.delegatesTo(marshaller));
+
+        doAnswer(invocation -> {
+                    if (this.failingSnapshots.get()) {
+                        throw new KuraIOException("Simulated snapshot writing failure");
+                    }
+
+                    marshaller.marshal(invocation.getArgument(0), invocation.getArgument(1));
+                    return null;
+                })
+                .when(result)
+                .marshal(any(OutputStream.class), any());
+
+        return result;
     }
 
     private static Dictionary<String, Object> getStoredProperties(final Configuration configuration) {
@@ -236,6 +274,10 @@ final class IsolatedConfigurationService {
         doAnswer(invocation -> {
                     if (this.failingUpdateServicePids.contains(servicePid)) {
                         throw new IOException("Simulated ConfigurationAdmin update failure for " + servicePid);
+                    }
+
+                    if (this.rejectingUpdateServicePids.contains(servicePid)) {
+                        throw new IllegalArgumentException("Simulated unsupported property type for " + servicePid);
                     }
 
                     final Dictionary<String, Object> properties = copy(invocation.getArgument(0));

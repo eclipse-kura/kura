@@ -102,8 +102,7 @@ final class MetatypeValidator {
         final List<KuraException> violations = new ArrayList<>();
 
         for (final AD ad : getAttributeDefinitions(ocd)) {
-            if (ad.isRequired() && ad.getDefault() == null
-                    && (properties == null || properties.get(ad.getId()) == null)) {
+            if (ad.isRequired() && (properties == null || properties.get(ad.getId()) == null)) {
                 violations.add(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, ad.getId()));
             }
         }

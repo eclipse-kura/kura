@@ -14,8 +14,11 @@
 package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.EMPTY_DEFAULT_ATTR;
+import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.EMPTY_INTEGER_DEFAULT_ATTR;
+import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.OUT_OF_RANGE_DEFAULT_ATTR;
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.REQUIRED_ATTR;
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.REQUIRED_FACTORY_PID;
+import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.UNUSABLE_DEFAULT_FACTORY_PID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -84,6 +87,47 @@ public class FactoryCreationRequiredAttributeTest {
         thenNoInstanceExists("batchIncomplete");
     }
 
+
+    @Test
+    public void requiredAttributeWithAnOutOfRangeDefaultLeftOutCreatesNoInstance() throws Exception {
+        givenFactoryWithRequiredAttributesWithUnusableDefaults();
+
+        whenInstanceIsCreated(
+                UNUSABLE_DEFAULT_FACTORY_PID,
+                "outOfRangeLeftOut",
+                Collections.singletonMap(EMPTY_INTEGER_DEFAULT_ATTR, 3));
+
+        thenCreationIsRejectedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+        thenNoInstanceExists("outOfRangeLeftOut");
+    }
+
+    @Test
+    public void requiredIntegerWithAnEmptyDefaultLeftOutCreatesNoInstance() throws Exception {
+        givenFactoryWithRequiredAttributesWithUnusableDefaults();
+
+        whenInstanceIsCreated(
+                UNUSABLE_DEFAULT_FACTORY_PID,
+                "emptyIntegerLeftOut",
+                Collections.singletonMap(OUT_OF_RANGE_DEFAULT_ATTR, 3));
+
+        thenCreationIsRejectedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+        thenNoInstanceExists("emptyIntegerLeftOut");
+    }
+
+    @Test
+    public void requiredAttributesWithUnusableDefaultsPassedCreateTheInstance() throws Exception {
+        givenFactoryWithRequiredAttributesWithUnusableDefaults();
+
+        whenInstanceIsCreated(
+                UNUSABLE_DEFAULT_FACTORY_PID,
+                "unusableDefaultsPassed",
+                properties(OUT_OF_RANGE_DEFAULT_ATTR, 3, EMPTY_INTEGER_DEFAULT_ATTR, 4));
+
+        thenNoExceptionOccurred();
+        thenInstanceReceives("unusableDefaultsPassed", OUT_OF_RANGE_DEFAULT_ATTR, 3);
+        thenInstanceReceives("unusableDefaultsPassed", EMPTY_INTEGER_DEFAULT_ATTR, 4);
+    }
+
     @After
     public void deleteCreatedInstances() throws KuraException {
         for (final String pid : this.createdPids) {
@@ -94,6 +138,14 @@ public class FactoryCreationRequiredAttributeTest {
     }
 
     private void givenFactoryWithARequiredAttributeWithoutDefault() throws Exception {
+        givenTrackedFactory(REQUIRED_FACTORY_PID);
+    }
+
+    private void givenFactoryWithRequiredAttributesWithUnusableDefaults() throws Exception {
+        givenTrackedFactory(UNUSABLE_DEFAULT_FACTORY_PID);
+    }
+
+    private void givenTrackedFactory(final String factoryPid) throws Exception {
         ExternalMetatypeBundle.install(this.bundleContext);
         this.configurationService = WaitUtil.waitForService(ConfigurationService.class);
         this.configurationAdmin = WaitUtil.waitForService(ConfigurationAdmin.class);
@@ -102,16 +154,20 @@ public class FactoryCreationRequiredAttributeTest {
         assertNotNull(this.configurationAdmin);
 
         WaitUtil.waitUntil(
-                REQUIRED_FACTORY_PID + " is not tracked",
-                () -> this.configurationService.getFactoryComponentPids().contains(REQUIRED_FACTORY_PID));
+                factoryPid + " is not tracked",
+                () -> this.configurationService.getFactoryComponentPids().contains(factoryPid));
     }
 
     private void whenInstanceIsCreated(final String pid, final Map<String, Object> properties) {
+        whenInstanceIsCreated(REQUIRED_FACTORY_PID, pid, properties);
+    }
+
+    private void whenInstanceIsCreated(
+            final String factoryPid, final String pid, final Map<String, Object> properties) {
         this.createdPids.add(pid);
 
         try {
-            this.configurationService.createFactoryConfiguration(
-                    REQUIRED_FACTORY_PID, pid, new HashMap<>(properties), false);
+            this.configurationService.createFactoryConfiguration(factoryPid, pid, new HashMap<>(properties), false);
         } catch (final KuraException e) {
             this.occurredException = e;
         }
@@ -157,6 +213,17 @@ public class FactoryCreationRequiredAttributeTest {
             final Map<String, Object> properties = ExternalComponent.getProperties(pid);
             return properties != null && value.equals(properties.get(key));
         });
+    }
+
+
+    private static Map<String, Object> properties(final Object... keysAndValues) {
+        final Map<String, Object> result = new HashMap<>();
+
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            result.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+
+        return result;
     }
 
     private ComponentConfiguration instance(final String pid, final Map<String, Object> properties) {

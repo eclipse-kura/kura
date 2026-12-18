@@ -115,7 +115,7 @@
         </dependency>
         <!-- Allure, reporting the unit tests run by surefire (see maven-surefire-plugin below), and the
              annotations that trace them to their specification. The OSGi integration tests get both from
-             org.eclipse.kura.test.allure instead -->
+             kura-test-annotations-osgi instead -->
         <dependency>
             <groupId>io.qameta.allure</groupId>
             <artifactId>allure-junit4</artifactId>

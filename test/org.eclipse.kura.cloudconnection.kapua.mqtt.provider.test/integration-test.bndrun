@@ -92,7 +92,7 @@
 	org.eclipse.kura.emulator.usb;version='[2.0.0,2.0.1)',\
 	org.eclipse.kura.emulator.watchdog;version='[2.0.0,2.0.1)',\
 	org.eclipse.kura.json.marshaller.unmarshaller.provider;version='[2.0.0,2.0.1)',\
-	org.eclipse.kura.test.allure;version='[6.0.0,6.0.1)',\
+	org.eclipse.kura.test.annotations.osgi;version='[1.1.0,1.1.1)',\
 	org.eclipse.kura.util;version='[2.0.0,2.0.1)',\
 	org.eclipse.kura.util.wire.test;version='[6.0.0,6.0.1)',\
 	org.eclipse.kura.xml.marshaller.unmarshaller.provider;version='[2.0.0,2.0.1)',\

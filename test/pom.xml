@@ -298,7 +298,7 @@
         </dependency>
         <dependency>
             <groupId>org.eclipse.kura</groupId>
-            <artifactId>org.eclipse.kura.test.allure</artifactId>
+            <artifactId>kura-test-annotations-osgi</artifactId>
         </dependency>
         <dependency>
             <groupId>org.eclipse.kura</groupId>
@@ -1094,14 +1094,14 @@
 
         <plugins>
             <plugin>
-                <!-- Every test bundle requires org.eclipse.kura.test.allure, which runs Allure inside OSGi: the
-                     wire lets Allure load the test classes (Eclipse-BuddyPolicy: dependent) even when they do
-                     not use the annotations, to report the suite, the test class and its annotations -->
+                <!-- Every test bundle requires org.eclipse.kura.test.annotations.osgi (kura-test-annotations-osgi),
+                     which runs Allure inside OSGi: the wire lets Allure load the test classes
+                     (Eclipse-BuddyPolicy: dependent) even when they do not use the annotations -->
                 <groupId>biz.aQute.bnd</groupId>
                 <artifactId>bnd-maven-plugin</artifactId>
                 <configuration>
                     <bnd><![CDATA[
-                        Require-Bundle: org.eclipse.kura.test.allure
+                        Require-Bundle: org.eclipse.kura.test.annotations.osgi
                     ]]></bnd>
                 </configuration>
             </plugin>

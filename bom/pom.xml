@@ -69,10 +69,11 @@
         <org.usb4java.version>2.0.0-SNAPSHOT</org.usb4java.version>
         <usb4java-javax.version>2.0.0-SNAPSHOT</usb4java-javax.version>
         <mockito.version>5.21.0</mockito.version>
-        <!-- Allure 3.2.0 or later: the first with the precondition and the expected result that the Java 21
-             variant of kura-test-annotations needs -->
+        <!-- Allure of the unit tests: 3.2.0 or later, the first with the precondition and the expected result
+             that the Java 21 variant of kura-test-annotations needs. The OSGi integration tests use the Allure
+             in kura-test-annotations-osgi -->
         <allure.version>3.2.0</allure.version>
-        <kura-test-annotations.version>1.0.0</kura-test-annotations.version>
+        <kura-test-annotations.version>1.1.0-SNAPSHOT</kura-test-annotations.version>
         <!-- JUnit Platform 1.x: biz.aQute.tester.junit-platform, the tester of the OSGi integration tests,
              imports org.junit.platform.* in [1.10,2) -->
         <junit-platform.version>1.14.5</junit-platform.version>
@@ -971,27 +972,17 @@
             </dependency>
             <dependency>
                 <groupId>io.qameta.allure</groupId>
-                <artifactId>allure-java-commons</artifactId>
-                <version>${allure.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.qameta.allure</groupId>
                 <artifactId>allure-junit4</artifactId>
-                <version>${allure.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.qameta.allure</groupId>
-                <artifactId>allure-junit-platform</artifactId>
-                <version>${allure.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.qameta.allure</groupId>
-                <artifactId>allure-model</artifactId>
                 <version>${allure.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.eclipse.kura</groupId>
                 <artifactId>kura-test-annotations</artifactId>
+                <version>${kura-test-annotations.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.kura</groupId>
+                <artifactId>kura-test-annotations-osgi</artifactId>
                 <version>${kura-test-annotations.version}</version>
             </dependency>
             <dependency>
@@ -1376,11 +1367,6 @@
             <dependency>
                 <groupId>org.eclipse.kura</groupId>
                 <artifactId>org.eclipse.kura.util.wire.test</artifactId>
-                <version>6.0.0-SNAPSHOT</version>
-            </dependency>
-            <dependency>
-                <groupId>org.eclipse.kura</groupId>
-                <artifactId>org.eclipse.kura.test.allure</artifactId>
                 <version>6.0.0-SNAPSHOT</version>
             </dependency>
             <!-- END Kura BOM -->

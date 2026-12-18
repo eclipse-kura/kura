@@ -32,15 +32,16 @@ index: target/index.xml
 -runee: JavaSE-21
 
 # The JUnit Platform tester runs the JUnit 4 tests through the JUnit Vintage engine, and reports them to every
-# org.junit.platform.launcher.TestExecutionListener registered as an OSGi service: org.eclipse.kura.test.allure
-# registers the Allure one, which writes the results of the tests to ${project.build.directory}/allure-results.
+# org.junit.platform.launcher.TestExecutionListener registered as an OSGi service: the Allure one, registered by
+# org.eclipse.kura.test.annotations.osgi (kura-test-annotations-osgi), writes the results of the tests to
+# ${project.build.directory}/allure-results.
 # The default tester, biz.aQute.tester, has no way to add a listener.
 -tester: biz.aQute.tester.junit-platform
 
 -runrequires.tester: \
     osgi.identity;filter:='(osgi.identity=junit-platform-launcher)',\
     osgi.identity;filter:='(osgi.identity=junit-vintage-engine)',\
-    osgi.identity;filter:='(osgi.identity=org.eclipse.kura.test.allure)'
+    osgi.identity;filter:='(osgi.identity=org.eclipse.kura.test.annotations.osgi)'
 
 # Run all integration tests named *Test
 Test-Cases: ${classes;CONCRETE;PUBLIC;NAMED;*Test}

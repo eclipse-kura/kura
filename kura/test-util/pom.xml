@@ -30,7 +30,6 @@
         <module>org.eclipse.kura.util.wire.test</module>
         <module>org.eclipse.kura.core.testutil</module>
         <module>org.eclipse.kura.util.test.driver</module>
-        <module>org.eclipse.kura.test.allure</module>
     </modules>
 
     <properties>

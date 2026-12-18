@@ -298,6 +298,10 @@
         </dependency>
         <dependency>
             <groupId>org.eclipse.kura</groupId>
+            <artifactId>kura-test-annotations-osgi</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.kura</groupId>
             <artifactId>org.eclipse.kura.util.test.driver</artifactId>
         </dependency>
         <dependency>
@@ -876,6 +880,36 @@
             <groupId>org.junit</groupId>
             <artifactId>org.junit</artifactId>
         </dependency>
+        <!-- JUnit Platform and its JUnit 4 engine, for biz.aQute.tester.junit-platform (see integration-test.bnd).
+             The JUnit Jupiter API is needed by the Allure JUnit Platform listener, not by the tests -->
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-commons</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-engine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.vintage</groupId>
+            <artifactId>junit-vintage-engine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.opentest4j</groupId>
+            <artifactId>opentest4j</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apiguardian</groupId>
+            <artifactId>apiguardian-api</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.dropwizard.metrics</groupId>
             <artifactId>metrics-core</artifactId>
@@ -1059,6 +1093,18 @@
         </pluginManagement>
 
         <plugins>
+            <plugin>
+                <!-- Every test bundle requires org.eclipse.kura.test.annotations.osgi (kura-test-annotations-osgi),
+                     which runs Allure inside OSGi: the wire lets Allure load the test classes
+                     (Eclipse-BuddyPolicy: dependent) even when they do not use the annotations -->
+                <groupId>biz.aQute.bnd</groupId>
+                <artifactId>bnd-maven-plugin</artifactId>
+                <configuration>
+                    <bnd><![CDATA[
+                        Require-Bundle: org.eclipse.kura.test.annotations.osgi
+                    ]]></bnd>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-clean-plugin</artifactId>

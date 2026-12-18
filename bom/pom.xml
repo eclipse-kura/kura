@@ -69,6 +69,15 @@
         <org.usb4java.version>2.0.0-SNAPSHOT</org.usb4java.version>
         <usb4java-javax.version>2.0.0-SNAPSHOT</usb4java-javax.version>
         <mockito.version>5.21.0</mockito.version>
+        <!-- Allure of the unit tests: 3.2.0 or later, the first with the precondition and the expected result
+             that the Java 21 variant of kura-test-annotations needs. The OSGi integration tests use the Allure
+             in kura-test-annotations-osgi -->
+        <allure.version>3.2.0</allure.version>
+        <kura-test-annotations.version>1.1.0-SNAPSHOT</kura-test-annotations.version>
+        <!-- JUnit Platform 1.x: biz.aQute.tester.junit-platform, the tester of the OSGi integration tests,
+             imports org.junit.platform.* in [1.10,2) -->
+        <junit-platform.version>1.14.5</junit-platform.version>
+        <junit5.version>5.14.5</junit5.version>
     </properties>
 
     <dependencyManagement>
@@ -960,6 +969,56 @@
                 <groupId>org.objenesis</groupId>
                 <artifactId>objenesis</artifactId>
                 <version>${objenesis.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.qameta.allure</groupId>
+                <artifactId>allure-junit4</artifactId>
+                <version>${allure.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.kura</groupId>
+                <artifactId>kura-test-annotations</artifactId>
+                <version>${kura-test-annotations.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.eclipse.kura</groupId>
+                <artifactId>kura-test-annotations-osgi</artifactId>
+                <version>${kura-test-annotations.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-commons</artifactId>
+                <version>${junit-platform.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-engine</artifactId>
+                <version>${junit-platform.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.platform</groupId>
+                <artifactId>junit-platform-launcher</artifactId>
+                <version>${junit-platform.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter-api</artifactId>
+                <version>${junit5.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.vintage</groupId>
+                <artifactId>junit-vintage-engine</artifactId>
+                <version>${junit5.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.opentest4j</groupId>
+                <artifactId>opentest4j</artifactId>
+                <version>1.3.0</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apiguardian</groupId>
+                <artifactId>apiguardian-api</artifactId>
+                <version>1.1.2</version>
             </dependency>
             <!-- END test dependencies -->
             <!-- START Kura wrapper bundles (target-platform modules) -->

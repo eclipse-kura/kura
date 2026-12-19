@@ -803,7 +803,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     try {
                         updateWithDefaultConfiguration(pid, factoryOCD);
                     } catch (IOException e) {
-                        logger.info("Error seeding updated configuration for pid: {}", pid);
+                        logger.error("Error seeding updated configuration for pid: {}", pid, e);
                     }
                 }
             }

@@ -19,6 +19,7 @@ import static java.util.Objects.requireNonNull;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.lang.reflect.Array;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -272,7 +273,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
 
-        final String servicePid = makeString(reference.getProperty(Constants.SERVICE_PID));
+        final String servicePid = getServicePid(reference);
 
         if (servicePid == null) {
             return;
@@ -289,15 +290,13 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     protected void removeConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
-        final String servicePid = makeString(reference.getProperty(Constants.SERVICE_PID));
-
-        if (servicePid == null) {
+        if (distinctValues(reference.getProperty(Constants.SERVICE_PID)).isEmpty()) {
             return;
         }
 
         final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
 
-        unregisterComponentConfiguration(kuraPid, servicePid);
+        unregisterComponentConfiguration(kuraPid, getServicePid(reference));
     }
 
     protected synchronized void addSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
@@ -308,32 +307,22 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
 
-        final String servicePid = makeString(reference.getProperty(Constants.SERVICE_PID));
-
-        if (servicePid == null) {
-            return;
-        }
-
+        final String servicePid = getServicePid(reference);
         final String factoryPid = makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID));
 
         if (isDeletedFactoryInstance(kuraPid, servicePid, factoryPid)) {
             return;
         }
 
-        registerSelfConfiguringComponent(kuraPid, servicePid);
+        registerSelfConfiguringComponent(kuraPid, servicePid != null ? servicePid : kuraPid);
     }
 
     protected void removeSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
 
-        final String servicePid = makeString(reference.getProperty(Constants.SERVICE_PID));
-
-        if (servicePid == null) {
-            return;
-        }
-
         final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
+        final String servicePid = getServicePid(reference);
 
-        unregisterComponentConfiguration(kuraPid, servicePid);
+        unregisterComponentConfiguration(kuraPid, servicePid != null ? servicePid : kuraPid);
     }
 
     private boolean isDeletedFactoryInstance(final String kuraPid, final String servicePid, final String factoryPid) {
@@ -1865,6 +1854,76 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return names == null ? Collections.emptySet() : new HashSet<>(names);
     }
 
+    private String getServicePid(final ServiceReference<?> reference) {
+        final Set<String> servicePids = distinctValues(reference.getProperty(Constants.SERVICE_PID));
+
+        if (servicePids.size() > 1) {
+            servicePids.remove(makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID)));
+        }
+
+        if (servicePids.size() > 1) {
+            final Set<String> configurationPids = getConfigurationPids();
+            configurationPids.retainAll(servicePids);
+
+            if (configurationPids.size() == 1) {
+                return configurationPids.iterator().next();
+            }
+        }
+
+        return singleValue(servicePids);
+    }
+
+    private Set<String> getConfigurationPids() {
+        final Set<String> configurationPids = new HashSet<>();
+
+        if (this.configurationAdmin == null) {
+            return configurationPids;
+        }
+
+        try {
+            final Configuration[] configurations = this.configurationAdmin.listConfigurations(null);
+
+            if (configurations != null) {
+                Arrays.stream(configurations).map(Configuration::getPid).forEach(configurationPids::add);
+            }
+        } catch (final IOException | InvalidSyntaxException e) {
+            logger.warn("Failed to list the configurations", e);
+        }
+
+        return configurationPids;
+    }
+
+    private static Set<String> distinctValues(Object value) {
+        final Set<String> values = new LinkedHashSet<>();
+
+        if (value instanceof Collection) {
+            ((Collection<?>) value).stream().filter(Objects::nonNull).map(Object::toString).forEach(values::add);
+        } else if (value != null && value.getClass().isArray()) {
+            for (int i = 0; i < Array.getLength(value); i++) {
+                final Object element = Array.get(value, i);
+                if (element != null) {
+                    values.add(element.toString());
+                }
+            }
+        } else if (value != null) {
+            values.add(value.toString());
+        }
+
+        return values;
+    }
+
+    private static String singleValue(Set<String> values) {
+        if (values.size() == 1) {
+            return values.iterator().next();
+        }
+
+        if (!values.isEmpty()) {
+            logger.warn("Expected a single property value, found {}. Ignoring it.", values);
+        }
+
+        return null;
+    }
+
     /**
      * Convert property value to string
      *
@@ -1873,13 +1932,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
      * @return the string property value, or {@code null}
      */
     private static String makeString(Object value) {
-        if (value == null) {
-            return null;
-        }
-        if (value instanceof String) {
-            return (String) value;
-        }
-        return value.toString();
+        return singleValue(distinctValues(value));
     }
 
     @Override

@@ -21,8 +21,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Constructor;
-import java.util.Arrays;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Map;
@@ -276,7 +274,8 @@ public class PasswordTypePreservationTest {
     }
 
     private void givenNoRegisteredMetatype() throws Throwable {
-        TestUtil.setFieldValue(this.configurationService, "ocds", new HashMap<String, Tocd>());
+        TestUtil.setFieldValue(
+                TestUtil.getFieldValue(this.configurationService, "catalog"), "ocds", new HashMap<String, Tocd>());
     }
 
     private void givenRegisteredMetatype(String propertyName, Tscalar type) throws Throwable {
@@ -293,13 +292,13 @@ public class PasswordTypePreservationTest {
 
         Map<String, Tocd> ocds = new HashMap<>();
         ocds.put(FACTORY_PID, ocd);
-        TestUtil.setFieldValue(this.configurationService, "ocds", ocds);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(this.configurationService, "catalog"), "ocds", ocds);
     }
 
     private void givenRegisteredMetatypeWithoutThePasswordAttributeDefinition() throws Throwable {
         Map<String, Tocd> ocds = new HashMap<>();
         ocds.put(FACTORY_PID, ocdWithoutThePasswordAttributeDefinition());
-        TestUtil.setFieldValue(this.configurationService, "ocds", ocds);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(this.configurationService, "catalog"), "ocds", ocds);
     }
 
     private Tocd ocdWithoutThePasswordAttributeDefinition() {
@@ -341,16 +340,14 @@ public class PasswordTypePreservationTest {
                 TestUtil.invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] {String.class}, PID));
     }
 
-    private Object newSnapshotRollback() throws ReflectiveOperationException {
-        final Class<?> snapshotRollback = Arrays.stream(ConfigurationServiceImpl.class.getDeclaredClasses())
-                .filter(nested -> nested.getSimpleName().equals("SnapshotRollback"))
-                .findFirst()
-                .orElseThrow(() -> new ClassNotFoundException("SnapshotRollback"));
-        final Constructor<?> constructor =
-                snapshotRollback.getDeclaredConstructor(ConfigurationServiceImpl.class, Map.class);
-
-        constructor.setAccessible(true);
-        return constructor.newInstance(this.configurationService, new HashMap<>());
+    private SnapshotRollback newSnapshotRollback() throws NoSuchFieldException {
+        return new SnapshotRollback(
+                this.configurationService,
+                (ConfigurationAdmin) TestUtil.getFieldValue(this.configurationService, "configurationAdmin"),
+                (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
+                (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),
+                ValidationPolicy.STRICT,
+                new HashMap<>());
     }
 
     private void whenPasswordIsUpdatedTo(String newSecret) throws Throwable {

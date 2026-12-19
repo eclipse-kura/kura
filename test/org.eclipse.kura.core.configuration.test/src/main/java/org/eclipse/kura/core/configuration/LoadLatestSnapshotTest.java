@@ -168,8 +168,8 @@ public class LoadLatestSnapshotTest {
     @SuppressWarnings("unchecked")
     private void whenLatestSnapshotIsLoaded() {
         try {
-            this.loadedConfigurations = (List<ComponentConfiguration>)
-                    TestUtil.invokePrivate(this.configurationService, "loadLatestSnapshotConfigurations");
+            this.loadedConfigurations = (List<ComponentConfiguration>) TestUtil.invokePrivate(
+                    TestUtil.getFieldValue(this.configurationService, "snapshotStore"), "loadLatest");
         } catch (Throwable e) {
             this.occurredException = e;
         }

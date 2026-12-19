@@ -1553,6 +1553,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         } else if (this.servicePidByPid.containsKey(pid)) {
             logger.info("Factory configuration {} is already tracked, not recreating it", pid);
         } else {
+            logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
             try {
                 requireNewPid(pid);
                 createFactoryInstance(factoryPid, pid, mergeWithFactoryDefaults(factoryPid, props));

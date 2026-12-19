@@ -94,6 +94,29 @@ public class SelfConfiguringComponentRegistrationTest {
     }
 
     @Test
+    public void selfConfiguringComponentAddedTwiceKeepsItsFirstServicePid() throws Throwable {
+        givenConfigurationService();
+        givenSelfConfiguringComponentReference(KURA_PID, SERVICE_PID);
+        givenTrackedSelfConfiguringComponent();
+        givenSelfConfiguringComponentReference(KURA_PID, "aDifferentServicePid");
+
+        whenSelfConfiguringComponentIsAdded();
+
+        thenServicePidOf(KURA_PID, SERVICE_PID);
+    }
+
+    @Test
+    public void selfConfiguringFactoryInstanceWhoseConfigurationIsDeletedIsNotTracked() throws Throwable {
+        givenConfigurationService();
+        givenSelfConfiguringComponentReference(KURA_PID, SERVICE_PID);
+        givenFactoryPidOfTheSelfConfiguringComponent("org.eclipse.kura.test.SelfConfiguringFactory");
+
+        whenSelfConfiguringComponentIsAdded();
+
+        thenNoPidIsTracked();
+    }
+
+    @Test
     public void duplicatedServicePidIsReducedToASingleValue() throws Throwable {
         givenConfigurationService();
         givenConfigurableComponentReference(CONFIGURABLE_KURA_PID, Arrays.asList(SERVICE_PID, SERVICE_PID));
@@ -157,6 +180,11 @@ public class SelfConfiguringComponentRegistrationTest {
         when(this.selfConfiguringReference.getProperty(ConfigurationService.KURA_SERVICE_PID))
                 .thenReturn(kuraPid);
         when(this.selfConfiguringReference.getProperty(Constants.SERVICE_PID)).thenReturn(servicePid);
+    }
+
+    private void givenFactoryPidOfTheSelfConfiguringComponent(String factoryPid) {
+        when(this.selfConfiguringReference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID))
+                .thenReturn(factoryPid);
     }
 
     @SuppressWarnings("unchecked")

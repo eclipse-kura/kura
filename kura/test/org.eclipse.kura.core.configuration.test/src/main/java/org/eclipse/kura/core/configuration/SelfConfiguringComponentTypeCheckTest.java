@@ -16,6 +16,8 @@ package org.eclipse.kura.core.configuration;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,6 +26,7 @@ import java.util.Map;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
+import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
@@ -86,6 +89,25 @@ public class SelfConfiguringComponentTypeCheckTest {
     }
 
     @Test
+    public void configurationWithAValueOfAnUnsupportedClassIsNotReported() throws Throwable {
+        givenSelfConfiguringComponentReturning(
+                definition(), properties(INT_ATTR, new StringBuilder("5"), STRING_ATTR, "value"));
+
+        whenTheComponentConfigurationIsRequested();
+
+        thenNoConfigurationIsReported();
+    }
+
+    @Test
+    public void configurationWhoseDefinitionHasNoAttributeListIsReported() throws Throwable {
+        givenSelfConfiguringComponentReturning(definitionWithoutAttributeList(), properties(INT_ATTR, 5));
+
+        whenTheComponentConfigurationIsRequested();
+
+        thenTheConfigurationIsReported();
+    }
+
+    @Test
     public void configurationWithoutADefinitionIsNotReported() throws Throwable {
         givenSelfConfiguringComponentReturning(null, properties(INT_ATTR, 5));
 
@@ -125,12 +147,16 @@ public class SelfConfiguringComponentTypeCheckTest {
         }
     }
 
-    private void givenSelfConfiguringComponentReturning(final Tocd ocd, final Map<String, Object> properties)
+    private void givenSelfConfiguringComponentReturning(final OCD ocd, final Map<String, Object> properties)
             throws Throwable {
         final Hashtable<String, Object> serviceProperties = new Hashtable<>();
         serviceProperties.put(ConfigurationService.KURA_SERVICE_PID, PID);
         serviceProperties.put(Constants.SERVICE_PID, PID);
-        final SelfConfiguringComponent component = () -> new ComponentConfigurationImpl(PID, ocd, properties);
+        final ComponentConfiguration configuration = mock(ComponentConfiguration.class);
+        when(configuration.getPid()).thenReturn(PID);
+        when(configuration.getDefinition()).thenReturn(ocd);
+        when(configuration.getConfigurationProperties()).thenReturn(properties);
+        final SelfConfiguringComponent component = () -> configuration;
         this.registration =
                 this.bundleContext.registerService(SelfConfiguringComponent.class, component, serviceProperties);
 
@@ -167,6 +193,13 @@ public class SelfConfiguringComponentTypeCheckTest {
         ocd.setId(PID);
         ocd.addAD(attribute(INT_ATTR, Tscalar.INTEGER, 0));
         ocd.addAD(attribute(STRING_ATTR, Tscalar.STRING, 10));
+        return ocd;
+    }
+
+    private static OCD definitionWithoutAttributeList() {
+        final OCD ocd = mock(OCD.class);
+        when(ocd.getId()).thenReturn(PID);
+        when(ocd.getAD()).thenReturn(null);
         return ocd;
     }
 

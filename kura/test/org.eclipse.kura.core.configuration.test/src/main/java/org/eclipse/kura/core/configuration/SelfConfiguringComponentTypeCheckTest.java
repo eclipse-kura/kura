@@ -86,12 +86,32 @@ public class SelfConfiguringComponentTypeCheckTest {
     }
 
     @Test
-    public void configurationWithoutADefinitionIsReported() throws Throwable {
+    public void configurationWithoutADefinitionIsNotReported() throws Throwable {
         givenSelfConfiguringComponentReturning(null, properties(INT_ATTR, 5));
 
         whenTheComponentConfigurationIsRequested();
 
+        thenNoConfigurationIsReported();
+    }
+
+    @Test
+    public void configurationWithoutADefinitionIsReportedWithValidationDisabled() throws Throwable {
+        givenSelfConfiguringComponentReturning(null, properties(INT_ATTR, 5));
+        givenValidationDisabled();
+
+        whenTheComponentConfigurationIsRequested();
+
         thenTheConfigurationIsReported();
+    }
+
+    @Test
+    public void configurationWithAValueOfTheWrongTypeIsNotReportedWithValidationDisabled() throws Throwable {
+        givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
+        givenValidationDisabled();
+
+        whenTheComponentConfigurationIsRequested();
+
+        thenNoConfigurationIsReported();
     }
 
     @After
@@ -118,6 +138,10 @@ public class SelfConfiguringComponentTypeCheckTest {
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
         this.isolated.getService().registerSelfConfiguringComponent(PID, PID);
+    }
+
+    private void givenValidationDisabled() {
+        this.isolated.setConfigurationValidationEnabled(false);
     }
 
     private void whenTheComponentConfigurationIsRequested() throws Exception {

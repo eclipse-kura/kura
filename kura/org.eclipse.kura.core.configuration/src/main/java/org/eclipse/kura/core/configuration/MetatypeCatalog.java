@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 
 final class MetatypeCatalog {
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(MetatypeCatalog.class);
 
     private final Map<String, Tocd> ocds = new HashMap<>();
     private final Map<String, String> ocdRevisions = new HashMap<>();

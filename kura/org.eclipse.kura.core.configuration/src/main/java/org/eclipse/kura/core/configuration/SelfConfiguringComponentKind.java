@@ -41,7 +41,7 @@ final class SelfConfiguringComponentKind extends ComponentKind {
     private static final String GETTING_CONFIGURATION_ERROR =
             "Error getting Configuration for component: {}. Ignoring it.";
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(SelfConfiguringComponentKind.class);
 
     private final ConfigurationServiceImpl service;
 

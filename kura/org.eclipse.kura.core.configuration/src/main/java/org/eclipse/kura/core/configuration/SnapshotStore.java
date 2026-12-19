@@ -59,7 +59,7 @@ final class SnapshotStore {
         <T> T unmarshal(InputStream input, Class<T> clazz) throws KuraException;
     }
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(SnapshotStore.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
     private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
             Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));

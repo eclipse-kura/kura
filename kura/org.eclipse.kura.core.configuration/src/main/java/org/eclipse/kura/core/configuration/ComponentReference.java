@@ -27,7 +27,7 @@ import org.slf4j.LoggerFactory;
 
 final class ComponentReference {
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(ComponentReference.class);
 
     private final ServiceReference<?> reference;
     private final ConfigurationAdminGateway configurations;

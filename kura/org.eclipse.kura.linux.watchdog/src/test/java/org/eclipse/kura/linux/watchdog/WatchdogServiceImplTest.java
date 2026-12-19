@@ -1147,7 +1147,7 @@ public class WatchdogServiceImplTest {
     }
 
     private void thenNoRebootRequestedAfterGracePeriod() throws InterruptedException {
-        Thread.sleep(this.unavailableDeviceSvc.getGracePeriod() * 2);
+        Thread.sleep(this.unavailableDeviceSvc.getDeviceGracePeriod() * 2);
         thenRebootRequests(0);
     }
 
@@ -1671,7 +1671,7 @@ public class WatchdogServiceImplTest {
         }
 
         @Override
-        protected long getGracePeriod() {
+        protected long getDeviceGracePeriod() {
             return this.gracePeriodMs;
         }
 

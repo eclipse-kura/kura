@@ -50,7 +50,8 @@ public interface WatchdogBackend {
      * Called once when the service is deactivated, after the last tick. Unlike a configuration that disables the
      * watchdog, this does not turn the supervision off, so that the system is reset if Kura does not start again: the
      * direct backend closes the device without disarming it, the systemd backend raises the service watchdog timeout
-     * to the grace period. A backend that is not active does nothing.
+     * to 5 minutes. If the watchdog must no longer be refreshed after a reboot request, its timeout is left running.
+     * A backend that is not active does nothing.
      */
     public void deactivate();
 

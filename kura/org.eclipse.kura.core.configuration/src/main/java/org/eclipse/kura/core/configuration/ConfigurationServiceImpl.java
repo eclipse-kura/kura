@@ -1604,26 +1604,39 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // Unmarshall
         logger.info("Loading init configurations from: {}...", lastestID);
 
-        List<ComponentConfiguration> configs = Collections.emptyList();
         try {
-            configs = loadEncryptedSnapshotFileContent(lastestID).getConfigurations();
+            return loadSnapshotConfigurations(lastestID);
         } catch (Exception e) {
             if (isUnreadableSnapshot(e)) {
                 logger.warn("Unable to load snapshot {}", lastestID, e);
                 return Collections.emptyList();
             }
             logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
-            try {
-                if (allSnapshotsAreUnencrypted()) {
-                    encryptPlainSnapshots();
-                    configs = loadLatestSnapshotConfigurations();
-                }
-            } catch (Exception ex) {
-                throw new KuraIOException(ex);
-            }
         }
 
-        return configs;
+        try {
+            if (!allSnapshotsAreUnencrypted()) {
+                return Collections.emptyList();
+            }
+            encryptPlainSnapshots();
+        } catch (Exception ex) {
+            throw new KuraIOException(ex);
+        }
+
+        try {
+            return loadSnapshotConfigurations(lastestID);
+        } catch (Exception e) {
+            logger.warn("Unable to load snapshot {} after encrypting the plain snapshots", lastestID, e);
+            return Collections.emptyList();
+        }
+    }
+
+    private List<ComponentConfiguration> loadSnapshotConfigurations(long snapshotID) throws KuraException {
+        XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(snapshotID);
+        if (xmlConfigs.getConfigurations() == null) {
+            return Collections.emptyList();
+        }
+        return xmlConfigs.getConfigurations();
     }
 
     @SuppressWarnings("java:S6201")

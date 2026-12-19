@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2011, 2020 Eurotech and/or its affiliates and others
+ * Copyright (c) 2011, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -47,6 +47,7 @@ public class SystemServiceTest {
     private static CommandExecutorService executorService = null;
     private static CountDownLatch dependencyLatch = new CountDownLatch(2);    // initialize with number of dependencies
     private boolean onCloudbees = false;
+    private boolean configurationValidationEnabled;
 
     @BeforeClass
     public static void setUp() {
@@ -350,6 +351,21 @@ public class SystemServiceTest {
     @Test
     public void shouldGetDefaultLogManagerProperty() {
         assertFalse(systemService.getDefaultLogManager().isPresent());
+    }
+
+    @Test
+    public void shouldEnableConfigurationValidationByDefault() {
+        whenConfigurationValidationFlagIsRead();
+
+        thenConfigurationValidationIsEnabled();
+    }
+
+    private void whenConfigurationValidationFlagIsRead() {
+        this.configurationValidationEnabled = systemService.isConfigurationValidationEnabled();
+    }
+
+    private void thenConfigurationValidationIsEnabled() {
+        assertTrue(this.configurationValidationEnabled);
     }
 
 }

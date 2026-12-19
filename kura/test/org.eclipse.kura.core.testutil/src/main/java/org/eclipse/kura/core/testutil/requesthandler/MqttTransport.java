@@ -14,7 +14,6 @@
 package org.eclipse.kura.core.testutil.requesthandler;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -94,8 +93,9 @@ public class MqttTransport implements Transport {
             ServiceUtil.updateComponentConfiguration(configurationService, SIMPLE_ARTEMIS_BROKER_SERVICE_PID,
                     brokerProperties).get(30, TimeUnit.SECONDS);
 
-            final Map<String, Object> cloudServiceProperties = Collections.singletonMap("payload.encoding",
-                    "simple-json");
+            final Map<String, Object> cloudServiceProperties = new HashMap<>();
+            cloudServiceProperties.put("payload.encoding", "simple-json");
+            cloudServiceProperties.put("device.display-name", "device-name");
 
             ServiceUtil.updateComponentConfiguration(configurationService, DEFAULT_CLOUD_SERVICE_PID,
                     cloudServiceProperties).get(30, TimeUnit.SECONDS);

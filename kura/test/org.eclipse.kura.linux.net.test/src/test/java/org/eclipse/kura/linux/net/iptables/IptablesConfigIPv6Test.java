@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2025 Eurotech and/or its affiliates and others
+ * Copyright (c) 2025, 2026 Eurotech and/or its affiliates and others
  * 
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -26,10 +26,12 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.eclipse.kura.KuraIOException;
@@ -111,6 +113,21 @@ public class IptablesConfigIPv6Test extends FirewallTestUtils {
     private static final String SOURCE_RESTRICTION_REGEX = ".*-s\\s+[^\\s]+.*";
 
     @Test
+    public void shouldRestoreOnlyTheRulesThatOpenAPort() throws IOException {
+        givenIPv6ConfigFileHolding(
+                "*filter",
+                "-A input-kura -p tcp -s ::/0 -i eth0 --dport 22 -j ACCEPT",
+                "-A input-kura -s fe80::/10 -p ipv6-icmp -m ipv6-icmp --icmpv6-type 141 -j ACCEPT",
+                "-A input-kura -s fe80::/10 -p ipv6-icmp -m ipv6-icmp --icmpv6-type 148 -j ACCEPT",
+                "COMMIT");
+
+        whenRestoreIsCalled();
+
+        thenNoExceptionOccurred();
+        thenRestoredLocalRuleProtocolsAre("tcp");
+    }
+
+    @Test
     public void shouldSaveIPv6IcmpRulesWhenIcmpAllowed() {
         givenIptablesConfigWithIcmpAllowed(true);
 
@@ -185,6 +202,17 @@ public class IptablesConfigIPv6Test extends FirewallTestUtils {
     }
 
     // Given methods
+    private void givenIPv6ConfigFileHolding(final String... lines) throws IOException {
+        this.iptablesConfig = new IptablesConfigIPv6() {
+
+            @Override
+            public String getFirewallConfigFileName() {
+                return getFirewallConfigTmpFileName();
+            }
+        };
+        Files.write(Paths.get(this.iptablesConfig.getFirewallConfigTmpFileName()), String.join("\n", lines).getBytes());
+    }
+
     private void givenIptablesConfigWithIcmpAllowed(boolean allowIcmp) {
         this.allowIcmp = allowIcmp;
         this.iptablesConfig = new IptablesConfigIPv6(new LinkedHashSet<>(), new LinkedHashSet<>(),
@@ -219,7 +247,22 @@ public class IptablesConfigIPv6Test extends FirewallTestUtils {
         }
     }
 
+    private void whenRestoreIsCalled() {
+        try {
+            this.iptablesConfig.restore();
+        } catch (Exception e) {
+            this.occurredException = e;
+        } finally {
+            new File(this.iptablesConfig.getFirewallConfigTmpFileName()).delete();
+        }
+    }
+
     // Then methods
+    private void thenRestoredLocalRuleProtocolsAre(final String... protocols) {
+        assertEquals(Arrays.asList(protocols), this.iptablesConfig.getLocalRules().stream().map(LocalRule::getProtocol)
+                .collect(Collectors.toList()));
+    }
+
     private void thenIPv6IcmpRulesAreGenerated() {
         this.foundRules = new HashSet<>();
         try (Stream<String> lines = Files.lines(Paths.get(this.iptablesConfig.getFirewallConfigTmpFileName()))) {

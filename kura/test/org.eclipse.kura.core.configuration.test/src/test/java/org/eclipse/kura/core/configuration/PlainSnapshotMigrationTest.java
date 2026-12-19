@@ -164,7 +164,8 @@ public class PlainSnapshotMigrationTest {
 
     private void whenLatestSnapshotConfigurationsAreLoaded() {
         try {
-            this.result = TestUtil.invokePrivate(this.configurationService, "loadLatestSnapshotConfigurations");
+            this.result = TestUtil
+                    .invokePrivate(TestUtil.getFieldValue(this.configurationService, "snapshotStore"), "loadLatest");
         } catch (Throwable t) {
             this.failure = Optional.of(t);
         }

@@ -20,6 +20,7 @@ public final class FileUploadErrors {
 
     private static final String SIZE_LIMIT_EXCEEDED_PREFIX = "UPLOAD_SIZE_LIMIT_EXCEEDED:";
     private static final String UPLOAD_ALREADY_IN_PROGRESS = "UPLOAD_ALREADY_IN_PROGRESS";
+    private static final String SNAPSHOT_NOT_APPLIED_PREFIX = "SNAPSHOT_NOT_APPLIED:";
 
     private FileUploadErrors() {
     }
@@ -30,6 +31,27 @@ public final class FileUploadErrors {
 
     public static String uploadAlreadyInProgress() {
         return UPLOAD_ALREADY_IN_PROGRESS;
+    }
+
+    public static String snapshotNotApplied(final String reason) {
+        return SNAPSHOT_NOT_APPLIED_PREFIX + reason;
+    }
+
+    /**
+     * Returns the reason why the uploaded snapshot was not applied, or null if the response does not report it. The
+     * FileServlet escapes the reason as HTML, the escaping is reverted here.
+     */
+    public static String parseSnapshotNotApplied(final String response) {
+        if (response == null) {
+            return null;
+        }
+
+        final int start = response.indexOf(SNAPSHOT_NOT_APPLIED_PREFIX);
+        if (start == -1) {
+            return null;
+        }
+
+        return GwtSafeHtmlUtils.htmlUnescape(response.substring(start + SNAPSHOT_NOT_APPLIED_PREFIX.length()).trim());
     }
 
     /**

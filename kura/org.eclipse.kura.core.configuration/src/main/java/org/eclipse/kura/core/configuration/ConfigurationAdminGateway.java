@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
 
 final class ConfigurationAdminGateway {
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(ConfigurationAdminGateway.class);
 
     private final Supplier<ConfigurationAdmin> configurationAdmin;
     private final ComponentRegistry registry;

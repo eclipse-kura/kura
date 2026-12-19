@@ -74,7 +74,7 @@ enum ValidationPolicy {
         }
     };
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(ValidationPolicy.class);
     private static final String STORED_MISMATCH_MESSAGE =
             "Stored configuration of component {} does not match its updated metatype and is kept, update it with "
                     + "valid values: {}";

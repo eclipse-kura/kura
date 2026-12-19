@@ -1375,7 +1375,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         final OCD ocd = cc.getDefinition();
-        if (ocd == null || ocd.getAD() == null) {
+        if (ocd == null) {
+            if (!isConfigurationValidationEnabled()) {
+                return true;
+            }
+            logger.error(
+                    "Configuration of SelfConfiguringComponent with pid: {} has no definition to validate it. Ignoring it.",
+                    pid);
+            return false;
+        }
+        if (ocd.getAD() == null) {
             return true;
         }
 

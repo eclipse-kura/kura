@@ -84,6 +84,17 @@ public class LoadLatestSnapshotTest {
         thenSnapshotsEncryptedOnce();
     }
 
+    @Test
+    public void reportsAnErrorWhenThePlainSnapshotsCannotBeEncrypted() throws Exception {
+        givenPlainSnapshotOnDisk();
+        givenCryptoServiceUnableToEncrypt();
+
+        whenLatestSnapshotIsLoaded();
+
+        thenAKuraExceptionOccurred();
+        thenSnapshotOnDiskIs(PLAIN_SNAPSHOT);
+    }
+
     @After
     public void tearDown() throws IOException {
         if (this.snapshotsDirectory != null) {
@@ -147,6 +158,13 @@ public class LoadLatestSnapshotTest {
                 .thenThrow(new IllegalArgumentException("Illegal base64 character 70"));
     }
 
+    private void givenCryptoServiceUnableToEncrypt() throws KuraException {
+        when(this.cryptoService.aesEncryptingStream(any(OutputStream.class)))
+                .thenThrow(new KuraException(KuraErrorCode.ENCODE_ERROR));
+        when(this.cryptoService.aesDecryptingStream(any(InputStream.class)))
+                .thenThrow(new IllegalArgumentException("Illegal base64 character 70"));
+    }
+
     @SuppressWarnings("unchecked")
     private void whenLatestSnapshotIsLoaded() {
         try {
@@ -159,6 +177,10 @@ public class LoadLatestSnapshotTest {
 
     private void thenNoExceptionOccurred() {
         assertNull(this.occurredException);
+    }
+
+    private void thenAKuraExceptionOccurred() {
+        assertTrue("unexpected exception " + this.occurredException, this.occurredException instanceof KuraException);
     }
 
     private void thenLoadedConfigurationPidsAre(String... expectedPids) {

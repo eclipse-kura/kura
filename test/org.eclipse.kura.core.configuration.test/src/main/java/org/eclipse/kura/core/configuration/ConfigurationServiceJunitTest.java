@@ -1378,7 +1378,7 @@ public class ConfigurationServiceJunitTest {
     }
 
     @Test
-    public void testLoadLatestSnapshotConfigurationsRecursiveAfterEncryption() throws Throwable {
+    public void testLoadLatestSnapshotConfigurationsRetriedOnceAfterEncryption() throws Throwable {
         // test scenario where latest snapshot is not encrypted and all snapshots are encrypted before being loaded
 
         final Set<Long> snapshotList = new TreeSet<>();
@@ -1427,8 +1427,8 @@ public class ConfigurationServiceJunitTest {
 
         assertTrue("xml config empty", result.isEmpty());
 
-        assertEquals("call snapshots", 4, calls[0]);
-        assertEquals("call load xml", 3, calls[1]);
+        assertEquals("call snapshots", 3, calls[0]);
+        assertEquals("call load xml", 4, calls[1]);
     }
 
     @Test

@@ -16,18 +16,11 @@ package org.eclipse.kura.core.configuration;
 
 import static java.util.Objects.requireNonNull;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Array;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
@@ -41,18 +34,11 @@ import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.SortedSet;
-import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraIOException;
-import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
@@ -106,12 +92,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             "Error getting Configuration for component: {}. Ignoring it.";
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
-    private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
-    private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
-            Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
-
-    private final Set<String> reportedInvalidDefaults = ConcurrentHashMap.newKeySet();
-
     private ComponentContext ctx;
     private BundleContext bundleContext;
 
@@ -127,34 +107,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private Marshaller xmlMarshaller;
     private Unmarshaller xmlUnmarshaller;
     protected EventAdmin eventAdmin;
-    private AtomicFileWriter snapshotWriter = new AtomicFileWriter();
 
-    // contains all the PIDs (aka kura.service.pid) - both of configurable and self
-    // configuring components
-    private final Set<String> allActivatedPids;
-
-    // contains the self configuring components ONLY!
-    private final Set<String> activatedSelfConfigComponents;
-
-    // maps either service.pid or service.factoryPid to the related OCD
-    private final Map<String, Tocd> ocds;
-    private final Map<String, String> ocdRevisions = new HashMap<>();
-
-    // maps the service.factoryPid of all Factory Components to the bundle that provides their metatype
-    private final Map<String, Bundle> factoryProviders;
-
-    // maps the kura.service.pid to the associated service.factoryPid
-    private final Map<String, String> factoryPidByPid;
-
-    // contains all the pids (kura.service.pid) which have to be deleted
-    private final Set<String> pendingDeletePids;
-
-    // maps the kura.service.pid to the associated service.pid
-    private final Map<String, String> servicePidByPid;
-
-    // maps the kura.service.pid to the names of the properties known to be passwords, used to restore their type
-    // while the metatype of the component has not been tracked yet
-    private final Map<String, Set<String>> passwordPropertiesByPid;
+    private final ComponentRegistry registry = new ComponentRegistry();
+    private final MetatypeCatalog catalog = new MetatypeCatalog();
+    private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost());
 
     // ----------------------------------------------------------------
     //
@@ -211,18 +167,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     void setSnapshotWriter(final AtomicFileWriter snapshotWriter) {
-        this.snapshotWriter = snapshotWriter;
-    }
-
-    public ConfigurationServiceImpl() {
-        this.allActivatedPids = new HashSet<>();
-        this.activatedSelfConfigComponents = new HashSet<>();
-        this.pendingDeletePids = new HashSet<>();
-        this.ocds = new HashMap<>();
-        this.factoryProviders = new HashMap<>();
-        this.factoryPidByPid = new HashMap<>();
-        this.servicePidByPid = new HashMap<>();
-        this.passwordPropertiesByPid = new HashMap<>();
+        this.snapshotStore.setWriter(snapshotWriter);
     }
 
     // ----------------------------------------------------------------
@@ -246,7 +191,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     SystemService.KEY_KURA_CONFIGURATION_VALIDATION);
         }
 
-        deleteStaleTempSnapshots();
+        this.snapshotStore.deleteStaleTempFiles();
 
         // Load the latest snapshot and push it to ConfigurationAdmin
         try {
@@ -267,19 +212,20 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             unbind = "removeConfigurableComponent")
     protected synchronized void addConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
-        final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
+        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final String kuraPid = component.kuraPid();
 
-        if (this.allActivatedPids.contains(kuraPid)) {
+        if (this.registry.isTracked(kuraPid)) {
             return;
         }
 
-        final String servicePid = getServicePid(reference);
+        final String servicePid = component.servicePid();
 
         if (servicePid == null) {
             return;
         }
 
-        final String factoryPid = makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID));
+        final String factoryPid = component.factoryPid();
 
         if (isDeletedFactoryInstance(kuraPid, servicePid, factoryPid)) {
             return;
@@ -290,13 +236,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     protected void removeConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
-        if (distinctValues(reference.getProperty(Constants.SERVICE_PID)).isEmpty()) {
+        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+
+        if (!component.hasServicePid()) {
             return;
         }
 
-        final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
+        final String kuraPid = component.kuraPid();
 
-        unregisterComponentConfiguration(kuraPid, getServicePid(reference));
+        unregisterComponentConfiguration(kuraPid, component.servicePid());
     }
 
     @Reference(
@@ -308,14 +256,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     protected synchronized void addSelfConfiguringComponent(
             final ServiceReference<SelfConfiguringComponent> reference) {
 
-        final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
+        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final String kuraPid = component.kuraPid();
 
         if (isSelfConfiguring(kuraPid)) {
             return;
         }
 
-        final String servicePid = getServicePid(reference);
-        final String factoryPid = makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID));
+        final String servicePid = component.servicePid();
+        final String factoryPid = component.factoryPid();
 
         if (isDeletedFactoryInstance(kuraPid, servicePid, factoryPid)) {
             return;
@@ -326,8 +275,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     protected void removeSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
 
-        final String kuraPid = makeString(reference.getProperty(ConfigurationService.KURA_SERVICE_PID));
-        final String servicePid = getServicePid(reference);
+        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final String kuraPid = component.kuraPid();
+        final String servicePid = component.servicePid();
 
         unregisterComponentConfiguration(kuraPid, servicePid != null ? servicePid : kuraPid);
     }
@@ -369,10 +319,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     @Override
     public Set<String> getConfigurableComponentPids() {
-        if (this.allActivatedPids.isEmpty()) {
-            return Collections.emptySet();
-        }
-        return Collections.unmodifiableSet(this.allActivatedPids);
+        return this.registry.trackedPids();
     }
 
     // Don't perform internal calls to this method
@@ -513,7 +460,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     // ----------------------------------------------------------------
     @Override
     public Set<String> getFactoryComponentPids() {
-        return Collections.unmodifiableSet(new HashSet<>(this.factoryProviders.keySet()));
+        return Collections.unmodifiableSet(new HashSet<>(this.catalog.factoryPids()));
     }
 
     @Override
@@ -535,7 +482,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         final Map<String, Object> mergedProperties = mergeWithFactoryDefaults(factoryPid, encryptedProperties);
 
-        checkNewInstanceValues(pid, this.ocds.get(factoryPid), mergedProperties);
+        checkNewInstanceValues(pid, this.catalog.get(factoryPid), mergedProperties);
         createFactoryInstance(factoryPid, pid, mergedProperties);
 
         if (takeSnapshot) {
@@ -569,7 +516,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             registerComponentConfiguration(pid, servicePid, factoryPid);
 
-            this.pendingDeletePids.remove(pid);
+            this.registry.clearPendingDelete(pid);
         } catch (IOException e) {
             throw new KuraException(
                     KuraErrorCode.CONFIGURATION_ERROR, e, "Cannot create component instance for factory " + factoryPid);
@@ -621,7 +568,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             unregisterComponentConfiguration(pid);
 
-            this.pendingDeletePids.add(pid);
+            this.registry.markPendingDelete(pid);
 
             if (takeSnapshot) {
                 snapshot();
@@ -644,7 +591,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         List<ComponentConfiguration> configs = buildCurrentConfiguration();
 
-        return createSnapshot(configs);
+        return this.snapshotStore.create(configs);
     }
 
     @Override
@@ -668,22 +615,28 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     public synchronized void rollback(long id) throws KuraException {
         logger.info("Rolling back to snapshot {}...", id);
 
-        final SnapshotRollback rollback = new SnapshotRollback(loadSnapshotConfigsByPid(id));
+        final SnapshotRollback rollback = new SnapshotRollback(
+                this,
+                this.configurationAdmin,
+                this.registry,
+                this.catalog,
+                validationPolicy(),
+                loadSnapshotConfigsByPid(id));
 
         rollback.checkSnapshot();
         rollback.apply();
 
-        this.pendingDeletePids.clear();
+        this.registry.clearPendingDeletes();
         rollback.throwIfFailed();
 
-        if (!isLatestSnapshot(id)) {
-            createSnapshot(rollback.getSnapshotConfigurations());
+        if (!this.snapshotStore.isLatest(id)) {
+            this.snapshotStore.create(rollback.getSnapshotConfigurations());
         }
     }
 
     @Override
     public Set<Long> getSnapshots() throws KuraException {
-        return getSnapshotsInternal();
+        return this.snapshotStore.listIds();
     }
 
     @Override
@@ -719,13 +672,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // 'pid' matches a service.pid, not a kura.service.pid
         logger.info("Registering metatype pid: {} ...", metatypePid);
 
-        final String revision = getMetatypeRevision(provider);
-        final String previousRevision = this.ocdRevisions.put(metatypePid, revision);
-        final boolean replacesTrackedMetatype =
-                this.ocds.containsKey(metatypePid) && (revision == null || !revision.equals(previousRevision));
-        this.ocds.put(metatypePid, ocd);
-
-        if (replacesTrackedMetatype) {
+        if (this.catalog.register(metatypePid, ocd, provider)) {
             checkStoredConfigurations(metatypePid, ocd, isFactory);
         }
 
@@ -738,10 +685,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 throw new KuraIOException(e);
             }
         }
-    }
-
-    private static String getMetatypeRevision(final Bundle provider) {
-        return provider == null ? null : provider.getBundleId() + ":" + provider.getLastModified();
     }
 
     private void checkStoredConfigurations(final String metatypePid, final Tocd ocd, final boolean isFactory) {
@@ -778,10 +721,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     synchronized void onBundleRemoved(final Bundle bundle) {
-        this.factoryProviders
-                .values()
-                .removeIf(provider -> provider.getSymbolicName().equals(bundle.getSymbolicName())
-                        && provider.getVersion().equals(bundle.getVersion()));
+        this.catalog.removeFactoryProviders(bundle);
     }
 
     synchronized void registerComponentConfiguration(
@@ -791,13 +731,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
 
-        if (!this.allActivatedPids.contains(pid)) {
-            // register the component instance
+        if (!this.registry.isTracked(pid)) {
             logger.info("Registering ConfigurableComponent - {}....", pid);
-            this.servicePidByPid.put(pid, servicePid);
+            this.registry.addServicePids(pid, servicePid, factoryPid);
             if (factoryPid != null) {
-                this.factoryPidByPid.put(pid, factoryPid);
-                Tocd factoryOCD = this.ocds.get(factoryPid);
+                Tocd factoryOCD = this.catalog.get(factoryPid);
                 if (factoryOCD != null) {
                     try {
                         updateWithDefaultConfiguration(pid, factoryOCD);
@@ -806,7 +744,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     }
                 }
             }
-            this.allActivatedPids.add(pid);
+            this.registry.track(pid);
             logger.info("Registering ConfigurableComponent - {}....Done", pid);
         }
     }
@@ -817,18 +755,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
         logger.info("Registering SelfConfiguringComponent - {}....", pid);
-        if (!this.allActivatedPids.contains(pid)) {
-            this.allActivatedPids.add(pid);
-        }
-        if (!this.activatedSelfConfigComponents.contains(pid)) {
-            this.servicePidByPid.put(pid, servicePid);
-            this.activatedSelfConfigComponents.add(pid);
-        }
+        this.registry.trackSelfConfiguring(pid, servicePid);
         logger.info("Registering SelfConfiguringComponent - {}....Done", pid);
     }
 
     synchronized void unregisterComponentConfiguration(final String pid, final String servicePid) {
-        final String registeredServicePid = pid == null ? null : this.servicePidByPid.get(pid);
+        final String registeredServicePid = pid == null ? null : this.registry.servicePidOf(pid);
 
         if (registeredServicePid != null && servicePid != null && !registeredServicePid.equals(servicePid)) {
             logger.info("Keeping component {}: the removed service belongs to a previous instance", pid);
@@ -844,11 +776,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return;
         }
         logger.info("Removing component configuration for pid {}", pid);
-        this.servicePidByPid.remove(pid);
-        this.factoryPidByPid.remove(pid);
-        this.activatedSelfConfigComponents.remove(pid);
-        this.allActivatedPids.remove(pid);
-        this.passwordPropertiesByPid.remove(pid);
+        this.registry.untrack(pid);
     }
 
     boolean mergeWithDefaults(OCD ocd, Map<String, Object> properties) {
@@ -875,34 +803,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     Map<String, Object> getDefaultProperties(OCD ocd) {
-        final Map<String, Object> defaults = ComponentUtil.getDefaultProperties(ocd, this.ctx);
-
-        if (ocd == null || ocd.getAD() == null) {
-            return defaults;
-        }
-
-        for (final AD ad : ocd.getAD()) {
-            final Object defaultValue = defaults.get(ad.getId());
-
-            if (defaultValue == null) {
-                continue;
-            }
-
-            try {
-                MetatypeValidator.validateValue(ad, defaultValue);
-            } catch (final KuraException e) {
-                if (this.reportedInvalidDefaults.add(ocd.getId() + "/" + ad.getId())) {
-                    logger.error(
-                            "Ignoring the default value of attribute {} of {}: {}",
-                            ad.getId(),
-                            ocd.getId(),
-                            e.getMessage());
-                }
-                defaults.remove(ad.getId());
-            }
-        }
-
-        return defaults;
+        return this.catalog.getDefaultProperties(ocd, this.ctx);
     }
 
     void decryptConfigurationProperties(Map<String, Object> configProperties) {
@@ -972,7 +873,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throws KuraException {
         final String pid = request.getPid();
 
-        if (!this.allActivatedPids.contains(pid)) {
+        if (!this.registry.isTracked(pid)) {
             return checkNewFactoryInstance(pid, request.getConfigurationProperties());
         }
 
@@ -1003,7 +904,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Map<String, Object> upgradedProperties = getUpgradedProperties(pid, properties);
         final Map<String, Object> propertiesToStore = mergeWithFactoryDefaults(factoryPid, upgradedProperties);
 
-        checkNewInstanceValues(pid, this.ocds.get(factoryPid), propertiesToStore);
+        checkNewInstanceValues(pid, this.catalog.get(factoryPid), propertiesToStore);
 
         return new NewFactoryInstance(pid, factoryPid, upgradedProperties, propertiesToStore);
     }
@@ -1040,7 +941,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid cannot be null");
         }
 
-        if (this.servicePidByPid.containsKey(pid)) {
+        if (this.registry.hasServicePid(pid)) {
             logger.error("Configuration of component {} rejected: an instance with the same pid already exists", pid);
             throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid " + pid + " already exists");
         }
@@ -1075,7 +976,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private KuraConfigurationUpdateException newUpdateRejection(final Map<String, KuraException> failures) {
+    static KuraConfigurationUpdateException newUpdateRejection(final Map<String, KuraException> failures) {
         logger.error(
                 "Configuration update rejected, nothing applied: components {} failed, see the errors above",
                 failures.keySet());
@@ -1092,9 +993,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private List<ComponentConfiguration> getComponentConfigurationsInternal() throws KuraException {
         List<ComponentConfiguration> configs = new ArrayList<>();
 
-        // assemble all the configurations we have
-        // clone the list to avoid concurrent modifications
-        List<String> allPids = new ArrayList<>(this.allActivatedPids);
+        List<String> allPids = this.registry.trackedPidsCopy();
         for (String pid : allPids) {
             try {
                 ComponentConfiguration cc = getComponentConfigurationInternal(pid);
@@ -1207,112 +1106,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private void registerFactoryComponentOCD(String metatypePid, Tocd ocd, final Bundle provider) {
-        this.factoryProviders.putIfAbsent(metatypePid, provider);
+        this.catalog.addFactoryProvider(metatypePid, provider);
 
-        for (Map.Entry<String, String> entry : this.factoryPidByPid.entrySet()) {
-            if (entry.getValue().equals(metatypePid) && this.servicePidByPid.get(entry.getKey()) != null) {
-                try {
-                    updateWithDefaultConfiguration(entry.getKey(), ocd);
-                } catch (IOException e) {
-                    logger.error("Error seeding updated configuration for pid: {}", entry.getKey(), e);
-                }
-            }
-        }
-    }
-
-    private boolean allSnapshotsAreUnencrypted() {
-        Set<Long> snapshotIDs;
-        try {
-            snapshotIDs = getSnapshots();
-        } catch (KuraException e) {
-            return false;
-        }
-
-        for (Long snapshot : snapshotIDs) {
+        for (final String pid : this.registry.instancesOf(metatypePid)) {
             try {
-                loadEncryptedSnapshotFileContent(snapshot);
-                return false;
-            } catch (Exception e) {
-                if (isUnreadableSnapshot(e)) {
-                    return false;
-                }
+                updateWithDefaultConfiguration(pid, ocd);
+            } catch (IOException e) {
+                logger.error("Error seeding updated configuration for pid: {}", pid, e);
             }
         }
-        return true;
-    }
-
-    private void encryptPlainSnapshots() throws KuraException, IOException {
-        Set<Long> snapshotIDs = getSnapshots();
-        if (snapshotIDs == null || snapshotIDs.isEmpty()) {
-            return;
-        }
-        Long[] snapshots = snapshotIDs.toArray(new Long[] {});
-
-        for (Long snapshot : snapshots) {
-            File fSnapshot = getSnapshotFile(snapshot);
-            if (fSnapshot == null || !fSnapshot.exists()) {
-                throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR, snapshot);
-            }
-
-            final XmlComponentConfigurations xmlConfigs;
-            try (InputStream in = new FileInputStream(fSnapshot)) {
-                xmlConfigs = unmarshal(in, XmlComponentConfigurations.class);
-            }
-
-            ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.cryptoService);
-
-            // Writes an encrypted snapshot with encrypted passwords.
-            writeSnapshot(snapshot, xmlConfigs);
-        }
-    }
-
-    private long createSnapshot(Collection<? extends ComponentConfiguration> configs) throws KuraException {
-        final long sid = nextSnapshotId();
-        writeSnapshot(sid, toSnapshotContent(configs));
-        garbageCollectionOldSnapshots();
-        return sid;
-    }
-
-    private long nextSnapshotId() throws KuraException {
-        final long now = System.currentTimeMillis();
-        final SortedSet<Long> snapshotIds = (SortedSet<Long>) getSnapshots();
-
-        if (snapshotIds == null || snapshotIds.isEmpty() || now > snapshotIds.last()) {
-            return now;
-        }
-
-        final long latestId = snapshotIds.last();
-        logger.warn("Snapshot ID: {} is in the past. Adjusting ID to: {} + 1", now, latestId);
-        return latestId + 1;
-    }
-
-    private static XmlComponentConfigurations toSnapshotContent(Collection<? extends ComponentConfiguration> configs) {
-        final List<ComponentConfiguration> configsToSave = configs.stream()
-                .map(cc -> new ComponentConfigurationImpl(cc.getPid(), null, cc.getConfigurationProperties()))
-                .collect(Collectors.toList());
-
-        final XmlComponentConfigurations content = new XmlComponentConfigurations();
-        content.setConfigurations(configsToSave);
-        return content;
-    }
-
-    private void writeSnapshot(long sid, XmlComponentConfigurations conf) throws KuraException {
-        File fSnapshot = getSnapshotFile(sid);
-        if (fSnapshot == null) {
-            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_NOT_FOUND);
-        }
-
-        logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
-        try {
-            this.snapshotWriter.write(fSnapshot.toPath(), out -> {
-                try (OutputStream encryptedStream = this.cryptoService.aesEncryptingStream(out)) {
-                    marshal(encryptedStream, conf);
-                }
-            });
-        } catch (IOException e) {
-            throw new KuraIOException(e);
-        }
-        logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
     }
 
     private ComponentConfiguration getConfigurableComponentConfiguration(String pid) {
@@ -1321,7 +1123,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             Tocd ocd = getOCDForPid(pid);
 
-            String servicePid = this.servicePidByPid.get(pid);
+            String servicePid = this.registry.servicePidOf(pid);
 
             if (servicePid != null) {
                 Configuration cfg = this.configurationAdmin.getConfiguration(servicePid, "?");
@@ -1337,7 +1139,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return cc;
     }
 
-    private ComponentConfiguration getSelfConfiguringComponentConfiguration(String pid) {
+    ComponentConfiguration getSelfConfiguringComponentConfiguration(String pid) {
         ComponentConfiguration cc = null;
         final ServiceReference<?>[] refs =
                 ServiceUtil.getServiceReferences(this.bundleContext, SelfConfiguringComponent.class, null);
@@ -1443,96 +1245,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private TreeSet<Long> getSnapshotsInternal() {
-        // keeps the list of snapshots ordered
-        TreeSet<Long> ids = new TreeSet<>();
-        String configDir = getSnapshotsDirectory();
-        if (configDir != null) {
-            File fConfigDir = new File(configDir);
-            File[] files = fConfigDir.listFiles();
-            if (files != null) {
-
-                for (File file : files) {
-                    Matcher m = SNAPSHOT_FILENAME_PATTERN.matcher(file.getName());
-                    if (m.matches()) {
-                        ids.add(Long.parseLong(m.group(1)));
-                    }
-                }
-            }
-        }
-        return ids;
-    }
-
     String getSnapshotsDirectory() {
         return this.systemService.getKuraSnapshotsDirectory();
-    }
-
-    private File getSnapshotFile(long id) {
-        String configDir = getSnapshotsDirectory();
-
-        if (configDir == null) {
-            return null;
-        }
-
-        StringBuilder sbSnapshot = new StringBuilder(configDir);
-        sbSnapshot.append(File.separator).append("snapshot_").append(id).append(".xml");
-
-        String snapshot = sbSnapshot.toString();
-        return new File(snapshot);
-    }
-
-    private void deleteStaleTempSnapshots() {
-        final String snapshotsDirectory = getSnapshotsDirectory();
-        if (snapshotsDirectory == null) {
-            return;
-        }
-
-        final File[] staleTempSnapshots = new File(snapshotsDirectory)
-                .listFiles((dir, name) ->
-                        STALE_TEMP_SNAPSHOT_FILENAME_PATTERN.matcher(name).matches());
-        if (staleTempSnapshots == null) {
-            return;
-        }
-
-        for (final File staleTempSnapshot : staleTempSnapshots) {
-            try {
-                Files.delete(staleTempSnapshot.toPath());
-                logger.info("Deleted stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath());
-            } catch (final IOException e) {
-                logger.warn(
-                        "Failed to delete stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath(), e);
-            }
-        }
-    }
-
-    private void garbageCollectionOldSnapshots() {
-        // get the current snapshots and compared with the maximum number we
-        // need to keep
-        final TreeSet<Long> sids = getSnapshotsInternal();
-
-        final int maxCount = Math.max(2, this.systemService.getKuraSnapshotsCount());
-
-        int currCount = sids.size();
-        while (currCount > maxCount && !sids.isEmpty()) { // stop if count reached or no more snapshots remain
-
-            // preserve snapshot ID 0 as this will be considered the seeding
-            // one.
-            long sid = sids.pollFirst();
-            File fSnapshot = getSnapshotFile(sid);
-            if (sid == 0 || fSnapshot == null) {
-                continue;
-            }
-
-            Path fSnapshotPath = fSnapshot.toPath();
-            try {
-                if (Files.deleteIfExists(fSnapshotPath)) {
-                    logger.info("Snapshots Garbage Collector. Deleted {}", fSnapshotPath);
-                    currCount--;
-                }
-            } catch (IOException e) {
-                logger.warn("Snapshots Garbage Collector. Deletion failed for {}", fSnapshotPath, e);
-            }
-        }
     }
 
     private void loadLatestSnapshotInConfigAdmin() throws KuraException {
@@ -1554,7 +1268,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         if (factoryPid == null) {
             loadConfiguration(pid, props);
-        } else if (this.servicePidByPid.containsKey(pid)) {
+        } else if (this.registry.hasServicePid(pid)) {
             logger.info("Factory configuration {} is already tracked, not recreating it", pid);
         } else {
             logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
@@ -1567,7 +1281,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private static String getFactoryPid(final Map<String, Object> properties) {
+    static String getFactoryPid(final Map<String, Object> properties) {
         return properties != null && properties.get(ConfigurationAdmin.SERVICE_FACTORYPID) instanceof String factoryPid
                 ? factoryPid
                 : null;
@@ -1594,85 +1308,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private List<ComponentConfiguration> loadLatestSnapshotConfigurations() throws KuraException {
-        //
-        // Get the latest snapshot file to use as initialization
-        Set<Long> snapshotIDs = getSnapshots();
-        if (snapshotIDs == null || snapshotIDs.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        Long[] snapshots = snapshotIDs.toArray(new Long[] {});
-        Long lastestID = snapshots[snapshotIDs.size() - 1];
-
-        //
-        // Unmarshall
-        logger.info("Loading init configurations from: {}...", lastestID);
-
-        try {
-            return loadSnapshotConfigurations(lastestID);
-        } catch (Exception e) {
-            if (isUnreadableSnapshot(e)) {
-                logger.warn("Unable to load snapshot {}", lastestID, e);
-                return Collections.emptyList();
-            }
-            logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
-        }
-
-        try {
-            if (!allSnapshotsAreUnencrypted()) {
-                return Collections.emptyList();
-            }
-            encryptPlainSnapshots();
-        } catch (Exception ex) {
-            throw new KuraIOException(ex);
-        }
-
-        try {
-            return loadSnapshotConfigurations(lastestID);
-        } catch (Exception e) {
-            logger.warn("Unable to load snapshot {} after encrypting the plain snapshots", lastestID, e);
-            return Collections.emptyList();
-        }
-    }
-
-    private List<ComponentConfiguration> loadSnapshotConfigurations(long snapshotID) throws KuraException {
-        XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(snapshotID);
-        if (xmlConfigs.getConfigurations() == null) {
-            return Collections.emptyList();
-        }
-        return xmlConfigs.getConfigurations();
-    }
-
-    @SuppressWarnings("java:S6201")
-    private static boolean isUnreadableSnapshot(Exception e) {
-        return e instanceof KuraException
-                && ((KuraException) e).getCode() == KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING;
-    }
-
     XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-        File fSnapshot = getSnapshotFile(snapshotID);
-        if (fSnapshot == null || !fSnapshot.exists()) {
-            throw new KuraException(
-                    KuraErrorCode.CONFIGURATION_SNAPSHOT_NOT_FOUND,
-                    fSnapshot != null ? fSnapshot.getAbsolutePath() : "null");
-        }
-
-        try (InputStream fileStream = new FileInputStream(fSnapshot)) {
-            return unmarshalSnapshot(this.cryptoService.aesDecryptingStream(fileStream));
-        } catch (FileNotFoundException e) {
-            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
-        } catch (IOException e) {
-            throw new KuraIOException(e);
-        }
-    }
-
-    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) throws KuraException {
-        try {
-            return unmarshal(decryptedStream, XmlComponentConfigurations.class);
-        } catch (KuraException e) {
-            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
-        }
+        return this.snapshotStore.read(snapshotID);
     }
 
     synchronized void validateConfigurations(final List<ComponentConfiguration> configs) throws KuraException {
@@ -1702,7 +1339,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             mergedProperties.putAll(properties);
         }
 
-        mergeWithDefaults(this.ocds.get(factoryPid), mergedProperties);
+        mergeWithDefaults(this.catalog.get(factoryPid), mergedProperties);
 
         return mergedProperties;
     }
@@ -1750,41 +1387,21 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return this.systemService == null || this.systemService.isConfigurationValidationEnabled();
     }
 
-    private static Map<String, Object> getChangedProperties(
-            final ComponentConfiguration current, final Map<String, Object> properties) {
-        if (current == null || current.getConfigurationProperties() == null) {
-            return properties;
-        }
-
-        final Map<String, Object> currentProperties = current.getConfigurationProperties();
-        final Map<String, Object> changed = new HashMap<>();
-
-        for (final Entry<String, Object> property : properties.entrySet()) {
-            if (!Objects.deepEquals(property.getValue(), currentProperties.get(property.getKey()))) {
-                changed.put(property.getKey(), property.getValue());
-            }
-        }
-
-        return changed;
-    }
-
     private void checkNewInstanceValues(final String pid, final OCD ocd, final Map<String, Object> properties)
             throws KuraException {
         validationPolicy().checkValues(pid, MetatypeValidator.findNewInstanceViolations(ocd, properties));
     }
 
     private ValidationPolicy validationPolicy() {
-        return isConfigurationValidationEnabled() ? ValidationPolicy.STRICT : ValidationPolicy.LENIENT;
+        return ValidationPolicy.of(isConfigurationValidationEnabled());
     }
 
     private ComponentKind kindOf(final String pid) {
-        return this.activatedSelfConfigComponents.contains(pid)
-                ? ComponentKind.SELF_CONFIGURING
-                : ComponentKind.CONFIGURABLE;
+        return ComponentKind.of(isSelfConfiguring(pid));
     }
 
     private boolean isSelfConfiguring(final String pid) {
-        return kindOf(pid) == ComponentKind.SELF_CONFIGURING;
+        return this.registry.isSelfConfiguring(pid);
     }
 
     private synchronized List<ComponentConfiguration> buildCurrentConfiguration() throws KuraException {
@@ -1798,13 +1415,13 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         result.forEach(config -> pids.add(config.getPid()));
 
-        for (final ComponentConfiguration snapshotConfig : loadLatestSnapshotConfigurations()) {
+        for (final ComponentConfiguration snapshotConfig : this.snapshotStore.loadLatest()) {
             if (pids.add(snapshotConfig.getPid())) {
                 result.add(snapshotConfig);
             }
         }
 
-        result.removeIf(config -> this.pendingDeletePids.contains(config.getPid()));
+        result.removeIf(config -> this.registry.isPendingDelete(config.getPid()));
 
         for (final ComponentConfiguration config : result) {
             ConfigurationUpgrade.upgrade(config, this.bundleContext);
@@ -1814,7 +1431,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private String getServicePid(final String pid) {
-        final String servicePid = this.servicePidByPid.get(pid);
+        final String servicePid = this.registry.servicePidOf(pid);
 
         return servicePid != null ? servicePid : pid;
     }
@@ -1832,120 +1449,32 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return merged;
     }
 
-    private Tocd getOCDForPid(String pid) {
-        Tocd ocd = this.ocds.get(this.factoryPidByPid.get(pid));
+    Tocd getOCDForPid(String pid) {
+        Tocd ocd = this.catalog.get(this.registry.factoryPidOf(pid));
         if (ocd == null) {
-            ocd = this.ocds.get(pid);
+            ocd = this.catalog.get(pid);
         }
         return ocd;
     }
 
-    private synchronized void trackPasswordProperties(String pid, Map<String, Object> properties) {
-        Set<String> names = CollectionsUtil.passwordPropertyNames(properties);
-        if (names.isEmpty()) {
-            this.passwordPropertiesByPid.remove(pid);
-        } else {
-            this.passwordPropertiesByPid.put(pid, names);
-        }
+    synchronized void trackPasswordProperties(String pid, Map<String, Object> properties) {
+        this.registry.trackPasswordProperties(pid, properties);
     }
 
     private synchronized Set<String> getPasswordPropertiesForPid(String pid) {
-        Set<String> names = this.passwordPropertiesByPid.get(pid);
-        return names == null ? Collections.emptySet() : new HashSet<>(names);
-    }
-
-    /**
-     * Convert property value to string
-     *
-     * @param value
-     *            the input value
-     * @return the string property value, or {@code null}
-     */
-    private static String makeString(Object value) {
-        return singleValue(distinctValues(value));
-    }
-
-    private String getServicePid(final ServiceReference<?> reference) {
-        final Set<String> servicePids = distinctValues(reference.getProperty(Constants.SERVICE_PID));
-
-        if (servicePids.size() > 1) {
-            servicePids.remove(makeString(reference.getProperty(ConfigurationAdmin.SERVICE_FACTORYPID)));
-        }
-
-        if (servicePids.size() > 1) {
-            final Set<String> configurationPids = getConfigurationPids();
-            configurationPids.retainAll(servicePids);
-
-            if (configurationPids.size() == 1) {
-                return configurationPids.iterator().next();
-            }
-        }
-
-        return singleValue(servicePids);
-    }
-
-    private Set<String> getConfigurationPids() {
-        final Set<String> configurationPids = new HashSet<>();
-
-        if (this.configurationAdmin == null) {
-            return configurationPids;
-        }
-
-        try {
-            final Configuration[] configurations = this.configurationAdmin.listConfigurations(null);
-
-            if (configurations != null) {
-                Arrays.stream(configurations).map(Configuration::getPid).forEach(configurationPids::add);
-            }
-        } catch (final IOException | InvalidSyntaxException e) {
-            logger.warn("Failed to list the configurations", e);
-        }
-
-        return configurationPids;
-    }
-
-    private static Set<String> distinctValues(Object value) {
-        final Set<String> values = new LinkedHashSet<>();
-
-        if (value instanceof Collection) {
-            ((Collection<?>) value)
-                    .stream().filter(Objects::nonNull).map(Object::toString).forEach(values::add);
-        } else if (value != null && value.getClass().isArray()) {
-            for (int i = 0; i < Array.getLength(value); i++) {
-                final Object element = Array.get(value, i);
-                if (element != null) {
-                    values.add(element.toString());
-                }
-            }
-        } else if (value != null) {
-            values.add(value.toString());
-        }
-
-        return values;
-    }
-
-    private static String singleValue(Set<String> values) {
-        if (values.size() == 1) {
-            return values.iterator().next();
-        }
-
-        if (!values.isEmpty()) {
-            logger.warn("Expected a single property value, found {}. Ignoring it.", values);
-        }
-
-        return null;
+        return this.registry.passwordPropertiesOf(pid);
     }
 
     @Override
     public List<ComponentConfiguration> getFactoryComponentOCDs() {
-        return this.factoryProviders.keySet().stream()
+        return this.catalog.factoryPids().stream()
                 .<ComponentConfiguration>map(factoryPid ->
-                        new ComponentConfigurationImpl(factoryPid, this.ocds.get(factoryPid), new HashMap<>()))
+                        new ComponentConfigurationImpl(factoryPid, this.catalog.get(factoryPid), new HashMap<>()))
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
     private ComponentConfiguration getComponentDefinition(String pid) {
-        final Tocd ocd = this.ocds.get(pid);
+        final Tocd ocd = this.catalog.get(pid);
         Map<String, Object> defaultProperties = new HashMap<>();
         if (ocd != null) {
             try {
@@ -1959,7 +1488,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     @Override
     public ComponentConfiguration getFactoryComponentOCD(String factoryPid) {
-        if (!this.factoryProviders.containsKey(factoryPid)) {
+        if (!this.catalog.isFactory(factoryPid)) {
             return null;
         }
         return getComponentDefinition(factoryPid);
@@ -2013,12 +1542,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         } catch (Exception e) {
             throw new KuraException(KuraErrorCode.ENCODE_ERROR, e, "configuration");
         }
-    }
-
-    private boolean isLatestSnapshot(long id) {
-        final SortedSet<Long> snapshotIds = getSnapshotsInternal();
-
-        return !snapshotIds.isEmpty() && snapshotIds.last() == id;
     }
 
     private Map<String, ComponentConfiguration> loadSnapshotConfigsByPid(long id) throws KuraException {
@@ -2080,7 +1603,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             final boolean anyUpdateStored = failures.size() < this.requests.size();
 
             if (takeSnapshot && !this.snapshotConfigurations.isEmpty() && (failures.isEmpty() || anyUpdateStored)) {
-                createSnapshot(this.snapshotConfigurations.values());
+                ConfigurationServiceImpl.this.snapshotStore.create(this.snapshotConfigurations.values());
             }
 
             if (!failures.isEmpty()) {
@@ -2090,7 +1613,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         private void takeSnapshotOrUndo() throws KuraException {
             try {
-                createSnapshot(this.snapshotConfigurations.values());
+                ConfigurationServiceImpl.this.snapshotStore.create(this.snapshotConfigurations.values());
             } catch (final KuraException e) {
                 logger.error(
                         "The snapshot of the configuration update could not be written, restoring the components: {}",
@@ -2134,7 +1657,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         private void storeNewFactoryInstance(final NewFactoryInstance update) throws KuraException {
             final String pid = update.pid();
-            final boolean pendingDelete = ConfigurationServiceImpl.this.pendingDeletePids.contains(pid);
+            final boolean pendingDelete = ConfigurationServiceImpl.this.registry.isPendingDelete(pid);
 
             requireNewPid(pid);
             logger.info("Creating configuration with pid: {} and factory pid: {}", pid, update.factoryPid());
@@ -2143,7 +1666,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 removeCreatedFactoryConfiguration(pid);
 
                 if (pendingDelete) {
-                    ConfigurationServiceImpl.this.pendingDeletePids.add(pid);
+                    ConfigurationServiceImpl.this.registry.markPendingDelete(pid);
                 }
             });
         }
@@ -2170,7 +1693,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         private void removeCreatedFactoryConfiguration(final String pid) {
-            final String servicePid = ConfigurationServiceImpl.this.servicePidByPid.get(pid);
+            final String servicePid = ConfigurationServiceImpl.this.registry.servicePidOf(pid);
 
             try {
                 if (servicePid != null) {
@@ -2187,350 +1710,42 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private final class SnapshotRollback {
+    private final class SnapshotHost implements SnapshotStore.Host {
 
-        private final Map<String, ComponentConfiguration> snapshotConfigurations;
-        private final Map<String, Optional<ComponentConfiguration>> selfConfigurations = new HashMap<>();
-        private final List<Throwable> failures = new ArrayList<>();
-
-        SnapshotRollback(final Map<String, ComponentConfiguration> snapshotConfigurations) {
-            this.snapshotConfigurations = snapshotConfigurations;
+        @Override
+        public String snapshotsDirectory() {
+            return getSnapshotsDirectory();
         }
 
-        Collection<ComponentConfiguration> getSnapshotConfigurations() {
-            return this.snapshotConfigurations.values();
+        @Override
+        public int maxSnapshotCount() {
+            return ConfigurationServiceImpl.this.systemService.getKuraSnapshotsCount();
         }
 
-        void checkSnapshot() throws KuraException {
-            final Map<String, KuraException> violations = new LinkedHashMap<>();
-
-            for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
-                if (config == null || config.getConfigurationProperties() == null) {
-                    continue;
-                }
-
-                try {
-                    checkSnapshotConfiguration(config.getPid(), config.getConfigurationProperties());
-                } catch (final KuraException e) {
-                    violations.put(config.getPid(), e);
-                }
-            }
-
-            if (!violations.isEmpty()) {
-                throw newUpdateRejection(violations);
-            }
+        @Override
+        public CryptoService cryptoService() {
+            return ConfigurationServiceImpl.this.cryptoService;
         }
 
-        void apply() throws KuraException {
-            final Map<String, Configuration> storedConfigurations = loadConfigAdminConfigsByPid();
-
-            deleteFactoryInstancesNotInSnapshot(storedConfigurations);
-            resetSingletonsNotInSnapshotToDefaults(storedConfigurations);
-            applySnapshotConfigurations(storedConfigurations);
+        @Override
+        public Set<Long> snapshotIds() throws KuraException {
+            return getSnapshots();
         }
 
-        void throwIfFailed() throws KuraPartialSuccessException {
-            if (!this.failures.isEmpty()) {
-                throw new KuraPartialSuccessException("Rollback", this.failures);
-            }
+        @Override
+        public XmlComponentConfigurations readSnapshot(final long id) throws KuraException {
+            return loadEncryptedSnapshotFileContent(id);
         }
 
-        private void checkSnapshotConfiguration(final String pid, final Map<String, Object> properties)
-                throws KuraException {
-            final String factoryPid = getFactoryPid(properties);
-
-            if (factoryPid == null && !ConfigurationServiceImpl.this.allActivatedPids.contains(pid)) {
-                validationPolicy().checkUntrackedComponent(pid);
-                return;
-            }
-
-            final OCD ocd =
-                    factoryPid != null ? ConfigurationServiceImpl.this.ocds.get(factoryPid) : getRegisteredOCD(pid);
-
-            MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
-
-            final Map<String, Object> checkedProperties =
-                    kindOf(pid).propertiesToValidate(() -> getSelfConfiguration(pid), properties);
-
-            validationPolicy().checkValues(pid, MetatypeValidator.findValueViolations(ocd, checkedProperties));
+        @Override
+        public void marshal(final OutputStream out, final Object object) throws KuraException {
+            ConfigurationServiceImpl.this.marshal(out, object);
         }
 
-        private void deleteFactoryInstancesNotInSnapshot(final Map<String, Configuration> storedConfigurations) {
-            final Iterator<Entry<String, Configuration>> iterator =
-                    storedConfigurations.entrySet().iterator();
-
-            while (iterator.hasNext()) {
-                final Entry<String, Configuration> stored = iterator.next();
-                final String pid = stored.getKey();
-                final Configuration configuration = stored.getValue();
-
-                if (configuration.getFactoryPid() == null || isSameFactoryInstanceInSnapshot(pid, configuration)) {
-                    continue;
-                }
-
-                try {
-                    logger.info("Deleting factory configuration for component with pid {}...", pid);
-                    configuration.delete();
-                    iterator.remove();
-                    unregisterComponentConfiguration(pid);
-                } catch (final IOException e) {
-                    logger.warn("Failed to delete configuration {}", pid, e);
-                    this.failures.add(e);
-                }
-            }
+        @Override
+        public <T> T unmarshal(final InputStream input, final Class<T> clazz) throws KuraException {
+            return ConfigurationServiceImpl.this.unmarshal(input, clazz);
         }
-
-        private boolean isSameFactoryInstanceInSnapshot(final String pid, final Configuration configuration) {
-            final ComponentConfiguration snapshotConfig = this.snapshotConfigurations.get(pid);
-
-            return snapshotConfig != null
-                    && Objects.equals(
-                            configuration.getFactoryPid(), getFactoryPid(snapshotConfig.getConfigurationProperties()));
-        }
-
-        private void resetSingletonsNotInSnapshotToDefaults(final Map<String, Configuration> storedConfigurations) {
-            for (final Entry<String, Configuration> stored : storedConfigurations.entrySet()) {
-                final String pid = stored.getKey();
-
-                if (stored.getValue().getFactoryPid() != null
-                        || this.snapshotConfigurations.containsKey(pid)
-                        || !ConfigurationServiceImpl.this.allActivatedPids.contains(pid)) {
-                    continue;
-                }
-
-                try {
-                    logger.info("Rolling back to default configuration for component pid: '{}'", pid);
-                    rollbackConfiguration(
-                            new ComponentConfigurationImpl(pid, null, new HashMap<>()),
-                            stored.getValue(),
-                            getRegisteredOCD(pid));
-                } catch (final IOException e) {
-                    logger.warn("Failed to revert to factory configuration {}", pid, e);
-                    this.failures.add(e);
-                }
-            }
-        }
-
-        private void applySnapshotConfigurations(final Map<String, Configuration> storedConfigurations) {
-            for (final ComponentConfiguration snapshotConfig : this.snapshotConfigurations.values()) {
-                final String pid = snapshotConfig.getPid();
-
-                try {
-                    logger.info("Processing configuration rollback for component with pid {}...", pid);
-                    rollbackConfiguration(snapshotConfig, storedConfigurations.get(pid), getRegisteredOCD(pid));
-                } catch (final IOException e) {
-                    logger.warn("Failed to rollback configuration for pid {}", pid, e);
-                    this.failures.add(e);
-                }
-            }
-        }
-
-        private void rollbackConfiguration(
-                final ComponentConfiguration snapshotConfig, final Configuration existingConfig, final OCD ocd)
-                throws IOException {
-            final String pid = snapshotConfig.getPid();
-            final Map<String, Object> result = snapshotConfig.getConfigurationProperties();
-            final String factoryPid = getFactoryPid(result);
-
-            if (ocd != null) {
-                mergeWithDefaults(ocd, result);
-            }
-
-            trackPasswordProperties(pid, result);
-
-            final Dictionary<String, Object> resultAsDictionary = CollectionsUtil.mapToDictionary(result);
-
-            resultAsDictionary.put(KURA_SERVICE_PID, pid);
-            resultAsDictionary.remove(Constants.SERVICE_PID);
-
-            final Configuration target;
-
-            if (existingConfig != null) {
-                target = existingConfig;
-            } else if (factoryPid != null) {
-                logger.info("Creating new factory configuration for pid {} and factory pid {}", pid, factoryPid);
-                target = ConfigurationServiceImpl.this.configurationAdmin.createFactoryConfiguration(factoryPid, null);
-            } else {
-                logger.info("Creating new configuration for pid {}", pid);
-                target = ConfigurationServiceImpl.this.configurationAdmin.getConfiguration(pid);
-            }
-
-            final Dictionary<String, Object> currentProperties = target.getProperties();
-
-            if (currentProperties != null) {
-                currentProperties.remove(Constants.SERVICE_PID);
-            }
-
-            if (!CollectionsUtil.equals(resultAsDictionary, currentProperties)) {
-                logger.info("Updating configuration for pid {}", pid);
-                target.update(resultAsDictionary);
-                if (factoryPid != null) {
-                    registerComponentConfiguration(pid, target.getPid(), factoryPid);
-                }
-            } else {
-                logger.info("No need to update configuration for pid {}", pid);
-            }
-        }
-
-        private Map<String, Configuration> loadConfigAdminConfigsByPid() throws KuraException {
-
-            Map<String, Configuration> configAdminConfigs = new HashMap<>();
-
-            try {
-                Configuration[] currentKuraServiceConfigs =
-                        ConfigurationServiceImpl.this.configurationAdmin.listConfigurations(
-                                "(" + KURA_SERVICE_PID + "=*)");
-
-                if (currentKuraServiceConfigs != null) {
-                    configAdminConfigs = Arrays.stream(currentKuraServiceConfigs)
-                            .filter(this::isKuraServicePidString)
-                            .collect(Collectors.toMap(this::getKuraServicePid, Function.identity()));
-                }
-
-            } catch (final IOException | InvalidSyntaxException e) {
-                throw new KuraException(KuraErrorCode.IO_ERROR, e);
-            }
-            return configAdminConfigs;
-        }
-
-        private boolean isKuraServicePidString(Configuration config) {
-            return config.getProperties().get(KURA_SERVICE_PID) instanceof String;
-        }
-
-        private String getKuraServicePid(Configuration config) {
-            return (String) config.getProperties().get(KURA_SERVICE_PID);
-        }
-
-        private OCD getRegisteredOCD(final String pid) {
-            final OCD ocd = getOCDForPid(pid);
-
-            if (ocd != null) {
-                return ocd;
-            }
-
-            final ComponentConfiguration current = getSelfConfiguration(pid);
-
-            return current != null ? current.getDefinition() : null;
-        }
-
-        private ComponentConfiguration getSelfConfiguration(final String pid) {
-            return this.selfConfigurations
-                    .computeIfAbsent(pid, key -> Optional.ofNullable(getSelfConfiguringComponentConfiguration(key)))
-                    .orElse(null);
-        }
-    }
-
-    private enum ComponentKind {
-        CONFIGURABLE {
-
-            @Override
-            Map<String, Object> propertiesToValidate(
-                    final Supplier<ComponentConfiguration> current, final Map<String, Object> properties) {
-                return properties;
-            }
-
-            @Override
-            List<KuraException> findUpdateViolations(
-                    final OCD ocd,
-                    final Map<String, Object> mergedProperties,
-                    final Map<String, Object> requestedProperties,
-                    final Supplier<ComponentConfiguration> current) {
-                return MetatypeValidator.findUpdateViolations(ocd, mergedProperties, requestedProperties);
-            }
-        },
-
-        SELF_CONFIGURING {
-
-            @Override
-            Map<String, Object> propertiesToValidate(
-                    final Supplier<ComponentConfiguration> current, final Map<String, Object> properties) {
-                return getChangedProperties(current.get(), properties);
-            }
-
-            @Override
-            List<KuraException> findUpdateViolations(
-                    final OCD ocd,
-                    final Map<String, Object> mergedProperties,
-                    final Map<String, Object> requestedProperties,
-                    final Supplier<ComponentConfiguration> current) {
-                return MetatypeValidator.findValueViolations(ocd, propertiesToValidate(current, mergedProperties));
-            }
-        };
-
-        abstract Map<String, Object> propertiesToValidate(
-                Supplier<ComponentConfiguration> current, Map<String, Object> properties);
-
-        abstract List<KuraException> findUpdateViolations(
-                OCD ocd,
-                Map<String, Object> mergedProperties,
-                Map<String, Object> requestedProperties,
-                Supplier<ComponentConfiguration> current);
-    }
-
-    private enum ValidationPolicy {
-        STRICT {
-
-            @Override
-            void checkValues(final String pid, final List<KuraException> violations) throws KuraException {
-                for (final KuraException violation : violations) {
-                    logger.error("Configuration of component {} rejected: {}", pid, violation.getMessage());
-                }
-
-                if (!violations.isEmpty()) {
-                    throw violations.get(0);
-                }
-            }
-
-            @Override
-            void checkUntrackedComponent(final String pid) throws KuraException {
-                logger.error("Configuration of component {} rejected: the component is not tracked", pid);
-                throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
-            }
-
-            @Override
-            void reportStoredMismatch(final String pid, final List<KuraException> violations) {
-                for (final KuraException violation : violations) {
-                    logger.error(STORED_MISMATCH_MESSAGE, pid, violation.getMessage());
-                }
-            }
-        },
-
-        LENIENT {
-
-            @Override
-            void checkValues(final String pid, final List<KuraException> violations) {
-                for (final KuraException violation : violations) {
-                    logger.warn(
-                            "Configuration of component {} accepted although it is invalid (validation is disabled): {}",
-                            pid,
-                            violation.getMessage());
-                }
-            }
-
-            @Override
-            void checkUntrackedComponent(final String pid) {
-                logger.warn(
-                        "Configuration of component {} restored although the component is not tracked (validation is disabled)",
-                        pid);
-            }
-
-            @Override
-            void reportStoredMismatch(final String pid, final List<KuraException> violations) {
-                for (final KuraException violation : violations) {
-                    logger.warn(STORED_MISMATCH_MESSAGE, pid, violation.getMessage());
-                }
-            }
-        };
-
-        private static final String STORED_MISMATCH_MESSAGE =
-                "Stored configuration of component {} does not match its updated metatype and is kept, update it with "
-                        + "valid values: {}";
-
-        abstract void checkValues(String pid, List<KuraException> violations) throws KuraException;
-
-        abstract void checkUntrackedComponent(String pid) throws KuraException;
-
-        abstract void reportStoredMismatch(String pid, List<KuraException> violations);
     }
 
     private sealed interface CheckedUpdate permits ComponentUpdate, NewFactoryInstance {

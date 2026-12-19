@@ -327,16 +327,16 @@ public class MultiValuedServicePidTest {
 
     @SuppressWarnings("unchecked")
     private void thenServicePidOf(String pid, String expectedServicePid) throws Throwable {
-        Map<String, String> servicePidByPid =
-                (Map<String, String>) TestUtil.getFieldValue(this.configurationService, "servicePidByPid");
+        Map<String, String> servicePidByPid = (Map<String, String>) TestUtil.getFieldValue(
+                TestUtil.getFieldValue(this.configurationService, "registry"), "servicePidByPid");
 
         assertEquals(expectedServicePid, servicePidByPid.get(pid));
     }
 
     @SuppressWarnings("unchecked")
     private void thenFactoryPidOf(String pid, String expectedFactoryPid) throws Throwable {
-        Map<String, String> factoryPidByPid =
-                (Map<String, String>) TestUtil.getFieldValue(this.configurationService, "factoryPidByPid");
+        Map<String, String> factoryPidByPid = (Map<String, String>) TestUtil.getFieldValue(
+                TestUtil.getFieldValue(this.configurationService, "registry"), "factoryPidByPid");
 
         assertEquals(expectedFactoryPid, factoryPidByPid.get(pid));
     }

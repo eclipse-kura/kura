@@ -104,7 +104,10 @@ final class IsolatedConfigurationService {
 
     long saveSnapshot(final Collection<ComponentConfiguration> configurations) throws Throwable {
         return (Long) TestUtil.invokePrivate(
-                this.service, "createSnapshot", new Class<?>[] {Collection.class}, configurations);
+                TestUtil.getFieldValue(this.service, "snapshotStore"),
+                "create",
+                new Class<?>[] {Collection.class},
+                configurations);
     }
 
     void trackComponent(final String pid) throws Throwable {

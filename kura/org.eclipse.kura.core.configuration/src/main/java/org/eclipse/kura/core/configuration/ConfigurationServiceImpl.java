@@ -46,10 +46,8 @@ import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
-import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.configuration.metatype.OCDService;
-import org.eclipse.kura.configuration.metatype.Scalar;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
@@ -59,7 +57,6 @@ import org.eclipse.kura.marshalling.Marshaller;
 import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.util.file.AtomicFileWriter;
-import org.eclipse.kura.util.service.ServiceUtil;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
@@ -88,9 +85,6 @@ import org.slf4j.LoggerFactory;
  */
 public class ConfigurationServiceImpl implements ConfigurationService, OCDService {
 
-    private static final String GETTING_CONFIGURATION_ERROR =
-            "Error getting Configuration for component: {}. Ignoring it.";
-
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private ComponentContext ctx;
     private BundleContext bundleContext;
@@ -110,6 +104,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private final ComponentRegistry registry = new ComponentRegistry();
     private final MetatypeCatalog catalog = new MetatypeCatalog();
+    private final ConfigurationAdminGateway configurations =
+            new ConfigurationAdminGateway(() -> this.configurationAdmin, this.registry);
+    private final ComponentKind configurableComponents =
+            new ConfigurableComponentKind(this, this.registry, this.configurations);
+    private final ComponentKind selfConfiguringComponents = new SelfConfiguringComponentKind(this);
     private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost());
 
     // ----------------------------------------------------------------
@@ -170,6 +169,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.snapshotStore.setWriter(snapshotWriter);
     }
 
+    BundleContext bundleContext() {
+        return this.bundleContext;
+    }
+
+    ComponentContext componentContext() {
+        return this.ctx;
+    }
+
     // ----------------------------------------------------------------
     //
     // Activation APIs
@@ -212,7 +219,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             unbind = "removeConfigurableComponent")
     protected synchronized void addConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
-        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final ComponentReference component = new ComponentReference(reference, this.configurations);
         final String kuraPid = component.kuraPid();
 
         if (this.registry.isTracked(kuraPid)) {
@@ -236,7 +243,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     protected void removeConfigurableComponent(final ServiceReference<ConfigurableComponent> reference) {
 
-        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final ComponentReference component = new ComponentReference(reference, this.configurations);
 
         if (!component.hasServicePid()) {
             return;
@@ -256,7 +263,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     protected synchronized void addSelfConfiguringComponent(
             final ServiceReference<SelfConfiguringComponent> reference) {
 
-        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final ComponentReference component = new ComponentReference(reference, this.configurations);
         final String kuraPid = component.kuraPid();
 
         if (isSelfConfiguring(kuraPid)) {
@@ -275,7 +282,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     protected void removeSelfConfiguringComponent(final ServiceReference<SelfConfiguringComponent> reference) {
 
-        final ComponentReference component = new ComponentReference(reference, this.configurationAdmin);
+        final ComponentReference component = new ComponentReference(reference, this.configurations);
         final String kuraPid = component.kuraPid();
         final String servicePid = component.servicePid();
 
@@ -283,13 +290,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private boolean isDeletedFactoryInstance(final String kuraPid, final String servicePid, final String factoryPid) {
-        if (factoryPid == null || servicePid == null || this.configurationAdmin == null) {
+        if (factoryPid == null || servicePid == null || !this.configurations.isAvailable()) {
             return false;
         }
 
         try {
-            if (this.configurationAdmin.listConfigurations("(" + Constants.SERVICE_PID + "=" + servicePid + ")")
-                    != null) {
+            if (this.configurations.listByServicePid(servicePid) != null) {
                 return false;
             }
         } catch (final IOException | InvalidSyntaxException e) {
@@ -465,7 +471,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     @Override
     public ComponentConfiguration getDefaultComponentConfiguration(String pid) throws KuraException {
-        ComponentConfiguration tempConfig = getDefaultComponentConfigurationInternal(pid);
+        ComponentConfiguration tempConfig = kindOf(pid).readDefaults(pid);
         if (tempConfig != null && tempConfig.getConfigurationProperties() != null) {
             decryptConfigurationProperties(tempConfig.getConfigurationProperties());
         }
@@ -502,16 +508,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             // Service Factory with a
             // corresponding PID
             logger.info("Creating new configuration for factory pid {} and pid {}", factoryPid, pid);
-            String servicePid = this.configurationAdmin
-                    .createFactoryConfiguration(factoryPid, null)
-                    .getPid();
+            String servicePid =
+                    this.configurations.createFactoryConfiguration(factoryPid).getPid();
 
             logger.info("Updating newly created configuration for pid {}", pid);
 
             trackPasswordProperties(pid, mergedProperties);
 
             Dictionary<String, Object> dict = CollectionsUtil.mapToDictionary(mergedProperties);
-            Configuration config = this.configurationAdmin.getConfiguration(servicePid, "?");
+            Configuration config = this.configurations.get(servicePid);
             updateNewFactoryInstance(config, dict, factoryPid);
 
             registerComponentConfiguration(pid, servicePid, factoryPid);
@@ -541,7 +546,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         try {
-            final Configuration[] configurations = this.configurationAdmin.listConfigurations(null);
+            final Configuration[] configurations = this.configurations.list(null);
 
             if (configurations == null) {
                 logger.warn("ConfigurationAdmin has no configurations");
@@ -617,7 +622,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         final SnapshotRollback rollback = new SnapshotRollback(
                 this,
-                this.configurationAdmin,
+                this.configurations,
                 this.registry,
                 this.catalog,
                 validationPolicy(),
@@ -693,7 +698,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Configuration[] configurations;
 
         try {
-            configurations = this.configurationAdmin.listConfigurations(filter);
+            configurations = this.configurations.list(filter);
         } catch (final IOException | InvalidSyntaxException e) {
             logger.warn("Cannot check the stored configurations of {} against its updated metatype", metatypePid, e);
             return;
@@ -884,7 +889,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 getUpgradedProperties(pid, mergeProperties(current, request.getConfigurationProperties()));
         final OCD ocd = requireRegisteredOCD(pid, current);
         final Map<String, Object> propertiesToStore =
-                mergeWithCurrentProperties(pid, ocd, readRunningProperties(pid, ocd), updatedProperties);
+                mergeWithCurrentProperties(pid, ocd, kindOf(pid).readRunningProperties(pid, ocd), updatedProperties);
 
         checkFactoryPidUnchanged(pid, requestedProperties);
         validationPolicy()
@@ -958,8 +963,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final String currentFactoryPid;
 
         try {
-            final Configuration[] configurations = this.configurationAdmin.listConfigurations(
-                    "(" + Constants.SERVICE_PID + "=" + getServicePid(pid) + ")");
+            final Configuration[] configurations =
+                    this.configurations.listByServicePid(this.configurations.servicePidOf(pid));
             currentFactoryPid = configurations == null ? null : configurations[0].getFactoryPid();
         } catch (IOException | InvalidSyntaxException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
@@ -1008,82 +1013,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return configs;
     }
 
-    // returns configurations with encrypted passwords
     private ComponentConfiguration getComponentConfigurationInternal(String pid) {
-        ComponentConfiguration cc;
-        if (!isSelfConfiguring(pid)) {
-            cc = getConfigurableComponentConfiguration(pid);
-        } else {
-            cc = getSelfConfiguringComponentConfiguration(pid);
-        }
-        return cc;
-    }
-
-    private ComponentConfiguration getDefaultComponentConfigurationInternal(String pid) {
-        ComponentConfiguration cc;
-        if (!isSelfConfiguring(pid)) {
-            cc = getConfigurableComponentDefaultConfiguration(pid);
-        } else {
-            cc = getSelfConfiguringComponentDefaultConfiguration(pid);
-        }
-        return cc;
-    }
-
-    private ComponentConfiguration getConfigurableComponentDefaultConfiguration(String pid) {
-        Tocd ocd = getOCDForPid(pid);
-        Map<String, Object> props = getDefaultProperties(ocd);
-        return new ComponentConfigurationImpl(pid, ocd, props);
-    }
-
-    private ComponentConfiguration getSelfConfiguringComponentDefaultConfiguration(String pid) {
-        ComponentConfiguration cc = null;
-        try {
-            String filter = String.format("(kura.service.pid=%s)", pid);
-            ServiceReference<?>[] refs = this.ctx.getBundleContext().getServiceReferences((String) null, filter);
-            if (refs != null && refs.length > 0) {
-                ServiceReference<?> ref = refs[0];
-                Object obj = this.ctx.getBundleContext().getService(ref);
-                try {
-                    cc = getSelfConfiguringComponentDefaultConfigurationInternal(obj, pid);
-                } finally {
-                    this.ctx.getBundleContext().ungetService(ref);
-                }
-            }
-        } catch (InvalidSyntaxException e) {
-            logger.error(GETTING_CONFIGURATION_ERROR, pid, e);
-        }
-
-        return cc;
-    }
-
-    private ComponentConfiguration getSelfConfiguringComponentDefaultConfigurationInternal(Object obj, String pid) {
-        ComponentConfiguration cc = null;
-        if (obj instanceof SelfConfiguringComponent selfConfigComp) {
-            try {
-                ComponentConfiguration tempCc = selfConfigComp.getConfiguration();
-                if (tempCc.getPid() == null || !tempCc.getPid().equals(pid)) {
-                    logger.error(
-                            "Invalid pid for returned Configuration of SelfConfiguringComponent with pid: {} Ignoring it.",
-                            pid);
-                    return cc;
-                }
-
-                OCD ocd = tempCc.getDefinition();
-                if (ocd != null) {
-                    Map<String, Object> props = getDefaultProperties(ocd);
-                    cc = new ComponentConfigurationImpl(pid, (Tocd) ocd, props);
-                }
-            } catch (KuraException | RuntimeException e) {
-                logger.error(GETTING_CONFIGURATION_ERROR, pid, e);
-            }
-        } else {
-            logger.error("Component {} is not a SelfConfiguringComponent. Ignoring it.", obj);
-        }
-        return cc;
+        return kindOf(pid).read(pid);
     }
 
     private void updateWithDefaultConfiguration(String pid, Tocd ocd) throws IOException {
-        Configuration config = this.configurationAdmin.getConfiguration(getServicePid(pid), "?");
+        Configuration config = this.configurations.ofComponent(pid);
         if (config != null) {
             // get the properties from ConfigurationAdmin if any are present
             Map<String, Object> props = new HashMap<>();
@@ -1117,132 +1052,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private ComponentConfiguration getConfigurableComponentConfiguration(String pid) {
-        ComponentConfiguration cc = null;
-        try {
-
-            Tocd ocd = getOCDForPid(pid);
-
-            String servicePid = this.registry.servicePidOf(pid);
-
-            if (servicePid != null) {
-                Configuration cfg = this.configurationAdmin.getConfiguration(servicePid, "?");
-                Map<String, Object> props =
-                        CollectionsUtil.dictionaryToMap(cfg.getProperties(), ocd, getPasswordPropertiesForPid(pid));
-                MetatypeValueConverter.convertToDeclaredTypesSilently(ocd, props);
-
-                cc = new ComponentConfigurationImpl(pid, ocd, props);
-            }
-        } catch (Exception e) {
-            logger.error("Error getting Configuration for component: " + pid + ". Ignoring it.", e);
-        }
-        return cc;
-    }
-
     ComponentConfiguration getSelfConfiguringComponentConfiguration(String pid) {
-        ComponentConfiguration cc = null;
-        final ServiceReference<?>[] refs =
-                ServiceUtil.getServiceReferences(this.bundleContext, SelfConfiguringComponent.class, null);
-
-        try {
-            for (ServiceReference<?> ref : refs) {
-                if (!pid.equals(ref.getProperty(KURA_SERVICE_PID))) {
-                    continue;
-                }
-
-                final SelfConfiguringComponent selfConfigComp =
-                        (SelfConfiguringComponent) this.bundleContext.getService(ref);
-
-                cc = selfConfigComp.getConfiguration();
-                if (!isValidSelfConfiguringComponent(pid, cc)) {
-                    return null;
-                }
-            }
-        } catch (KuraException | RuntimeException e) {
-            logger.error(GETTING_CONFIGURATION_ERROR, pid, e);
-        } finally {
-            ServiceUtil.ungetServiceReferences(this.bundleContext, refs);
-        }
-
-        return cc;
-    }
-
-    private boolean isValidSelfConfiguringComponent(String pid, ComponentConfiguration cc) {
-
-        if (cc == null || cc.getPid() == null || !cc.getPid().equals(pid)) {
-            logger.error(
-                    "Invalid pid for returned Configuration of SelfConfiguringComponent with pid: {}. Ignoring it.",
-                    pid);
-            return false;
-        }
-
-        final OCD ocd = cc.getDefinition();
-        if (ocd == null) {
-            if (!isConfigurationValidationEnabled()) {
-                return true;
-            }
-            logger.error(
-                    "Configuration of SelfConfiguringComponent with pid: {} has no definition to validate it. Ignoring it.",
-                    pid);
-            return false;
-        }
-        if (ocd.getAD() == null) {
-            return true;
-        }
-
-        final Map<String, Object> props = cc.getConfigurationProperties();
-
-        for (AD ad : ocd.getAD()) {
-            final String adId = ad.getId();
-            final String adType = ad.getType().value();
-
-            if (adId == null) {
-                logger.error(
-                        "null required id for AD for returned Configuration of SelfConfiguringComponent with pid: {}",
-                        pid);
-                return false;
-            }
-            if (adType == null) {
-                logger.error(
-                        "null required type for AD id: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
-                        adId,
-                        pid);
-                return false;
-            }
-
-            final Object value = props != null ? props.get(adId) : null;
-            if (value != null && !isMatchingADType(pid, adId, adType, value)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean isMatchingADType(String pid, String adId, String adType, Object value) {
-        final Class<?> valueClass = value.getClass();
-        final String propType =
-                valueClass.isArray() ? valueClass.getComponentType().getSimpleName() : valueClass.getSimpleName();
-
-        try {
-            logger.debug("pid: {}, property name: {}, type: {}", pid, adId, propType);
-            if (Scalar.fromValue(propType) != Scalar.fromValue(adType)) {
-                logger.error(
-                        "Type: {} for property named: {} does not match the AD type: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
-                        propType,
-                        adId,
-                        adType,
-                        pid);
-                return false;
-            }
-            return true;
-        } catch (IllegalArgumentException e) {
-            logger.error(
-                    "Invalid class: {} for property named: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
-                    propType,
-                    adId,
-                    pid);
-            return false;
-        }
+        return this.selfConfiguringComponents.read(pid);
     }
 
     String getSnapshotsDirectory() {
@@ -1292,7 +1103,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             logger.debug("Pushing config to config admin: {}", pid);
 
             // push it to the ConfigAdmin
-            Configuration cfg = this.configurationAdmin.getConfiguration(pid, "?");
+            Configuration cfg = this.configurations.get(pid);
 
             // set kura.service.pid if missing
             if (!props.containsKey(ConfigurationService.KURA_SERVICE_PID)) {
@@ -1344,28 +1155,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return mergedProperties;
     }
 
-    private Map<String, Object> readRunningProperties(final String pid, final OCD ocd) throws KuraException {
-        if (isSelfConfiguring(pid)) {
-            return Collections.emptyMap();
-        }
-
-        try {
-            final Configuration config = this.configurationAdmin.getConfiguration(getServicePid(pid), "?");
-            final Map<String, Object> runningProps =
-                    CollectionsUtil.dictionaryToMap(config.getProperties(), ocd, getPasswordPropertiesForPid(pid));
-
-            if (runningProps == null) {
-                return Collections.emptyMap();
-            }
-
-            MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, runningProps);
-            return runningProps;
-        } catch (IOException e) {
-            logger.info("merge with running failed!");
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
-        }
-    }
-
     private Map<String, Object> mergeWithCurrentProperties(
             final String pid,
             final OCD ocd,
@@ -1396,8 +1185,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return ValidationPolicy.of(isConfigurationValidationEnabled());
     }
 
-    private ComponentKind kindOf(final String pid) {
-        return ComponentKind.of(isSelfConfiguring(pid));
+    ComponentKind kindOf(final String pid) {
+        return isSelfConfiguring(pid) ? this.selfConfiguringComponents : this.configurableComponents;
     }
 
     private boolean isSelfConfiguring(final String pid) {
@@ -1430,12 +1219,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return result;
     }
 
-    private String getServicePid(final String pid) {
-        final String servicePid = this.registry.servicePidOf(pid);
-
-        return servicePid != null ? servicePid : pid;
-    }
-
     private static Map<String, Object> mergeProperties(
             final ComponentConfiguration current, final Map<String, Object> properties) {
         final Map<String, Object> merged = new HashMap<>();
@@ -1461,7 +1244,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.registry.trackPasswordProperties(pid, properties);
     }
 
-    private synchronized Set<String> getPasswordPropertiesForPid(String pid) {
+    synchronized Set<String> getPasswordPropertiesForPid(String pid) {
         return this.registry.passwordPropertiesOf(pid);
     }
 
@@ -1642,8 +1425,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             final String pid = update.pid();
 
             try {
-                final Configuration config =
-                        ConfigurationServiceImpl.this.configurationAdmin.getConfiguration(getServicePid(pid), "?");
+                final Configuration config = ConfigurationServiceImpl.this.configurations.ofComponent(pid);
                 final Dictionary<String, Object> previousProperties = config.getProperties();
 
                 trackPasswordProperties(pid, update.propertiesToStore());
@@ -1679,8 +1461,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         private void restoreStoredConfiguration(final String pid, final Dictionary<String, Object> previousProperties) {
             try {
-                final Configuration config =
-                        ConfigurationServiceImpl.this.configurationAdmin.getConfiguration(getServicePid(pid), "?");
+                final Configuration config = ConfigurationServiceImpl.this.configurations.ofComponent(pid);
 
                 if (previousProperties != null) {
                     config.update(previousProperties);
@@ -1697,10 +1478,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             try {
                 if (servicePid != null) {
-                    ConfigurationServiceImpl.this
-                            .configurationAdmin
-                            .getConfiguration(servicePid, "?")
-                            .delete();
+                    ConfigurationServiceImpl.this.configurations.get(servicePid).delete();
                 }
             } catch (final IOException e) {
                 logger.error("Failed to remove the configuration of component {}", pid, e);

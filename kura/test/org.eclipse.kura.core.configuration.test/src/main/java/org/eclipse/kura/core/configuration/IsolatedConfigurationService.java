@@ -173,6 +173,16 @@ final class IsolatedConfigurationService {
         getConfiguration(servicePid, null).update(new Hashtable<>(properties));
     }
 
+    void removeStoredConfiguration(final String servicePid) {
+        this.configurations.remove(servicePid);
+    }
+
+    boolean hasStoredConfiguration(final String servicePid) {
+        final Configuration configuration = this.configurations.get(servicePid);
+
+        return configuration != null && configuration.getProperties() != null;
+    }
+
     void rejectUpdatesFor(final String servicePid) {
         this.rejectingUpdateServicePids.add(servicePid);
     }

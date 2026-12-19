@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +52,9 @@ public class PlainSnapshotMigrationTest {
 
     private static final String XML_PROVIDER_FILTER =
             "(kura.service.pid=org.eclipse.kura.xml.marshaller.unmarshaller.provider)";
+    private static final String PID = "123";
+    private static final String PROPERTY_NAME = "key";
+    private static final String NON_ASCII_VALUE = "Intel UP\u00b2";
     private static final long FIRST_BOOT_SNAPSHOT_ID = 0L;
     private static final long OLDER_SNAPSHOT_ID = 123L;
     private static final long LATEST_SNAPSHOT_ID = 1234L;
@@ -74,6 +78,17 @@ public class PlainSnapshotMigrationTest {
         thenNoFailureIsReported();
         thenLoadedConfigurationPidsAre("123");
         thenSnapshotIsNoLongerPlaintext(FIRST_BOOT_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void nonAsciiCharactersSurviveTheMigration() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenPlaintextSnapshot(FIRST_BOOT_SNAPSHOT_ID, NON_ASCII_VALUE);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenLoadedPropertyValueIs(NON_ASCII_VALUE);
     }
 
     @Test
@@ -149,6 +164,17 @@ public class PlainSnapshotMigrationTest {
         }
     }
 
+    private void givenPlaintextSnapshot(long snapshotId, String propertyValue) throws Exception {
+        ComponentConfigurationImpl configuration = new ComponentConfigurationImpl(
+                PID, null, new HashMap<>(Collections.singletonMap(PROPERTY_NAME, propertyValue)));
+        XmlComponentConfigurations configurations = new XmlComponentConfigurations();
+        configurations.setConfigurations(Collections.singletonList(configuration));
+
+        try (OutputStream out = Files.newOutputStream(snapshotFile(snapshotId))) {
+            this.configurationService.marshal(out, configurations);
+        }
+    }
+
     private void whenLatestSnapshotConfigurationsAreLoaded() {
         try {
             this.result = TestUtil.invokePrivate(this.configurationService, "loadLatestSnapshotConfigurations");
@@ -167,6 +193,17 @@ public class PlainSnapshotMigrationTest {
         List<String> pids = ((List<ComponentConfiguration>) this.result)
                 .stream().map(ComponentConfiguration::getPid).collect(Collectors.toList());
         assertEquals(Arrays.asList(expectedPids), pids);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void thenLoadedPropertyValueIs(String expectedValue) {
+        assertNotNull("no configurations were loaded", this.result);
+        List<Object> values = ((List<ComponentConfiguration>) this.result)
+                .stream()
+                        .map(configuration ->
+                                configuration.getConfigurationProperties().get(PROPERTY_NAME))
+                        .collect(Collectors.toList());
+        assertEquals(Collections.singletonList(expectedValue), values);
     }
 
     private void thenNoConfigurationsAreLoaded() {

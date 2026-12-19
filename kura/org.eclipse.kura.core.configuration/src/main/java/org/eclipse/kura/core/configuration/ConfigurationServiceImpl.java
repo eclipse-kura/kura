@@ -698,7 +698,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 try {
                     decryptConfigurationProperties(config.getConfigurationProperties());
                 } catch (Exception e) {
-                    logger.warn("Error during snapshot password decryption");
+                    logger.warn("Error during snapshot password decryption for {}", config.getPid(), e);
                 }
             }
         }

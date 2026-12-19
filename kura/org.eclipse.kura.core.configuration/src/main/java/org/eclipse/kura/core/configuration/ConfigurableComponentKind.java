@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
 
 final class ConfigurableComponentKind extends ComponentKind {
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(ConfigurableComponentKind.class);
 
     private final ConfigurationServiceImpl service;
     private final ComponentRegistry registry;

@@ -26,6 +26,7 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,6 +52,7 @@ public class StartupWithoutValidationTest {
 
     private final List<ComponentConfiguration> snapshot = new ArrayList<>();
     private IsolatedConfigurationService isolated;
+    private long metatypeRevision;
     private Exception occurredException;
 
     @Test
@@ -167,6 +169,22 @@ public class StartupWithoutValidationTest {
     @Test
     public void invalidValueIsKeptWhenTheMetatypeIsUpdatedAtRuntime() throws Throwable {
         givenIsolatedConfigurationService();
+        givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 11);
+        givenSnapshotIsSaved();
+        givenServiceIsActivated();
+        givenMetatypeIsRegistered(LATE_PID);
+
+        whenMetatypeIsRegistered(LATE_PID);
+
+        thenNoExceptionOccurred();
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(LATE_PID, INT_ATTR, 11);
+    }
+
+    @Test
+    public void invalidValueIsKeptWhenTheMetatypeIsUpdatedAtRuntimeWithValidationDisabled() throws Throwable {
+        givenIsolatedConfigurationService();
+        givenConfigurationValidation(false);
         givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 11);
         givenSnapshotIsSaved();
         givenServiceIsActivated();
@@ -301,7 +319,9 @@ public class StartupWithoutValidationTest {
         ocd.addAD(attribute);
 
         try {
-            this.isolated.getService().registerComponentOCD(pid, ocd, false, mock(Bundle.class));
+            final Bundle provider = mock(Bundle.class);
+            when(provider.getLastModified()).thenReturn(++this.metatypeRevision);
+            this.isolated.getService().registerComponentOCD(pid, ocd, false, provider);
         } catch (final Exception e) {
             this.occurredException = e;
         }

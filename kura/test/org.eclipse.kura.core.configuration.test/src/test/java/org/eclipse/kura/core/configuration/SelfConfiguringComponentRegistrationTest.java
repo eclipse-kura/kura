@@ -223,8 +223,8 @@ public class SelfConfiguringComponentRegistrationTest {
 
     @SuppressWarnings("unchecked")
     private void thenServicePidOf(String pid, String expectedServicePid) throws Throwable {
-        Map<String, String> servicePidByPid =
-                (Map<String, String>) TestUtil.getFieldValue(this.configurationService, "servicePidByPid");
+        Object registry = TestUtil.getFieldValue(this.configurationService, "registry");
+        Map<String, String> servicePidByPid = (Map<String, String>) TestUtil.getFieldValue(registry, "servicePidByPid");
 
         assertFalse(servicePidByPid.isEmpty());
         assertEquals(expectedServicePid, servicePidByPid.get(pid));

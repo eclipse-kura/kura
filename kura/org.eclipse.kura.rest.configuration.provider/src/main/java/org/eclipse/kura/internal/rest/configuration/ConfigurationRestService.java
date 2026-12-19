@@ -29,13 +29,16 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -43,7 +46,10 @@ import org.eclipse.kura.cloudconnection.request.RequestHandler;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.OCDService;
+import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.identity.IdentityService;
 import org.eclipse.kura.identity.Permission;
@@ -52,6 +58,7 @@ import org.eclipse.kura.request.handler.jaxrs.JaxRsRequestHandlerProxy;
 import org.eclipse.kura.request.handler.jaxrs.annotation.EXEC;
 import org.eclipse.kura.rest.configuration.api.ComponentConfigurationDTO;
 import org.eclipse.kura.rest.configuration.api.ComponentConfigurationList;
+import org.eclipse.kura.rest.configuration.api.ConfigurationUpdateFailure;
 import org.eclipse.kura.rest.configuration.api.CreateFactoryComponentConfigurationsRequest;
 import org.eclipse.kura.rest.configuration.api.DTOUtil;
 import org.eclipse.kura.rest.configuration.api.DeleteFactoryComponentRequest;
@@ -91,6 +98,7 @@ public class ConfigurationRestService {
 
     private static final String KURA_PERMISSION_REST_CONFIGURATION_ROLE = "kura.permission.rest.configuration";
     private static final String SNAPSHOT_SUBTASK_ID = "snapshot";
+    private static final String UPDATE_SUBTASK_ID = "update";
 
     private static final String ADMIN_PERMISSION = "kura.admin";
     private static final String USER_STORE_PID = "org.eclipse.kura.internal.useradmin.store.RoleRepositoryStoreImpl";
@@ -218,6 +226,7 @@ public class ConfigurationRestService {
         configs.validate();
 
         final FailureHandler handler = new FailureHandler();
+        final AtomicBoolean anyCreated = new AtomicBoolean();
 
         for (final FactoryComponentConfigurationDTO config : configs.getConfigs()) {
             handler.runFallibleSubtask("create:" + config.getPid(), () -> {
@@ -226,10 +235,11 @@ public class ConfigurationRestService {
 
                 this.configurationService.createFactoryConfiguration(
                         config.getFactoryPid(), config.getPid(), castedProperties, false);
+                anyCreated.set(true);
             });
         }
 
-        if (configs.isTakeSnapshot()) {
+        if (configs.isTakeSnapshot() && anyCreated.get()) {
             handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, () -> this.configurationService.snapshot());
         }
 
@@ -497,9 +507,13 @@ public class ConfigurationRestService {
     }
 
     /**
-     * POST method.
+     * PUT method.
      *
-     * Allows to update the configuration of multiple configurable components
+     * Updates the configuration of multiple configurable components. With strict configuration validation enabled,
+     * either all the configurations are applied or none of them: a rejected request returns 400 (500 if a
+     * configuration could not be stored) with the PID of every rejected component, and the reason of each rejection
+     * is logged. With strict validation disabled, the valid configurations are applied and the failures of the
+     * others are returned with status 500.
      *
      * @param request
      */
@@ -512,27 +526,54 @@ public class ConfigurationRestService {
             UpdateComponentConfigurationRequest request, @Context final ContainerRequestContext requestContext) {
         request.validate();
 
-        if (request.getComponentConfigurations().stream().anyMatch(c -> USER_STORE_PID.equals(c.getPid()))) {
-            requireAdmin(requestContext, "update the user store configuration");
-        }
+        requireAdminForUserStore(request, requestContext);
 
-        final FailureHandler handler = new FailureHandler();
+        final List<ComponentConfiguration> configurations = new ArrayList<>();
 
         for (ComponentConfigurationDTO ccr : request.getComponentConfigurations()) {
-
-            handler.runFallibleSubtask("update:" + ccr.getPid(), () -> {
-                final Map<String, Object> configurationProperties =
-                        DTOUtil.dtosToConfigurationProperties(ccr.getProperties());
-                this.configurationService.updateConfiguration(ccr.getPid(), configurationProperties, false);
-            });
+            configurations.add(new ComponentConfigurationImpl(
+                    ccr.getPid(), null, DTOUtil.dtosToConfigurationProperties(ccr.getProperties())));
         }
 
-        if (request.isTakeSnapshot()) {
-            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, () -> this.configurationService.snapshot());
+        try {
+            this.configurationService.updateConfigurations(configurations, request.isTakeSnapshot());
+        } catch (final KuraConfigurationUpdateException e) {
+            throw toWebApplicationException(e);
+        } catch (final KuraPartialConfigurationUpdateException e) {
+            final FailureHandler handler = new FailureHandler();
+            final List<String> failedPids = e.getFailedPids();
+            final List<Throwable> causes = e.getCauses();
+
+            for (int i = 0; i < causes.size(); i++) {
+                handler.processFailure(UPDATE_SUBTASK_ID + ":" + failedPids.get(i), toException(causes.get(i)));
+            }
+
+            handler.checkStatus();
+        } catch (final KuraException e) {
+            throw DefaultExceptionHandler.toWebApplicationException(e);
         }
 
-        handler.checkStatus();
         return Response.ok().build();
+    }
+
+    private static Exception toException(final Throwable cause) {
+        return cause instanceof Exception ? (Exception) cause : new Exception(cause.getMessage(), cause);
+    }
+
+    private static WebApplicationException toWebApplicationException(final KuraConfigurationUpdateException e) {
+        return new WebApplicationException(Response.status(getRejectionStatus(e))
+                .type(MediaType.APPLICATION_JSON)
+                .entity(new ConfigurationUpdateFailure(e.getMessage(), e.getFailedPids()))
+                .build());
+    }
+
+    private static Status getRejectionStatus(final KuraConfigurationUpdateException e) {
+        final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
+        failures.add(e.getCause());
+
+        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException)
+                ? Status.INTERNAL_SERVER_ERROR
+                : Status.BAD_REQUEST;
     }
 
     /**
@@ -608,6 +649,8 @@ public class ConfigurationRestService {
 
         try {
             return new SnapshotId(this.configurationService.rollback());
+        } catch (KuraConfigurationUpdateException e) {
+            throw toWebApplicationException(e);
         } catch (KuraException e) {
             throw DefaultExceptionHandler.toWebApplicationException(e);
         }
@@ -632,6 +675,8 @@ public class ConfigurationRestService {
 
         try {
             this.configurationService.rollback(id.getId());
+        } catch (KuraConfigurationUpdateException e) {
+            throw toWebApplicationException(e);
         } catch (KuraException e) {
             throw DefaultExceptionHandler.toWebApplicationException(e);
         }
@@ -681,5 +726,12 @@ public class ConfigurationRestService {
         }
 
         return configs.stream().filter(c -> !USER_STORE_PID.equals(c.getPid())).collect(Collectors.toList());
+    }
+
+    private void requireAdminForUserStore(
+            final UpdateComponentConfigurationRequest request, final ContainerRequestContext requestContext) {
+        if (request.getComponentConfigurations().stream().anyMatch(c -> USER_STORE_PID.equals(c.getPid()))) {
+            requireAdmin(requestContext, "update the user store configuration");
+        }
     }
 }

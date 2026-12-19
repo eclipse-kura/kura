@@ -110,6 +110,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     private static boolean onCloudbees = false;
 
     private Properties kuraProperties;
+    private volatile boolean configurationValidationEnabled = true;
     private ComponentContext componentContext;
 
     private CommandExecutorService executorService;
@@ -366,6 +367,10 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             if (System.getProperty(KEY_KURA_SNAPSHOTS_COUNT) != null) {
                 this.kuraProperties.put(KEY_KURA_SNAPSHOTS_COUNT, System.getProperty(KEY_KURA_SNAPSHOTS_COUNT));
             }
+            if (System.getProperty(KEY_KURA_CONFIGURATION_VALIDATION) != null) {
+                this.kuraProperties.put(
+                        KEY_KURA_CONFIGURATION_VALIDATION, System.getProperty(KEY_KURA_CONFIGURATION_VALIDATION));
+            }
             if (System.getProperty(KEY_KURA_HAVE_NET_ADMIN) != null) {
                 this.kuraProperties.put(KEY_KURA_HAVE_NET_ADMIN, System.getProperty(KEY_KURA_HAVE_NET_ADMIN));
             }
@@ -496,6 +501,8 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             }
 
             logger.info("Kura version {} is starting", getKuraVersion());
+
+            this.configurationValidationEnabled = readConfigurationValidationEnabled();
         } catch (IOException e) {
             throw new ComponentException("Error loading default properties", e);
         }
@@ -1596,6 +1603,27 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     @Override
     public String getInternetConnectionStatusCheckIp() {
         return getProperty(KEY_INTERNET_CONNECTION_STATUS_CHECK_IP).orElse(DEFAULT_INTERNET_CONNECTION_STATUS_CHECK_IP);
+    }
+
+    @Override
+    public boolean isConfigurationValidationEnabled() {
+        return this.configurationValidationEnabled;
+    }
+
+    private boolean readConfigurationValidationEnabled() {
+        final String value =
+                getProperty(KEY_KURA_CONFIGURATION_VALIDATION).map(String::trim).orElse("true");
+
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
+        }
+
+        if (!"true".equalsIgnoreCase(value)) {
+            logger.warn(
+                    "Invalid value '{}' for property {}; defaulting to true", value, KEY_KURA_CONFIGURATION_VALIDATION);
+        }
+
+        return true;
     }
 
     private int getIntegerPropertyValue(String propertyName, int defaultValue) {

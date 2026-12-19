@@ -21,6 +21,7 @@ import static org.eclipse.kura.rest.configuration.provider.test.ConfigurationUti
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -52,6 +53,8 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.Icon;
@@ -69,6 +72,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
+import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.mockito.stubbing.Answer;
@@ -462,6 +466,120 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         thenRequestSucceeds();
         thenTestPropertyTypeIs(Json.value("STRING"));
         thenTestPropertyValueIs(Json.array("foo", "bar", "baz"));
+    }
+
+    @Test
+    public void shouldReportThePartialFailuresWhenValidationIsDisabled() throws KuraException {
+        givenMockUpdateConfigurationsReportsPartialSuccess();
+
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[" + "{\"pid\":\"foo\","
+                        + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}" + "}" + "]}");
+
+        thenResponseCodeIs(500);
+        thenResponseElementIs(
+                Json.value("update:foo"), self().field("failures").arrayItem(0).field("id"));
+        thenSnapshotIsNotTaken();
+    }
+
+    @Test
+    public void shouldUpdateEveryConfigurationOfTheRequestInOneCall() throws KuraException {
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[" + "{\"pid\":\"foo\","
+                        + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}},"
+                        + "{\"pid\":\"bar\","
+                        + "properties: {\"otherProp\":{\"type\":\"STRING\",\"value\":\"baz\"}}}" + "]}");
+
+        thenRequestSucceeds();
+        thenConfigurationsAreUpdatedTogether(true);
+        thenAppliedPropertyIs("foo", "testProp", 15);
+        thenAppliedPropertyIs("bar", "otherProp", "baz");
+        thenNoComponentIsUpdatedOneByOne();
+    }
+
+    @Test
+    public void shouldUpdateConfigurationsWithoutSnapshotWhenItIsNotRequested() throws KuraException {
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[" + "{\"pid\":\"foo\","
+                        + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}" + "],"
+                        + "\"takeSnapshot\":false}");
+
+        thenRequestSucceeds();
+        thenConfigurationsAreUpdatedTogether(false);
+    }
+
+    @Test
+    public void shouldReportTheRejectedPidsWhenTheConfigurationsAreRejected() throws KuraException {
+        givenMockUpdateConfigurationsRejects("foo", "bar");
+
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[" + "{\"pid\":\"foo\","
+                        + "properties: {\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}},"
+                        + "{\"pid\":\"bar\","
+                        + "properties: {\"otherProp\":{\"type\":\"STRING\",\"value\":\"baz\"}}}" + "]}");
+
+        thenResponseCodeIs(400);
+        thenRejectedPidsAre("foo", "bar");
+        thenRejectionMessageContains("check the log");
+        thenSnapshotIsNotTaken();
+    }
+
+    @Test
+    public void shouldRejectAnUpdateRequestWithoutConfigurations() throws KuraException {
+        whenRequestIsPerformed(new MethodSpec("PUT"), "/configurableComponents/configurations/_update", "{}");
+
+        thenResponseCodeIs(400);
+        thenConfigurationsAreNeverUpdated();
+    }
+
+    @Test
+    public void shouldNotTakeASnapshotWhenEveryFactoryCreationIsRejected() throws KuraException {
+        givenMockCreateFactoryConfigurationReturnException();
+
+        whenRequestIsPerformed(
+                new MethodSpec("POST"),
+                "/factoryComponents",
+                "{\"configs\":[{\"factoryPid\":\"factory\",\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(400);
+        thenSnapshotIsNotTaken();
+    }
+
+    @Test
+    public void shouldReportAnInternalErrorWhenAFactoryCreationFailsForAnotherReason() throws KuraException {
+        givenMockCreateFactoryConfigurationFailsToStore();
+
+        whenRequestIsPerformed(
+                new MethodSpec("POST"),
+                "/factoryComponents",
+                "{\"configs\":[{\"factoryPid\":\"factory\",\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(500);
+        thenSnapshotIsNotTaken();
+    }
+
+    @Test
+    public void shouldTakeASnapshotWhenAFactoryCreationSucceeds() throws KuraException {
+        givenMockSnapshotReturnOne(10);
+
+        whenRequestIsPerformed(
+                new MethodSpec("POST"),
+                "/factoryComponents",
+                "{\"configs\":[{\"factoryPid\":\"factory\",\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenRequestSucceeds();
+        thenSnapshotIsTaken();
     }
 
     @Test
@@ -997,6 +1115,26 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/_rollback");
 
         thenResponseCodeIs(400);
+    }
+
+    @Test
+    public void shouldReportTheRejectedPidsWhenTheRollbackIsRejected() throws KuraException {
+        givenMockRollbackRejects("foo", "bar");
+
+        whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/_rollback");
+
+        thenResponseCodeIs(400);
+        thenRejectedPidsAre("foo", "bar");
+    }
+
+    @Test
+    public void shouldReportTheRejectedPidsWhenTheRollbackToIdIsRejected() throws KuraException {
+        givenMockRollbackRejects(12345, "foo");
+
+        whenRequestIsPerformed(new MethodSpec("POST", "EXEC"), "/snapshots/byId/_rollback", "{\"id\":12345}");
+
+        thenResponseCodeIs(400);
+        thenRejectedPidsAre("foo");
     }
 
     @Test
@@ -1616,6 +1754,7 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
     private final CryptoService cryptoService;
 
     private final Map<String, Map<String, Object>> receivedConfigsByPid = new HashMap<>();
+    private List<ComponentConfiguration> appliedConfigurations;
 
     @Parameterized.Parameters
     public static Collection<Transport> transports() {
@@ -1665,6 +1804,14 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         Mockito.doAnswer(configurationUpdateAnswer)
                 .when(configurationService)
                 .updateConfiguration(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+        Mockito.doAnswer(i -> {
+                    final List<ComponentConfiguration> configs = i.getArgument(0, List.class);
+                    configs.forEach(config ->
+                            this.receivedConfigsByPid.put(config.getPid(), config.getConfigurationProperties()));
+                    return null;
+                })
+                .when(configurationService)
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }
 
     private void thenResponseConfigurationPidsAre(final String... expectedPids) {
@@ -1895,6 +2042,91 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         when(configurationService.getSnapshot(snapshotId)).thenReturn(configs);
     }
 
+    private void givenMockCreateFactoryConfigurationFailsToStore() throws KuraException {
+        Mockito.doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ERROR, "cannot store"))
+                .when(configurationService)
+                .createFactoryConfiguration(
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.anyBoolean());
+    }
+
+    private void givenMockCreateFactoryConfigurationReturnException() throws KuraException {
+        Mockito.doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "testProp", "15", "invalid"))
+                .when(configurationService)
+                .createFactoryConfiguration(
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.anyBoolean());
+    }
+
+    private void givenMockUpdateConfigurationsReportsPartialSuccess() throws KuraException {
+        doThrow(new KuraPartialConfigurationUpdateException(
+                        "updateConfigurations",
+                        Collections.singletonList("foo"),
+                        Collections.singletonList(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "foo"))))
+                .when(configurationService)
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+    }
+
+    private void givenMockUpdateConfigurationsRejects(final String... pids) throws KuraException {
+        doThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), null))
+                .when(configurationService)
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+    }
+
+    @SuppressWarnings("unchecked")
+    private void thenConfigurationsAreUpdatedTogether(final boolean takeSnapshot) throws KuraException {
+        final ArgumentCaptor<List<ComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
+        Mockito.verify(configurationService).updateConfigurations(captor.capture(), ArgumentMatchers.eq(takeSnapshot));
+        this.appliedConfigurations = captor.getValue();
+    }
+
+    private void thenAppliedPropertyIs(final String pid, final String key, final Object expected) {
+        final ComponentConfiguration applied = this.appliedConfigurations.stream()
+                .filter(config -> pid.equals(config.getPid()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no configuration applied for " + pid));
+        assertEquals(expected, applied.getConfigurationProperties().get(key));
+    }
+
+    private void thenNoComponentIsUpdatedOneByOne() throws KuraException {
+        Mockito.verify(configurationService, Mockito.never())
+                .updateConfiguration(ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+        Mockito.verify(configurationService, Mockito.never()).snapshot();
+    }
+
+    private void thenConfigurationsAreNeverUpdated() throws KuraException {
+        Mockito.verify(configurationService, Mockito.never())
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+    }
+
+    private void thenRejectedPidsAre(final String... expectedPids) {
+        final JsonValue root =
+                Json.parse(expectResponse().getBody().orElseThrow(() -> new IllegalStateException("expected body")));
+        final List<String> actualPids = root.asObject().get("failedPids").asArray().values().stream()
+                .map(JsonValue::asString)
+                .collect(Collectors.toList());
+        assertEquals(Arrays.asList(expectedPids), actualPids);
+    }
+
+    private void thenRejectionMessageContains(final String text) {
+        final JsonValue root =
+                Json.parse(expectResponse().getBody().orElseThrow(() -> new IllegalStateException("expected body")));
+        final String message = root.asObject().get("message").asString();
+        assertTrue(message, message.contains(text));
+    }
+
+    private void thenSnapshotIsNotTaken() throws KuraException {
+        Mockito.verify(configurationService, Mockito.never()).snapshot();
+    }
+
+    private void thenSnapshotIsTaken() throws KuraException {
+        Mockito.verify(configurationService).snapshot();
+    }
+
     private void givenMockSnapshotReturnException() throws KuraException {
         when(configurationService.snapshot()).thenThrow(new KuraException(KuraErrorCode.BAD_REQUEST));
     }
@@ -1909,6 +2141,17 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
 
     private void givenMockRollbackReturnException(long snapshotId) throws KuraException {
         doThrow(new KuraException(KuraErrorCode.BAD_REQUEST))
+                .when(configurationService)
+                .rollback(snapshotId);
+    }
+
+    private void givenMockRollbackRejects(final String... pids) throws KuraException {
+        when(configurationService.rollback())
+                .thenThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), null));
+    }
+
+    private void givenMockRollbackRejects(final long snapshotId, final String... pids) throws KuraException {
+        doThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), null))
                 .when(configurationService)
                 .rollback(snapshotId);
     }

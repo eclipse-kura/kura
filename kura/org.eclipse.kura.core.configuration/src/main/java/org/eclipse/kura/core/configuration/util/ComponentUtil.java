@@ -158,25 +158,29 @@ public class ComponentUtil {
         Map<String, OCD> bundleDefaults = new HashMap<>();
 
         ServiceReference<MetaTypeService> ref = ctx.getServiceReference(MetaTypeService.class);
-        MetaTypeService metaTypeService = ctx.getService(ref);
-        MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(bnd);
-        if (mti != null) {
+        try {
+            MetaTypeService metaTypeService = ctx.getService(ref);
+            MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(bnd);
+            if (mti != null) {
 
-            String[] pids = mti.getPids();
-            if (pids != null) {
-                for (String pid : pids) {
-                    OCD ocd = null;
-                    try {
-                        ocd = readObjectClassDefinition(bnd, pid);
-                        if (ocd != null) {
-                            bundleDefaults.put(pid, ocd);
+                String[] pids = mti.getPids();
+                if (pids != null) {
+                    for (String pid : pids) {
+                        OCD ocd = null;
+                        try {
+                            ocd = readObjectClassDefinition(bnd, pid);
+                            if (ocd != null) {
+                                bundleDefaults.put(pid, ocd);
+                            }
+                        } catch (Exception e) {
+                            // ignore: OCD for the specified pid is not found
+                            logger.warn("Error loading OCD for pid " + pid, e);
                         }
-                    } catch (Exception e) {
-                        // ignore: OCD for the specified pid is not found
-                        logger.warn("Error loading OCD for pid " + pid, e);
                     }
                 }
             }
+        } finally {
+            ctx.ungetService(ref);
         }
         return bundleDefaults;
     }
@@ -192,20 +196,25 @@ public class ComponentUtil {
      * @param ctx
      * @param pid
      * @return
+     * @deprecated it only looks up the metatype of the bundle that owns {@code ctx}, so it returns {@code null} for
+     *             the components of the other bundles. Use {@link #getObjectClassDefinition(BundleContext, Bundle)}
+     *             with the bundle that declares the component.
      */
+    @Deprecated
     public static ObjectClassDefinition getObjectClassDefinition(BundleContext ctx, String pid) {
         //
         ServiceReference<MetaTypeService> ref = ctx.getServiceReference(MetaTypeService.class);
-        MetaTypeService metaTypeService = ctx.getService(ref);
-        MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(ctx.getBundle());
-
         ObjectClassDefinition ocd = null;
         try {
+            MetaTypeService metaTypeService = ctx.getService(ref);
+            MetaTypeInformation mti = metaTypeService.getMetaTypeInformation(ctx.getBundle());
             if (mti != null) {
                 ocd = mti.getObjectClassDefinition(pid, null); // default locale
             }
         } catch (IllegalArgumentException iae) {
             // ignore: OCD for the specified pid is not found
+        } finally {
+            ctx.ungetService(ref);
         }
         return ocd;
     }
@@ -374,14 +383,23 @@ public class ComponentUtil {
         // keeping in mind the possible escape sequence "\,"
         String[] defaultValues = getDefaultValues(attrDef);
         if (defaultValues == null) {
-            return null;
+            return getEmptyDefaultValue(attrDef, ctx);
         }
 
         Object[] objectValues = null;
         Scalar type = attrDef.getType();
         if (type != null) {
             // convert string values into object values
-            objectValues = getObjectValue(type, defaultValues, ctx);
+            try {
+                objectValues = getObjectValue(type, defaultValues, ctx);
+            } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
+                logger.error(
+                        "Ignoring the default value '{}' of attribute {}: it is not a valid {}",
+                        attrDef.getDefault(),
+                        attrDef.getId(),
+                        type.value());
+                return null;
+            }
             if (objectValues != null && isSingleValued(attrDef)) {
 
                 // return one single object
@@ -392,6 +410,20 @@ public class ComponentUtil {
             logger.warn("Unknown type for attribute {}", attrDef.getId());
         }
         return objectValues;
+    }
+
+    private static Object getEmptyDefaultValue(AD attrDef, ComponentContext ctx) {
+        final Scalar type = attrDef.getType();
+
+        if (!"".equals(attrDef.getDefault()) || (type != Scalar.STRING && type != Scalar.PASSWORD)) {
+            return null;
+        }
+
+        if (!isSingleValued(attrDef)) {
+            return type == Scalar.STRING ? new String[0] : new Password[0];
+        }
+
+        return getObjectValue(type, new String[] {""}, ctx)[0];
     }
 
     private static Object[] getObjectValue(Scalar type, String[] defaultValues, ComponentContext ctx) {

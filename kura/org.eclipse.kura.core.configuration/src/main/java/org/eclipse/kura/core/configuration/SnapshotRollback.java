@@ -39,7 +39,7 @@ import org.slf4j.LoggerFactory;
 
 final class SnapshotRollback {
 
-    private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(SnapshotRollback.class);
 
     private final ConfigurationServiceImpl service;
     private final ConfigurationAdminGateway configurations;

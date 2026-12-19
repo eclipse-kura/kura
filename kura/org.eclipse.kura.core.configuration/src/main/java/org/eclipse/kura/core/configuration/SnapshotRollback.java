@@ -17,7 +17,6 @@ import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_P
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Dictionary;
 import java.util.HashMap;
@@ -28,18 +27,13 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.osgi.framework.Constants;
-import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.service.cm.Configuration;
-import org.osgi.service.cm.ConfigurationAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,7 +42,7 @@ final class SnapshotRollback {
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
 
     private final ConfigurationServiceImpl service;
-    private final ConfigurationAdmin configurationAdmin;
+    private final ConfigurationAdminGateway configurations;
     private final ComponentRegistry registry;
     private final MetatypeCatalog catalog;
     private final ValidationPolicy policy;
@@ -58,13 +52,13 @@ final class SnapshotRollback {
 
     SnapshotRollback(
             final ConfigurationServiceImpl service,
-            final ConfigurationAdmin configurationAdmin,
+            final ConfigurationAdminGateway configurations,
             final ComponentRegistry registry,
             final MetatypeCatalog catalog,
             final ValidationPolicy policy,
             final Map<String, ComponentConfiguration> snapshotConfigurations) {
         this.service = service;
-        this.configurationAdmin = configurationAdmin;
+        this.configurations = configurations;
         this.registry = registry;
         this.catalog = catalog;
         this.policy = policy;
@@ -96,7 +90,7 @@ final class SnapshotRollback {
     }
 
     void apply() throws KuraException {
-        final Map<String, Configuration> storedConfigurations = loadConfigAdminConfigsByPid();
+        final Map<String, Configuration> storedConfigurations = this.configurations.byKuraServicePid();
 
         deleteFactoryInstancesNotInSnapshot(storedConfigurations);
         resetSingletonsNotInSnapshotToDefaults(storedConfigurations);
@@ -122,8 +116,8 @@ final class SnapshotRollback {
 
         MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
 
-        final Map<String, Object> checkedProperties = ComponentKind.of(this.registry.isSelfConfiguring(pid))
-                .propertiesToValidate(() -> getSelfConfiguration(pid), properties);
+        final Map<String, Object> checkedProperties =
+                this.service.kindOf(pid).propertiesToValidate(() -> getSelfConfiguration(pid), properties);
 
         this.policy.checkValues(pid, MetatypeValidator.findValueViolations(ocd, checkedProperties));
     }
@@ -223,10 +217,10 @@ final class SnapshotRollback {
             target = existingConfig;
         } else if (factoryPid != null) {
             logger.info("Creating new factory configuration for pid {} and factory pid {}", pid, factoryPid);
-            target = this.configurationAdmin.createFactoryConfiguration(factoryPid, null);
+            target = this.configurations.createFactoryConfiguration(factoryPid);
         } else {
             logger.info("Creating new configuration for pid {}", pid);
-            target = this.configurationAdmin.getConfiguration(pid);
+            target = this.configurations.getBoundToCaller(pid);
         }
 
         final Dictionary<String, Object> currentProperties = target.getProperties();
@@ -244,34 +238,6 @@ final class SnapshotRollback {
         } else {
             logger.info("No need to update configuration for pid {}", pid);
         }
-    }
-
-    private Map<String, Configuration> loadConfigAdminConfigsByPid() throws KuraException {
-
-        Map<String, Configuration> configAdminConfigs = new HashMap<>();
-
-        try {
-            final Configuration[] currentKuraServiceConfigs =
-                    this.configurationAdmin.listConfigurations("(" + KURA_SERVICE_PID + "=*)");
-
-            if (currentKuraServiceConfigs != null) {
-                configAdminConfigs = Arrays.stream(currentKuraServiceConfigs)
-                        .filter(SnapshotRollback::isKuraServicePidString)
-                        .collect(Collectors.toMap(SnapshotRollback::getKuraServicePid, Function.identity()));
-            }
-
-        } catch (final IOException | InvalidSyntaxException e) {
-            throw new KuraException(KuraErrorCode.IO_ERROR, e);
-        }
-        return configAdminConfigs;
-    }
-
-    private static boolean isKuraServicePidString(final Configuration config) {
-        return config.getProperties().get(KURA_SERVICE_PID) instanceof String;
-    }
-
-    private static String getKuraServicePid(final Configuration config) {
-        return (String) config.getProperties().get(KURA_SERVICE_PID);
     }
 
     private OCD getRegisteredOCD(final String pid) {

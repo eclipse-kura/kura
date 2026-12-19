@@ -337,7 +337,7 @@ public class PasswordTypePreservationTest {
 
     private SnapshotRollback newSnapshotRollback() throws NoSuchFieldException {
         return new SnapshotRollback(this.configurationService,
-                (ConfigurationAdmin) TestUtil.getFieldValue(this.configurationService, "configurationAdmin"),
+                (ConfigurationAdminGateway) TestUtil.getFieldValue(this.configurationService, "configurations"),
                 (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
                 (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),
                 ValidationPolicy.STRICT, new HashMap<>());
@@ -351,8 +351,8 @@ public class PasswordTypePreservationTest {
     }
 
     private void whenConfigurationIsReadBack() throws Throwable {
-        this.readBackConfiguration = (ComponentConfiguration) TestUtil.invokePrivate(this.configurationService,
-                "getConfigurableComponentConfiguration", PID);
+        this.readBackConfiguration = (ComponentConfiguration) TestUtil.invokePrivate(
+                TestUtil.getFieldValue(this.configurationService, "configurableComponents"), "read", PID);
     }
 
     private void thenConfigurationAdminHoldsAPlainString() {

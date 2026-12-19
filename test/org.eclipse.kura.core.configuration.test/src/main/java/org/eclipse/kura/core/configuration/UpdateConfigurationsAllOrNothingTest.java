@@ -138,6 +138,21 @@ public class UpdateConfigurationsAllOrNothingTest {
     }
 
     @Test
+    public void storageFailureRemovesTheConfigurationOfAComponentThatHadNone() throws Throwable {
+        givenActivatedServiceWithInitialSnapshot();
+        givenNoStoredConfigurationFor(VALIDATED_PID);
+        givenConfigAdminUpdateFailsFor(REQUIRED_PID);
+
+        whenConfigurationsAreUpdated(
+                configuration(VALIDATED_PID, Collections.singletonMap(INT_ATTR, 8)),
+                configuration(REQUIRED_PID, Collections.singletonMap(OPTIONAL_ATTR, "updated")));
+
+        thenUpdateWasRejectedFor(REQUIRED_PID);
+        thenNoConfigurationIsStoredFor(VALIDATED_PID);
+        thenNoSnapshotWasWritten();
+    }
+
+    @Test
     public void storageFailureRemovesTheFactoryInstancesAlreadyCreated() throws Throwable {
         givenActivatedServiceWithInitialSnapshot();
         givenConfigAdminUpdateFailsFor(REQUIRED_PID);
@@ -307,6 +322,10 @@ public class UpdateConfigurationsAllOrNothingTest {
         this.isolated.setConfigurationValidationEnabled(false);
     }
 
+    private void givenNoStoredConfigurationFor(final String servicePid) {
+        this.isolated.removeStoredConfiguration(servicePid);
+    }
+
     private void givenConfigAdminUpdateFailsFor(final String servicePid) {
         this.isolated.failUpdatesFor(servicePid);
     }
@@ -408,6 +427,10 @@ public class UpdateConfigurationsAllOrNothingTest {
 
     private void thenNoSnapshotWasWritten() throws KuraException {
         assertEquals(this.snapshotsBefore, this.isolated.getService().getSnapshots());
+    }
+
+    private void thenNoConfigurationIsStoredFor(final String servicePid) {
+        assertFalse(this.isolated.hasStoredConfiguration(servicePid));
     }
 
     private void thenFactoryInstanceCountIs(final long expected) {

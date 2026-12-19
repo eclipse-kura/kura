@@ -136,7 +136,8 @@ public class ConfigurationServiceJunitTest {
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl();
 
-        Map<String, String> pids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> pids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         pids.put(pid, pid);
 
         try {
@@ -513,7 +514,8 @@ public class ConfigurationServiceJunitTest {
 
         String[] expectedPIDs = { "pid1", "pid2", "pid3" };
 
-        Set<String> s = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> s = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         s.addAll(Arrays.asList(expectedPIDs));
 
         Set<String> configurableComponentPids = cs.getConfigurableComponentPids();
@@ -666,7 +668,7 @@ public class ConfigurationServiceJunitTest {
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl();
 
         Set<String> allPidsMock = mock(Set.class);
-        TestUtil.setFieldValue(cs, "allActivatedPids", allPidsMock);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids", allPidsMock);
 
         String pid = null;
 
@@ -684,15 +686,17 @@ public class ConfigurationServiceJunitTest {
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl();
 
         Set<String> allPidsMock = mock(Set.class);
-        TestUtil.setFieldValue(cs, "allActivatedPids", allPidsMock);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids", allPidsMock);
 
         String pid = "pid";
 
         when(allPidsMock.contains(pid)).thenReturn(false);
         when(allPidsMock.add(pid)).thenReturn(true);
 
-        Map<String, String> spbp = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
-        Set<String> asc = (Set<String>) TestUtil.getFieldValue(cs, "activatedSelfConfigComponents");
+        Map<String, String> spbp = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
+        Set<String> asc = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "activatedSelfConfigComponents");
 
         assertEquals("empty service pids", 0, spbp.size());
         assertEquals("empty activated configured components", 0, asc.size());
@@ -713,15 +717,17 @@ public class ConfigurationServiceJunitTest {
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl();
 
         Set<String> allPidsMock = mock(Set.class);
-        TestUtil.setFieldValue(cs, "allActivatedPids", allPidsMock);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids", allPidsMock);
 
         String pid = "pid";
 
         when(allPidsMock.contains(pid)).thenReturn(true);
         when(allPidsMock.add(pid)).thenThrow(new RuntimeException());
 
-        Map<String, String> spbp = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
-        Set<String> asc = (Set<String>) TestUtil.getFieldValue(cs, "activatedSelfConfigComponents");
+        Map<String, String> spbp = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
+        Set<String> asc = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "activatedSelfConfigComponents");
 
         assertEquals("empty service pids", 0, spbp.size());
         assertEquals("empty activated configured components", 0, asc.size());
@@ -742,7 +748,7 @@ public class ConfigurationServiceJunitTest {
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl();
 
         Set<String> allPidsMock = mock(Set.class);
-        TestUtil.setFieldValue(cs, "allActivatedPids", allPidsMock);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids", allPidsMock);
 
         String pid = null;
 
@@ -761,11 +767,14 @@ public class ConfigurationServiceJunitTest {
 
         String pid = "pid";
 
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         allPids.add(pid + "1");
-        Map<String, String> spbp = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> spbp = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         spbp.put(pid + "1", pid);
-        Set<String> asc = (Set<String>) TestUtil.getFieldValue(cs, "activatedSelfConfigComponents");
+        Set<String> asc = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "activatedSelfConfigComponents");
         asc.add(pid + "1");
 
         assertEquals("all pids size", 1, allPids.size());
@@ -837,7 +846,7 @@ public class ConfigurationServiceJunitTest {
         cs.setCryptoService(cryptoServiceMock);
         when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
 
-        TestUtil.setFieldValue(cs, "allActivatedPids", null);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids", null);
 
         try {
             cs.updateConfiguration("pid", propertiesToUpdate, true);
@@ -900,7 +909,7 @@ public class ConfigurationServiceJunitTest {
         when(cryptoServiceMock.decryptAes((char[]) any())).thenReturn("dec".toCharArray());
 
         // make the update fail with NPE
-        TestUtil.setFieldValue(cs, "allActivatedPids", null);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids", null);
 
         try {
             cs.updateConfigurations(configs, takeSnapshot);
@@ -936,7 +945,8 @@ public class ConfigurationServiceJunitTest {
         SystemService systemServiceMock = mock(SystemService.class);
         cs.setSystemService(systemServiceMock);
 
-        Set<Long> snapshots = (Set<Long>) TestUtil.invokePrivate(cs, "getSnapshotsInternal");
+        Set<Long> snapshots = (Set<Long>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "listIds");
 
         assertNotNull("list is initialized", snapshots);
         assertEquals("list is empty", 0, snapshots.size());
@@ -954,7 +964,8 @@ public class ConfigurationServiceJunitTest {
 
         when(systemServiceMock.getKuraSnapshotsDirectory()).thenReturn("nonExistingDir");
 
-        Set<Long> snapshots = (Set<Long>) TestUtil.invokePrivate(cs, "getSnapshotsInternal");
+        Set<Long> snapshots = (Set<Long>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "listIds");
 
         assertNotNull("list is initialized", snapshots);
         assertEquals("list is empty", 0, snapshots.size());
@@ -995,7 +1006,8 @@ public class ConfigurationServiceJunitTest {
         f4.deleteOnExit();
         f5.deleteOnExit();
 
-        Set<Long> snapshots = (Set<Long>) TestUtil.invokePrivate(cs, "getSnapshotsInternal");
+        Set<Long> snapshots = (Set<Long>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "listIds");
 
         f1.delete();
         f2.delete();
@@ -1020,7 +1032,7 @@ public class ConfigurationServiceJunitTest {
         cs.setSystemService(systemServiceMock);
 
         try {
-            Object obj = TestUtil.invokePrivate(cs, "getSnapshotFile", 123);
+            Object obj = TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "fileOf", 123);
             assertNull("Null expected to produce null", obj);
         } catch (NullPointerException e) {
             fail("Method result not checked.");
@@ -1040,7 +1052,7 @@ public class ConfigurationServiceJunitTest {
         String dir = "dirGSF";
         when(systemServiceMock.getKuraSnapshotsDirectory()).thenReturn(dir);
 
-        File file = (File) TestUtil.invokePrivate(cs, "getSnapshotFile", 123);
+        File file = (File) TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "fileOf", 123);
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsDirectory();
 
@@ -1282,8 +1294,8 @@ public class ConfigurationServiceJunitTest {
             }
         };
 
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil.invokePrivate(cs,
-                "loadLatestSnapshotConfigurations");
+        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
 
         assertTrue("empty result", result.isEmpty());
     }
@@ -1302,8 +1314,8 @@ public class ConfigurationServiceJunitTest {
             }
         };
 
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil.invokePrivate(cs,
-                "loadLatestSnapshotConfigurations");
+        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
 
         assertTrue("empty result", result.isEmpty());
     }
@@ -1340,8 +1352,8 @@ public class ConfigurationServiceJunitTest {
             }
         };
 
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil.invokePrivate(cs,
-                "loadLatestSnapshotConfigurations");
+        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
 
         assertNotNull("xml config not null", result);
 
@@ -1394,8 +1406,8 @@ public class ConfigurationServiceJunitTest {
             }
         };
 
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil.invokePrivate(cs,
-                "loadLatestSnapshotConfigurations");
+        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
 
         assertTrue("xml config empty", result.isEmpty());
 
@@ -1426,7 +1438,7 @@ public class ConfigurationServiceJunitTest {
         };
 
         try {
-            TestUtil.invokePrivate(cs, "encryptPlainSnapshots");
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "encryptPlainSnapshots");
             fail("Exception expected.");
         } catch (KuraException e) {
             assertEquals("exception code OK", KuraErrorCode.CONFIGURATION_ERROR, e.getCode());
@@ -1497,7 +1509,7 @@ public class ConfigurationServiceJunitTest {
         BundleContext bundleContext = mock(BundleContext.class);
         TestUtil.setFieldValue(cs, "bundleContext", bundleContext);
 
-        TestUtil.invokePrivate(cs, "encryptPlainSnapshots");
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "encryptPlainSnapshots");
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
 
@@ -1594,7 +1606,7 @@ public class ConfigurationServiceJunitTest {
         when(cryptoServiceMock.encryptAes((char[]) ArgumentMatchers.any())).thenReturn(encrypted);
 
         try {
-            TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
             fail("Exception expected due to 'file' being directory.");
         } catch (KuraException e) {
             assertEquals("Error code.", KuraErrorCode.IO_ERROR, e.getCode());
@@ -1656,7 +1668,7 @@ public class ConfigurationServiceJunitTest {
         BundleContext bundleContext = mock(BundleContext.class);
         TestUtil.setFieldValue(cs, "bundleContext", bundleContext);
 
-        TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
 
@@ -1707,7 +1719,7 @@ public class ConfigurationServiceJunitTest {
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(0);
 
         try {
-            TestUtil.invokePrivate(cs, "garbageCollectionOldSnapshots");
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "deleteOldSnapshots");
         } catch (NullPointerException e) {
             fail("Exception not expected.");
         }
@@ -1751,7 +1763,7 @@ public class ConfigurationServiceJunitTest {
 
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(0);
 
-        TestUtil.invokePrivate(cs, "garbageCollectionOldSnapshots");
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "deleteOldSnapshots");
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
 
@@ -1798,7 +1810,7 @@ public class ConfigurationServiceJunitTest {
 
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(1);
 
-        TestUtil.invokePrivate(cs, "garbageCollectionOldSnapshots");
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "deleteOldSnapshots");
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
 
@@ -1845,7 +1857,7 @@ public class ConfigurationServiceJunitTest {
 
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(1);
 
-        TestUtil.invokePrivate(cs, "garbageCollectionOldSnapshots");
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "deleteOldSnapshots");
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
 
@@ -1893,7 +1905,7 @@ public class ConfigurationServiceJunitTest {
 
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(2);
 
-        TestUtil.invokePrivate(cs, "garbageCollectionOldSnapshots");
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "deleteOldSnapshots");
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
 
@@ -1962,7 +1974,7 @@ public class ConfigurationServiceJunitTest {
         XmlComponentConfigurations snapshot = prepareSnapshot();
         List<ComponentConfiguration> configs = snapshot.getConfigurations();
 
-        Long sid = (Long) TestUtil.invokePrivate(cs, "createSnapshot", configs);
+        Long sid = (Long) TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "create", configs);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
@@ -2046,7 +2058,7 @@ public class ConfigurationServiceJunitTest {
         BundleContext bundleContext = mock(BundleContext.class);
         TestUtil.setFieldValue(cs, "bundleContext", bundleContext);
 
-        Long sid = (Long) TestUtil.invokePrivate(cs, "createSnapshot", configs);
+        Long sid = (Long) TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "create", configs);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
@@ -2128,7 +2140,7 @@ public class ConfigurationServiceJunitTest {
         XmlComponentConfigurations snapshot = prepareSnapshot();
         List<ComponentConfiguration> configs = snapshot.getConfigurations();
 
-        Long sid = (Long) TestUtil.invokePrivate(cs, "createSnapshot", configs);
+        Long sid = (Long) TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "create", configs);
 
         verify(cryptoServiceMock, times(1)).encryptAes((char[]) ArgumentMatchers.any());
         verify(systemServiceMock, times(1)).getKuraSnapshotsCount();
@@ -2265,7 +2277,8 @@ public class ConfigurationServiceJunitTest {
         String pid = "123";
         Tocd ocd = null;
 
-        Map<String, String> pids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> pids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         pids.put(pid, null);
 
         ConfigurationAdmin configAdminMock = mock(ConfigurationAdmin.class);
@@ -2287,7 +2300,8 @@ public class ConfigurationServiceJunitTest {
         Tocd ocd = null;
 
         String sPid = "1234";
-        Map<String, String> pids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> pids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         pids.put(pid, sPid);
 
         ConfigurationAdmin configAdminMock = mock(ConfigurationAdmin.class);
@@ -2400,10 +2414,12 @@ public class ConfigurationServiceJunitTest {
         String servicePid = "spid";
         String factoryPid = null;
 
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         allPids.add(pid);
 
-        Map<String, String> sPids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> sPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         assertEquals("spid size OK", 0, sPids.size());
 
         cs.registerComponentConfiguration(pid, servicePid, factoryPid);
@@ -2421,10 +2437,12 @@ public class ConfigurationServiceJunitTest {
         String servicePid = "spid";
         String factoryPid = null;
 
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         assertEquals("active pids size OK", 0, allPids.size());
 
-        Map<String, String> sPids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> sPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         assertEquals("spid size OK", 0, sPids.size());
 
         cs.registerComponentConfiguration(pid, servicePid, factoryPid);
@@ -2446,13 +2464,16 @@ public class ConfigurationServiceJunitTest {
         String servicePid = "spid";
         String factoryPid = "fpid";
 
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         assertEquals("active pids size OK", 0, allPids.size());
 
-        Map<String, String> sPids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> sPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         assertEquals("spid size OK", 0, sPids.size());
 
-        Map<String, String> fPids = (Map<String, String>) TestUtil.getFieldValue(cs, "factoryPidByPid");
+        Map<String, String> fPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "factoryPidByPid");
         assertEquals("fpid size OK", 0, fPids.size());
 
         cs.registerComponentConfiguration(pid, servicePid, factoryPid);
@@ -2477,16 +2498,20 @@ public class ConfigurationServiceJunitTest {
         String servicePid = "spid";
         String factoryPid = "fpid";
 
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         assertEquals("active pids size OK", 0, allPids.size());
 
-        Map<String, String> sPids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> sPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         assertEquals("spid size OK", 0, sPids.size());
 
-        Map<String, String> fPids = (Map<String, String>) TestUtil.getFieldValue(cs, "factoryPidByPid");
+        Map<String, String> fPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "factoryPidByPid");
         assertEquals("fpid size OK", 0, fPids.size());
 
-        Map<String, Tocd> ocds = (Map<String, Tocd>) TestUtil.getFieldValue(cs, "ocds");
+        Map<String, Tocd> ocds = (Map<String, Tocd>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "catalog"), "ocds");
         Tocd ocd = new Tocd();
         ocds.put(factoryPid, ocd);
 
@@ -2519,16 +2544,20 @@ public class ConfigurationServiceJunitTest {
         String servicePid = "spid";
         String factoryPid = "fpid";
 
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         assertEquals("active pids size OK", 0, allPids.size());
 
-        Map<String, String> sPids = (Map<String, String>) TestUtil.getFieldValue(cs, "servicePidByPid");
+        Map<String, String> sPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "servicePidByPid");
         assertEquals("spid size OK", 0, sPids.size());
 
-        Map<String, String> fPids = (Map<String, String>) TestUtil.getFieldValue(cs, "factoryPidByPid");
+        Map<String, String> fPids = (Map<String, String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "factoryPidByPid");
         assertEquals("fpid size OK", 0, fPids.size());
 
-        Map<String, Tocd> ocds = (Map<String, Tocd>) TestUtil.getFieldValue(cs, "ocds");
+        Map<String, Tocd> ocds = (Map<String, Tocd>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "catalog"), "ocds");
         Tocd ocd = new Tocd();
         ocds.put(factoryPid, ocd);
 
@@ -2707,7 +2736,8 @@ public class ConfigurationServiceJunitTest {
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(5);
 
         String pid = "pid";
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         allPids.add(pid);
 
         ComponentContext componentCtxMock = mock(ComponentContext.class);
@@ -2808,17 +2838,18 @@ public class ConfigurationServiceJunitTest {
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(5);
 
         String pid = "123";
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         allPids.add(pid);
 
         Map<String, String> factoryPidByPid = new HashMap<>(); // will cause exception in deleteFactoryConfiguration
         factoryPidByPid.put("key", null);
-        TestUtil.setFieldValue(cs, "factoryPidByPid", factoryPidByPid);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "registry"), "factoryPidByPid", factoryPidByPid);
 
         Map<String, Tocd> ocds = new HashMap<>(); // for getRegisteredOCD in rollbackConfigurationInternal
         Tocd ocd = new Tocd();
         ocds.put(pid, ocd);
-        TestUtil.setFieldValue(cs, "ocds", ocds);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(cs, "catalog"), "ocds", ocds);
 
         ComponentContext componentCtxMock = mock(ComponentContext.class);
         TestUtil.setFieldValue(cs, "ctx", componentCtxMock);
@@ -2908,7 +2939,8 @@ public class ConfigurationServiceJunitTest {
         when(systemServiceMock.getKuraSnapshotsCount()).thenReturn(5);
 
         String pid = "pid";
-        Set<String> allPids = (Set<String>) TestUtil.getFieldValue(cs, "allActivatedPids");
+        Set<String> allPids = (Set<String>) TestUtil
+                .getFieldValue(TestUtil.getFieldValue(cs, "registry"), "allActivatedPids");
         allPids.add(pid);
 
         ComponentContext componentCtxMock = mock(ComponentContext.class);
@@ -3119,7 +3151,7 @@ public class ConfigurationServiceJunitTest {
         cs.setCryptoService(cryptoServiceMock);
 
         try {
-            TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
             fail("Exception expected due to null marshalling result");
         } catch (KuraException e) {
             assertEquals("Error code should be INVALID_PARAMETER", KuraErrorCode.INVALID_PARAMETER, e.getCode());
@@ -3162,7 +3194,7 @@ public class ConfigurationServiceJunitTest {
         when(cryptoServiceMock.encryptAes(any(char[].class))).thenReturn("encrypted".toCharArray());
 
         try {
-            TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
             fail("Expected KuraIOException due to temp file creation failure");
         } catch (KuraIOException e) {
             // Expected exception
@@ -3206,7 +3238,7 @@ public class ConfigurationServiceJunitTest {
         String encContent = "encrypted_snapshot_content";
         when(cryptoServiceMock.encryptAes(any(char[].class))).thenReturn(encContent.toCharArray());
 
-        TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
 
         File finalFile = new File(d1, "snapshot_" + sid + ".xml");
         assertTrue("Final snapshot file should exist", finalFile.exists());
@@ -3278,7 +3310,7 @@ public class ConfigurationServiceJunitTest {
         when(cryptoServiceMock.encryptAes(any(char[].class))).thenReturn("encrypted".toCharArray());
 
         // This should succeed despite cleanup failure
-        TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
 
         File finalFile = new File(d1, "snapshot_" + sid + ".xml");
         assertTrue("Final snapshot file should exist", finalFile.exists());
@@ -3322,7 +3354,7 @@ public class ConfigurationServiceJunitTest {
         when(cryptoServiceMock.encryptAes(any(char[].class))).thenReturn("encrypted".toCharArray());
 
         try {
-            TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
             fail("Exception expected for empty marshalled content");
         } catch (KuraException e) {
             assertEquals("Error code should be INVALID_PARAMETER", KuraErrorCode.INVALID_PARAMETER, e.getCode());
@@ -3361,7 +3393,7 @@ public class ConfigurationServiceJunitTest {
         when(cryptoServiceMock.encryptAes(any(char[].class))).thenReturn("encrypted".toCharArray());
 
         try {
-            TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
             fail("Exception expected for whitespace-only marshalled content");
         } catch (KuraException e) {
             assertEquals("Error code should be INVALID_PARAMETER", KuraErrorCode.INVALID_PARAMETER, e.getCode());
@@ -3412,7 +3444,7 @@ public class ConfigurationServiceJunitTest {
         String newContent = "new encrypted content";
         when(cryptoServiceMock.encryptAes(any(char[].class))).thenReturn(newContent.toCharArray());
 
-        TestUtil.invokePrivate(cs, "writeSnapshot", sid, cfg);
+        TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "write", sid, cfg);
 
         assertTrue("Final snapshot file should exist", existingFile.exists());
 

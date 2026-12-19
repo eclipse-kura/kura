@@ -163,7 +163,7 @@ public class LoadLatestSnapshotTest {
     private void whenLatestSnapshotIsLoaded() {
         try {
             this.loadedConfigurations = (List<ComponentConfiguration>) TestUtil
-                    .invokePrivate(this.configurationService, "loadLatestSnapshotConfigurations");
+                    .invokePrivate(TestUtil.getFieldValue(this.configurationService, "snapshotStore"), "loadLatest");
         } catch (Throwable e) {
             this.occurredException = e;
         }

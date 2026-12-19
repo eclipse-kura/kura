@@ -180,7 +180,7 @@ public class StaleFactoryInstanceEventTest {
     @SuppressWarnings("unchecked")
     private void thenTheInstanceIsTrackedWith(final String servicePid) throws Throwable {
         final Map<String, String> servicePidByPid = (Map<String, String>) TestUtil
-                .getFieldValue(this.configurationService, "servicePidByPid");
+                .getFieldValue(TestUtil.getFieldValue(this.configurationService, "registry"), "servicePidByPid");
 
         assertTrue(this.configurationService.getConfigurableComponentPids().contains(INSTANCE_PID));
         assertEquals(servicePid, servicePidByPid.get(INSTANCE_PID));

@@ -557,7 +557,7 @@ public class ConfigurationRestService {
     }
 
     private static Exception toException(final Throwable cause) {
-        return cause instanceof Exception ? (Exception) cause : new Exception(cause.getMessage(), cause);
+        return cause instanceof Exception exception ? exception : new Exception(cause.getMessage(), cause);
     }
 
     private static WebApplicationException toWebApplicationException(final KuraConfigurationUpdateException e) {

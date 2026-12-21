@@ -47,8 +47,8 @@ public class FailureHandler {
     }
 
     private static boolean isClientError(final Exception e) {
-        return e instanceof KuraException
-                && ((KuraException) e).getCode() != KuraErrorCode.CONFIGURATION_ERROR
+        return e instanceof KuraException kuraException
+                && kuraException.getCode() != KuraErrorCode.CONFIGURATION_ERROR
                 && DefaultExceptionHandler.toWebApplicationException(e)
                                 .getResponse()
                                 .getStatus()

@@ -76,9 +76,8 @@ final class ComponentReference {
     private static Set<String> distinctValues(Object value) {
         final Set<String> values = new LinkedHashSet<>();
 
-        if (value instanceof Collection) {
-            ((Collection<?>) value)
-                    .stream().filter(Objects::nonNull).map(Object::toString).forEach(values::add);
+        if (value instanceof Collection<?> collection) {
+            collection.stream().filter(Objects::nonNull).map(Object::toString).forEach(values::add);
         } else if (value != null && value.getClass().isArray()) {
             for (int i = 0; i < Array.getLength(value); i++) {
                 final Object element = Array.get(value, i);

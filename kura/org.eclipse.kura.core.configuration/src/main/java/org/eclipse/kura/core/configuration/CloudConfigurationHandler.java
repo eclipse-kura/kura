@@ -434,14 +434,13 @@ public class CloudConfigurationHandler implements RequestHandler {
             throws KuraException {
         final List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
 
-        if (configs == null || !(this.configurationService instanceof ConfigurationServiceImpl)) {
+        if (configs == null || !(this.configurationService instanceof ConfigurationServiceImpl service)) {
             return;
         }
 
-        ((ConfigurationServiceImpl) this.configurationService)
-                .validateConfigurationsIfStrict(configs.stream()
-                        .filter(config -> pid == null || config != null && pid.equals(config.getPid()))
-                        .collect(Collectors.toList()));
+        service.validateConfigurationsIfStrict(configs.stream()
+                .filter(config -> pid == null || config != null && pid.equals(config.getPid()))
+                .collect(Collectors.toList()));
     }
 
     private KuraPayload doExecRollback(List<String> resources) throws KuraException {

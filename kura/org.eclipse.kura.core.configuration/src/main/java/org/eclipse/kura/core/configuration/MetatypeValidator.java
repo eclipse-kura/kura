@@ -204,11 +204,11 @@ final class MetatypeValidator {
     }
 
     private static Collection<?> asCollection(final Object value) {
-        if (value instanceof Collection<?>) {
-            return (Collection<?>) value;
+        if (value instanceof Collection<?> collection) {
+            return collection;
         }
 
-        return value instanceof Object[] ? Arrays.asList((Object[]) value) : null;
+        return value instanceof Object[] array ? Arrays.asList(array) : null;
     }
 
     private static String findElementsViolation(final AD ad, final List<Object> elements) {
@@ -254,8 +254,8 @@ final class MetatypeValidator {
     }
 
     private static String describeType(final Object value) {
-        if (value instanceof Collection<?>) {
-            return value.getClass().getSimpleName() + "[" + ((Collection<?>) value).size() + "]";
+        if (value instanceof Collection<?> collection) {
+            return value.getClass().getSimpleName() + "[" + collection.size() + "]";
         }
 
         if (value.getClass().isArray()) {
@@ -456,93 +456,93 @@ final class MetatypeValidator {
                 return null;
             }
         }
-    }
 
-    private static Function<String, Object> getParser(final Scalar type) {
-        if (type == Scalar.BOOLEAN) {
-            return MetatypeValidator::parseBoolean;
+        private static Function<String, Object> getParser(final Scalar type) {
+            if (type == Scalar.BOOLEAN) {
+                return AttributeRules::parseBoolean;
+            }
+
+            return getRangeParser(type);
         }
 
-        return getRangeParser(type);
-    }
-
-    private static Function<String, Object> getRangeParser(final Scalar type) {
-        if (type == null) {
-            return null;
-        }
-
-        switch (type) {
-            case CHAR:
-                return MetatypeValidator::parseChar;
-            case BYTE:
-                return Byte::valueOf;
-            case SHORT:
-                return Short::valueOf;
-            case INTEGER:
-                return Integer::valueOf;
-            case LONG:
-                return Long::valueOf;
-            case FLOAT:
-                return Float::valueOf;
-            case DOUBLE:
-                return Double::valueOf;
-            default:
+        private static Function<String, Object> getRangeParser(final Scalar type) {
+            if (type == null) {
                 return null;
+            }
+
+            switch (type) {
+                case CHAR:
+                    return AttributeRules::parseChar;
+                case BYTE:
+                    return Byte::valueOf;
+                case SHORT:
+                    return Short::valueOf;
+                case INTEGER:
+                    return Integer::valueOf;
+                case LONG:
+                    return Long::valueOf;
+                case FLOAT:
+                    return Float::valueOf;
+                case DOUBLE:
+                    return Double::valueOf;
+                default:
+                    return null;
+            }
         }
-    }
 
-    private static Object parseBoolean(final String token) {
-        if ("true".equalsIgnoreCase(token) || "false".equalsIgnoreCase(token)) {
-            return Boolean.valueOf(token);
-        }
+        private static Object parseBoolean(final String token) {
+            if ("true".equalsIgnoreCase(token) || "false".equalsIgnoreCase(token)) {
+                return Boolean.valueOf(token);
+            }
 
-        throw new IllegalArgumentException(token);
-    }
-
-    private static Object parseChar(final String token) {
-        if (token.length() != 1) {
             throw new IllegalArgumentException(token);
         }
 
-        return token.charAt(0);
-    }
-
-    private static boolean isComparable(final Object value) {
-        return value instanceof Number || value instanceof Character;
-    }
-
-    static boolean isFloatingPoint(final Object value) {
-        return value instanceof Float || value instanceof Double;
-    }
-
-    private static boolean isNaN(final Object value) {
-        return isFloatingPoint(value) && Double.isNaN(((Number) value).doubleValue());
-    }
-
-    private static boolean isSameValue(final Object value, final Object other) {
-        if (isComparable(value) && isComparable(other)) {
-            return !isNaN(value) && !isNaN(other) && compare(value, other) == 0;
-        }
-
-        return value.equals(other);
-    }
-
-    private static int compare(final Object value, final Object other) {
-        if (value instanceof Character) {
-            return Character.compare((Character) value, (Character) other);
-        }
-
-        if (isFloatingPoint(value)) {
-            final double first = ((Number) value).doubleValue();
-            final double second = ((Number) other).doubleValue();
-
-            if (first < second) {
-                return -1;
+        private static Object parseChar(final String token) {
+            if (token.length() != 1) {
+                throw new IllegalArgumentException(token);
             }
 
-            return first > second ? 1 : 0;
+            return token.charAt(0);
         }
 
-        return Long.compare(((Number) value).longValue(), ((Number) other).longValue());
+        private static boolean isComparable(final Object value) {
+            return value instanceof Number || value instanceof Character;
+        }
+
+        private static boolean isFloatingPoint(final Object value) {
+            return value instanceof Float || value instanceof Double;
+        }
+
+        private static boolean isNaN(final Object value) {
+            return isFloatingPoint(value) && Double.isNaN(((Number) value).doubleValue());
+        }
+
+        private static boolean isSameValue(final Object value, final Object other) {
+            if (isComparable(value) && isComparable(other)) {
+                return !isNaN(value) && !isNaN(other) && compare(value, other) == 0;
+            }
+
+            return value.equals(other);
+        }
+
+        private static int compare(final Object value, final Object other) {
+            if (value instanceof Character character) {
+                return Character.compare(character, (Character) other);
+            }
+
+            if (isFloatingPoint(value)) {
+                final double first = ((Number) value).doubleValue();
+                final double second = ((Number) other).doubleValue();
+
+                if (first < second) {
+                    return -1;
+                }
+
+                return first > second ? 1 : 0;
+            }
+
+            return Long.compare(((Number) value).longValue(), ((Number) other).longValue());
+        }
     }
 }

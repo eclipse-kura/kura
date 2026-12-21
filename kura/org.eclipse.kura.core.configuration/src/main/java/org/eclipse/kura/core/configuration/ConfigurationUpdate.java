@@ -28,8 +28,8 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
-import org.eclipse.kura.core.configuration.UpdateRequest.ComponentUpdate;
-import org.eclipse.kura.core.configuration.UpdateRequest.NewFactoryInstance;
+import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.ComponentUpdate;
+import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.eclipse.kura.core.configuration.util.ComponentUtil;
 import org.osgi.service.cm.Configuration;
@@ -41,7 +41,7 @@ final class ConfigurationUpdate {
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationUpdate.class);
 
     private final ConfigurationServiceImpl service;
-    private final UpdateChecker checker;
+    private final ConfigurationUpdateChecker checker;
     private final ComponentRegistry registry;
     private final ConfigurationAdminGateway configurations;
     private final SnapshotStore snapshotStore;
@@ -53,7 +53,7 @@ final class ConfigurationUpdate {
 
     ConfigurationUpdate(
             final ConfigurationServiceImpl service,
-            final UpdateChecker checker,
+            final ConfigurationUpdateChecker checker,
             final ComponentRegistry registry,
             final ConfigurationAdminGateway configurations,
             final SnapshotStore snapshotStore,
@@ -74,18 +74,18 @@ final class ConfigurationUpdate {
                 .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
     }
 
-    static List<UpdateRequest> checkAll(
-            final UpdateChecker checker,
+    static List<ConfigurationUpdateRequest> checkAll(
+            final ConfigurationUpdateChecker checker,
             final ComponentRegistry registry,
             final List<ComponentConfiguration> requests,
             final Function<String, ComponentConfiguration> currentConfigurations)
             throws KuraConfigurationUpdateException {
-        final List<UpdateRequest> updates = new ArrayList<>(requests.size());
+        final List<ConfigurationUpdateRequest> updates = new ArrayList<>(requests.size());
         final Map<String, KuraException> failures = new LinkedHashMap<>();
 
         for (final ComponentConfiguration request : requests) {
-            final UpdateRequest update =
-                    UpdateRequest.of(registry, request, () -> currentConfigurations.apply(request.getPid()));
+            final ConfigurationUpdateRequest update = ConfigurationUpdateRequest.of(
+                    registry, request, () -> currentConfigurations.apply(request.getPid()));
 
             try {
                 checker.check(update);
@@ -104,7 +104,7 @@ final class ConfigurationUpdate {
 
     @SuppressWarnings("java:S2139")
     void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
-        for (final UpdateRequest update :
+        for (final ConfigurationUpdateRequest update :
                 checkAll(this.checker, this.registry, this.requests, this.previousConfigurations::get)) {
             try {
                 apply(update);
@@ -128,8 +128,8 @@ final class ConfigurationUpdate {
         final List<Throwable> failures = new ArrayList<>();
 
         for (final ComponentConfiguration request : this.requests) {
-            final UpdateRequest update =
-                    UpdateRequest.of(this.registry, request, () -> this.previousConfigurations.get(request.getPid()));
+            final ConfigurationUpdateRequest update = ConfigurationUpdateRequest.of(
+                    this.registry, request, () -> this.previousConfigurations.get(request.getPid()));
 
             try {
                 this.checker.check(update);
@@ -170,7 +170,7 @@ final class ConfigurationUpdate {
         }
     }
 
-    private void apply(final UpdateRequest update) throws KuraException {
+    private void apply(final ConfigurationUpdateRequest update) throws KuraException {
         switch (update) {
             case ComponentUpdate componentUpdate -> storeComponentUpdate(componentUpdate);
             case NewFactoryInstance newInstance -> storeNewFactoryInstance(newInstance);

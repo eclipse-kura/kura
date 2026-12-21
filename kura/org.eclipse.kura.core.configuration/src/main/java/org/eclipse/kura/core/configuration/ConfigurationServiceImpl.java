@@ -44,7 +44,7 @@ import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.configuration.metatype.OCDService;
-import org.eclipse.kura.core.configuration.UpdateRequest.NewFactoryInstance;
+import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
@@ -103,7 +103,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final MetatypeCatalog catalog = new MetatypeCatalog();
     private final ConfigurationAdminGateway configurations =
             new ConfigurationAdminGateway(() -> this.configurationAdmin, this.registry);
-    private final UpdateChecker checker = new UpdateChecker(this, this.registry, this.catalog, this.configurations);
+    private final ConfigurationUpdateChecker checker =
+            new ConfigurationUpdateChecker(this, this.registry, this.catalog, this.configurations);
     private final ComponentKind configurableComponents =
             new ConfigurableComponentKind(this, this.registry, this.configurations);
     private final ComponentKind selfConfiguringComponents = new SelfConfiguringComponentKind(this);

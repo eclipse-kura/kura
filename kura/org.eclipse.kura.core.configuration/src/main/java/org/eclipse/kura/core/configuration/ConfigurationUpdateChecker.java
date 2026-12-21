@@ -21,8 +21,8 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.metatype.OCD;
-import org.eclipse.kura.core.configuration.UpdateRequest.ComponentUpdate;
-import org.eclipse.kura.core.configuration.UpdateRequest.NewFactoryInstance;
+import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.ComponentUpdate;
+import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.service.cm.Configuration;
@@ -30,16 +30,16 @@ import org.osgi.service.cm.ConfigurationAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-final class UpdateChecker {
+final class ConfigurationUpdateChecker {
 
-    private static final Logger logger = LoggerFactory.getLogger(UpdateChecker.class);
+    private static final Logger logger = LoggerFactory.getLogger(ConfigurationUpdateChecker.class);
 
     private final ConfigurationServiceImpl service;
     private final ComponentRegistry registry;
     private final MetatypeCatalog catalog;
     private final ConfigurationAdminGateway configurations;
 
-    UpdateChecker(
+    ConfigurationUpdateChecker(
             final ConfigurationServiceImpl service,
             final ComponentRegistry registry,
             final MetatypeCatalog catalog,
@@ -50,7 +50,7 @@ final class UpdateChecker {
         this.configurations = configurations;
     }
 
-    void check(final UpdateRequest request) throws KuraException {
+    void check(final ConfigurationUpdateRequest request) throws KuraException {
         switch (request) {
             case ComponentUpdate update -> checkComponentUpdate(update);
             case NewFactoryInstance newInstance -> checkNewFactoryInstance(newInstance);

@@ -114,7 +114,7 @@ public class StartupWithoutValidationTest {
     }
 
     @Test
-    public void snapshotValueOfACompatibleTypeIsConvertedWhenTheMetatypeIsTracked() throws Throwable {
+    public void snapshotValueOfAnotherNumericTypeIsLoadedUnchanged() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, 7L);
         givenSnapshotIsSaved();
@@ -122,11 +122,12 @@ public class StartupWithoutValidationTest {
         whenServiceIsActivated();
 
         thenNoExceptionOccurred();
-        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7L);
     }
 
     @Test
-    public void snapshotValueThatCannotBeConvertedLosslesslyIsLoadedUnchanged() throws Throwable {
+    public void snapshotValueOutOfTheRangeOfTheDeclaredTypeIsLoadedUnchanged() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(VALIDATED_PID, null, INT_ATTR, Long.MAX_VALUE);
         givenSnapshotIsSaved();
@@ -139,7 +140,7 @@ public class StartupWithoutValidationTest {
     }
 
     @Test
-    public void valueOfACompatibleTypeIsConvertedWhenMetatypeIsRegisteredLater() throws Throwable {
+    public void valueOfAnotherNumericTypeIsKeptWhenMetatypeIsRegisteredLater() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 7L);
         givenSnapshotIsSaved();
@@ -148,7 +149,8 @@ public class StartupWithoutValidationTest {
         whenMetatypeIsRegistered(LATE_PID);
 
         thenNoExceptionOccurred();
-        thenComponentHolds(LATE_PID, INT_ATTR, 7);
+        thenFrameworkShutdownWasNotRequested();
+        thenComponentHolds(LATE_PID, INT_ATTR, 7L);
     }
 
     @Test

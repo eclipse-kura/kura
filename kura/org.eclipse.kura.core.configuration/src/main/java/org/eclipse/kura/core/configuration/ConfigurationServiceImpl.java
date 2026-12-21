@@ -707,8 +707,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Object kuraServicePid = properties.get(ConfigurationService.KURA_SERVICE_PID);
         final String pid = kuraServicePid instanceof String kuraPid ? kuraPid : configuration.getPid();
 
-        MetatypeValueConverter.convertToDeclaredTypesSilently(ocd, properties);
-
         validationPolicy().reportStoredMismatch(pid, MetatypeValidator.findValueViolations(ocd, properties));
     }
 
@@ -889,8 +887,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             if (storedProperties != null) {
                 props.putAll(CollectionsUtil.dictionaryToMap(storedProperties, ocd));
             }
-
-            MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, props);
 
             if (!props.containsKey(ConfigurationService.KURA_SERVICE_PID)) {
                 props.put(ConfigurationService.KURA_SERVICE_PID, pid);

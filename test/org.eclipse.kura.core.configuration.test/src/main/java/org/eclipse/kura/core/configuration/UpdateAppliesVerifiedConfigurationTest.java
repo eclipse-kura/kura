@@ -175,6 +175,30 @@ public class UpdateAppliesVerifiedConfigurationTest {
         thenSnapshotOfTheUpdateHoldsTheStoredConfigurationOfInstance(NEW_INSTANCE_PID);
     }
 
+    @Test
+    public void storedValueOfAnotherTypeRejectsTheUpdateOfItsComponent() throws Throwable {
+        givenActivatedService();
+        givenStoredConfiguration(VALIDATED_PID, storedPropertiesWithALongForTheIntegerAttribute());
+
+        whenComponentIsUpdated(VALIDATED_PID, Collections.singletonMap(OPTION_ATTR, "second"));
+
+        thenUpdateWasRejectedFor(VALIDATED_PID);
+        thenStoredPropertiesAre(VALIDATED_PID, storedPropertiesWithALongForTheIntegerAttribute());
+    }
+
+    @Test
+    public void storedValueOfAnotherTypeIsKeptAndLoggedWhenValidationIsDisabled() throws Throwable {
+        givenActivatedService();
+        givenConfigurationValidationDisabled();
+        givenStoredConfiguration(VALIDATED_PID, storedPropertiesWithALongForTheIntegerAttribute());
+
+        whenComponentIsUpdated(VALIDATED_PID, Collections.singletonMap(OPTION_ATTR, "second"));
+
+        thenNoExceptionWasThrown();
+        thenStoredPropertyEquals(VALIDATED_PID, INT_ATTR, 4L);
+        thenStoredPropertyEquals(VALIDATED_PID, OPTION_ATTR, "second");
+    }
+
     @After
     public void tearDown() throws Exception {
         if (this.isolated != null) {
@@ -361,6 +385,14 @@ public class UpdateAppliesVerifiedConfigurationTest {
     private static Map<String, Object> storedValidatedProperties(final int value, final String option) {
         final Map<String, Object> properties = propertiesWithoutTheOptionAttribute(value);
         properties.put(OPTION_ATTR, option);
+        return properties;
+    }
+
+    private static Map<String, Object> storedPropertiesWithALongForTheIntegerAttribute() {
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put(ConfigurationService.KURA_SERVICE_PID, VALIDATED_PID);
+        properties.put(INT_ATTR, 4L);
+        properties.put(OPTION_ATTR, OPTION_DEFAULT);
         return properties;
     }
 

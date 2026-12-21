@@ -70,9 +70,9 @@ public class RollbackAppliesValidatedConfigurationTest {
     }
 
     @Test
-    public void writtenConfigurationIsTheConvertedAndCompletedOneThatWasValidated() throws Throwable {
+    public void writtenConfigurationIsTheCompletedOneThatWasValidated() throws Throwable {
         givenActivatedService();
-        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithALongAndAStaleServicePid(4L));
+        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithAStaleServicePid(4));
         givenTargetSnapshotIsSaved();
 
         whenRolledBack();
@@ -86,7 +86,7 @@ public class RollbackAppliesValidatedConfigurationTest {
     public void snapshotWrittenByARollbackHoldsWhatTheRollbackStored() throws Throwable {
         givenActivatedService();
         givenFactoryInstance(KEPT_INSTANCE_PID, 2);
-        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithALongAndAStaleServicePid(7L));
+        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithAStaleServicePid(7));
         givenSnapshotEntry(KEPT_INSTANCE_PID, factoryInstanceProperties(KEPT_INSTANCE_PID, 9));
         givenSnapshotEntry(DELETED_INSTANCE_PID, factoryInstanceProperties(DELETED_INSTANCE_PID, 1));
         givenTargetSnapshotIsSaved();
@@ -107,7 +107,7 @@ public class RollbackAppliesValidatedConfigurationTest {
     public void rejectedRollbackWritesNothingEvenForTheValidEntries() throws Throwable {
         givenActivatedService();
         givenFactoryInstance(KEPT_INSTANCE_PID, 2);
-        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithALongAndAStaleServicePid(4L));
+        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithAStaleServicePid(4));
         givenSnapshotEntry(DELETED_INSTANCE_PID, factoryInstanceProperties(DELETED_INSTANCE_PID, 3));
         givenSnapshotEntry(REQUIRED_PID, requiredPropertiesWithAnEmptyOptionalAttribute());
         givenTargetSnapshotIsSaved();
@@ -125,13 +125,41 @@ public class RollbackAppliesValidatedConfigurationTest {
     public void untrackedComponentIsWrittenWithTheDefaultsItWasCheckedWithWhenValidationIsDisabled() throws Throwable {
         givenActivatedServiceTrackingOnly(REQUIRED_PID);
         givenConfigurationValidationDisabled();
-        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithALongAndAStaleServicePid(3L));
+        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithAStaleServicePid(3));
         givenTargetSnapshotIsSaved();
 
         whenRolledBack();
 
         thenNoExceptionWasThrown();
         thenStoredPropertiesAre(VALIDATED_PID, completedValidatedProperties(3));
+    }
+
+    @Test
+    public void snapshotValueOfAnotherTypeRejectsTheRollback() throws Throwable {
+        givenActivatedService();
+        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithAStaleServicePid(4L));
+        givenSnapshotEntry(DELETED_INSTANCE_PID, factoryInstanceProperties(DELETED_INSTANCE_PID, 3));
+        givenTargetSnapshotIsSaved();
+        givenStoredUpdatesAreForgotten();
+
+        whenRolledBack();
+
+        thenRollbackWasRejectedFor(VALIDATED_PID);
+        thenNothingWasStored();
+        thenInstanceDoesNotExist(DELETED_INSTANCE_PID);
+    }
+
+    @Test
+    public void snapshotValueOfAnotherTypeIsWrittenAsItIsWhenValidationIsDisabled() throws Throwable {
+        givenActivatedService();
+        givenConfigurationValidationDisabled();
+        givenSnapshotEntry(VALIDATED_PID, snapshotPropertiesWithAStaleServicePid(4L));
+        givenTargetSnapshotIsSaved();
+
+        whenRolledBack();
+
+        thenNoExceptionWasThrown();
+        thenStoredPropertiesAre(VALIDATED_PID, completedValidatedProperties(4L));
     }
 
     @After
@@ -277,14 +305,14 @@ public class RollbackAppliesValidatedConfigurationTest {
         return result;
     }
 
-    private static Map<String, Object> validatedProperties(final int value) {
+    private static Map<String, Object> validatedProperties(final Object value) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put(ConfigurationService.KURA_SERVICE_PID, VALIDATED_PID);
         properties.put(INT_ATTR, value);
         return properties;
     }
 
-    private static Map<String, Object> snapshotPropertiesWithALongAndAStaleServicePid(final long value) {
+    private static Map<String, Object> snapshotPropertiesWithAStaleServicePid(final Object value) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put(ConfigurationService.KURA_SERVICE_PID, VALIDATED_PID);
         properties.put(Constants.SERVICE_PID, "stale.service.pid");
@@ -292,7 +320,7 @@ public class RollbackAppliesValidatedConfigurationTest {
         return properties;
     }
 
-    private static Map<String, Object> completedValidatedProperties(final int value) {
+    private static Map<String, Object> completedValidatedProperties(final Object value) {
         final Map<String, Object> properties = validatedProperties(value);
         properties.put(OPTION_ATTR, OPTION_DEFAULT);
         return properties;

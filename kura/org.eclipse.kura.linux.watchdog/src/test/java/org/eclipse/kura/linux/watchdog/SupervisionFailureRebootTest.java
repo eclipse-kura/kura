@@ -32,6 +32,7 @@ public class SupervisionFailureRebootTest {
     private static final String REBOOT_CAUSE_FILE = "target/supervisionFailureRebootCause";
     private static final String WATCHDOG_DEVICE = "target/supervisionFailureWatchdogDevice";
     private static final String EXPECTED_REBOOT_CAUSE = "watchdog-poll-failure: java.lang.IllegalStateException";
+    private static final String EXPECTED_ERROR_REBOOT_CAUSE = "watchdog-poll-failure: java.lang.NoClassDefFoundError";
     private static final int PING_INTERVAL_MS = 20;
     private static final long REBOOT_WAIT_TIMEOUT_MS = 10000;
     private static final long OBSERVATION_TIME_MS = 300;
@@ -85,6 +86,29 @@ public class SupervisionFailureRebootTest {
     }
 
     @Test
+    public void supervisionErrorRequestsRebootInDirectMode() throws Exception {
+        givenWatchdogMode("direct");
+        givenSupervisionFailsWithError();
+
+        whenWatchdogServiceIsActivated();
+
+        thenRebootIsRequested();
+        thenRebootCauseIs(EXPECTED_ERROR_REBOOT_CAUSE);
+    }
+
+    @Test
+    public void supervisionErrorAfterHealthyTicksRequestsReboot() throws Exception {
+        givenWatchdogMode("fallback");
+
+        whenWatchdogServiceIsActivated();
+        whenWatchdogIsObserved();
+        whenSupervisionStartsFailingWithError();
+
+        thenRebootIsRequested();
+        thenRebootCauseIs(EXPECTED_ERROR_REBOOT_CAUSE);
+    }
+
+    @Test
     public void healthySupervisionDoesNotRequestReboot() throws Exception {
         givenWatchdogMode("fallback");
 
@@ -114,6 +138,10 @@ public class SupervisionFailureRebootTest {
         this.svc.setSupervisionFailing(true);
     }
 
+    private void givenSupervisionFailsWithError() {
+        this.svc.setSupervisionError(new NoClassDefFoundError("injected supervision error"));
+    }
+
     private void whenWatchdogServiceIsActivated() {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("enabled", true);
@@ -130,6 +158,10 @@ public class SupervisionFailureRebootTest {
 
     private void whenSupervisionStartsFailing() {
         this.svc.setSupervisionFailing(true);
+    }
+
+    private void whenSupervisionStartsFailingWithError() {
+        this.svc.setSupervisionError(new NoClassDefFoundError("injected supervision error"));
     }
 
     private void thenRebootIsRequested() throws InterruptedException {

@@ -309,11 +309,11 @@ public class ExecutorUtil {
         if (out != null && err != null) {
             handler = new FlushPumpStreamHandler(out, err, in);
         } else if (out != null) {
-            handler = new FlushPumpStreamHandler(out, new NullOutputStream(), in);
+            handler = new FlushPumpStreamHandler(out, NullOutputStream.INSTANCE, in);
         } else if (err != null) {
-            handler = new FlushPumpStreamHandler(new NullOutputStream(), err, in);
+            handler = new FlushPumpStreamHandler(NullOutputStream.INSTANCE, err, in);
         } else {
-            handler = new FlushPumpStreamHandler(new NullOutputStream(), new NullOutputStream(), in);
+            handler = new FlushPumpStreamHandler(NullOutputStream.INSTANCE, NullOutputStream.INSTANCE, in);
         }
         handler.setOutputDrainTimeout(this.outputDrainMillis);
         executor.setStreamHandler(handler);

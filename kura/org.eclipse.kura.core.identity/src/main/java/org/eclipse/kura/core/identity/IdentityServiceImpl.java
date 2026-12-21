@@ -54,7 +54,6 @@ import org.osgi.service.useradmin.UserAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@SuppressWarnings("restriction")
 @Component(
         name = "org.eclipse.kura.core.identity.IdentityServiceImpl",
         immediate = true,

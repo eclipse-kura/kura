@@ -56,7 +56,6 @@ import org.osgi.service.cm.ConfigurationAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@SuppressWarnings("restriction")
 @Path(SessionRestServiceConstants.BASE_PATH)
 @MaxRequestBodySize(kibibytes = 64)
 public class SessionRestService {

@@ -24,6 +24,7 @@ import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -1062,27 +1063,6 @@ public class ConfigurationServiceJunitTest {
     }
 
     @Test
-    public void testGetSnapshotNullXmlCfgs() throws KuraException {
-        // test calling with null configurations list
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                return null;
-            }
-        };
-
-        long sid = 0;
-        try {
-            List<ComponentConfiguration> snapshot = cs.getSnapshot(sid);
-            assertNotNull("Null not expected", snapshot);
-            assertTrue("Should be empty", snapshot.isEmpty());
-        } catch (Exception e) {
-            fail("Method result not checked.");
-        }
-    }
-
-    @Test
     public void testGetSnapshotPasswordDecryptionException() throws KuraException {
         // test password decryption failure - log only
         final boolean[] calls = {false, false};
@@ -1220,10 +1200,11 @@ public class ConfigurationServiceJunitTest {
 
         try {
             cs.loadEncryptedSnapshotFileContent(snapshotID);
+            fail("A KuraException was expected.");
         } catch (NullPointerException e) {
             fail("Decryption result not checked for null value.");
         } catch (KuraException e) {
-            assertEquals(KuraErrorCode.DECODER_ERROR, e.getCode());
+            assertEquals(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e.getCode());
         }
 
         verify(systemServiceMock, times(1)).getKuraSnapshotsDirectory();
@@ -1351,43 +1332,6 @@ public class ConfigurationServiceJunitTest {
                 (List<ComponentConfigurationImpl>) TestUtil.invokePrivate(cs, "loadLatestSnapshotConfigurations");
 
         assertTrue("empty result", result.isEmpty());
-    }
-
-    @Test
-    public void testLoadLatestSnapshotConfigurationsNullXML() throws Throwable {
-        // test no XML being returned
-
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(123L);
-        snapshotList.add(1234L);
-
-        final boolean[] calls = {false, false};
-
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                calls[0] = true;
-                return snapshotList;
-            }
-
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                calls[1] = true;
-
-                assertEquals(1234L, snapshotID);
-
-                return null;
-            }
-        };
-
-        List<ComponentConfigurationImpl> result =
-                (List<ComponentConfigurationImpl>) TestUtil.invokePrivate(cs, "loadLatestSnapshotConfigurations");
-
-        assertNull("null result", result);
-
-        assertTrue("call snapshots", calls[0]);
-        assertTrue("call load xml", calls[1]);
     }
 
     @Test
@@ -1683,7 +1627,7 @@ public class ConfigurationServiceJunitTest {
             assertEquals("Error code.", KuraErrorCode.IO_ERROR, e.getCode());
         }
 
-        verify(cryptoServiceMock, times(1)).aesEncryptingStream((OutputStream) ArgumentMatchers.any());
+        verify(cryptoServiceMock, never()).aesEncryptingStream((OutputStream) ArgumentMatchers.any());
 
         d1.delete();
         d2.delete();
@@ -2937,7 +2881,7 @@ public class ConfigurationServiceJunitTest {
 
         when(bundleMock.getResource(ArgumentMatchers.anyString())).thenThrow(new NullPointerException("test"));
 
-        Configuration[] configurations = new Configuration[] {};
+        Configuration[] configurations = {};
         ConfigurationAdmin cfgAdminMock = mock(ConfigurationAdmin.class);
         when(cfgAdminMock.listConfigurations(null)).thenReturn(configurations);
         when(cfgAdminMock.getConfiguration(ppid)).thenThrow(IOException.class);

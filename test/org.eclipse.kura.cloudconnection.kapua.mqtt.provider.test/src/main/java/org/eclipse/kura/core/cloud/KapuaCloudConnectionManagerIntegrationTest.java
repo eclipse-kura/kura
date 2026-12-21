@@ -61,7 +61,6 @@ import org.eclipse.kura.security.tamper.detection.TamperStatus;
 import org.eclipse.kura.system.ExtendedProperties;
 import org.eclipse.kura.system.ExtendedPropertyGroup;
 import org.eclipse.kura.system.SystemService;
-import org.eclipse.kura.test.annotation.TestTarget;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -216,7 +215,6 @@ public class KapuaCloudConnectionManagerIntegrationTest {
         dependencyLatch.countDown();
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testServiceExists() {
         assertNotNull(KapuaCloudConnectionManagerIntegrationTest.cfgSvc);
@@ -224,7 +222,6 @@ public class KapuaCloudConnectionManagerIntegrationTest {
         assertNotNull(KapuaCloudConnectionManagerIntegrationTest.cloudConnectionManager);
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test(expected = KuraException.class)
     public void testConnectCannotConnect()
             throws KuraException, InterruptedException, ExecutionException, TimeoutException, InvalidSyntaxException {
@@ -241,13 +238,11 @@ public class KapuaCloudConnectionManagerIntegrationTest {
         cloudConnectionManager.connect();
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testDisconnect() {
         cloudConnectionManager.disconnect();
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetConnectionInfo() {
         Map<String, String> connectionProps = cloudConnectionManager.getInfo();
@@ -260,7 +255,6 @@ public class KapuaCloudConnectionManagerIntegrationTest {
         assertNotNull(connectionProps.get("Client ID"));
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetNotificationPublisherPid() {
         String pid = cloudConnectionManager.getNotificationPublisherPid();

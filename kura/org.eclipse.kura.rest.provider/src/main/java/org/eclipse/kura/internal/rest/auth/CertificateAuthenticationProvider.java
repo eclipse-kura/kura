@@ -27,7 +27,6 @@ import org.eclipse.kura.rest.auth.AuthenticationProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@SuppressWarnings("restriction")
 @Priority(100)
 public class CertificateAuthenticationProvider implements AuthenticationProvider {
 

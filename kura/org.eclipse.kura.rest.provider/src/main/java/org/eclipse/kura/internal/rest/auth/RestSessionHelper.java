@@ -26,7 +26,6 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.kura.audit.AuditContext;
 import org.eclipse.kura.identity.PasswordHash;
 
-@SuppressWarnings("restriction")
 public class RestSessionHelper {
 
     private static final String XSRF_TOKEN_HEADER = "X-XSRF-Token";

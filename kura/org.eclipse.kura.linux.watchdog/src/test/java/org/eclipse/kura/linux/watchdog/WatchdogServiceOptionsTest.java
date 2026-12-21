@@ -82,6 +82,26 @@ public class WatchdogServiceOptionsTest {
     }
 
     @Test
+    public void rebootGracePeriodIsParsed() {
+        givenProperty("rebootGracePeriod", 60000);
+
+        whenOptionsAreCreated();
+
+        thenRebootGracePeriodIs(60000);
+    }
+
+    @Test
+    public void optionsWithDifferentRebootGracePeriodsAreNotEqual() {
+        givenProperty("rebootGracePeriod", 60000);
+        final WatchdogServiceOptions first = new WatchdogServiceOptions(new HashMap<>(this.properties));
+        givenProperty("rebootGracePeriod", 30000);
+
+        whenOptionsAreCreated();
+
+        assertNotEquals(first, this.options);
+    }
+
+    @Test
     public void optionsWithSameValuesAreEqual() {
         givenProperty("watchdogMode", "direct");
         final WatchdogServiceOptions first = new WatchdogServiceOptions(new HashMap<>(this.properties));
@@ -104,12 +124,17 @@ public class WatchdogServiceOptionsTest {
         assertEquals(expectedMode, this.options.getWatchdogMode());
     }
 
+    private void thenRebootGracePeriodIs(int expectedRebootGracePeriod) {
+        assertEquals(expectedRebootGracePeriod, this.options.getRebootGracePeriod());
+    }
+
     private void thenDefaultsAreUsed() {
         assertFalse(this.options.isEnabled());
         assertEquals(Integer.valueOf(10000), this.options.getPingInterval());
         assertEquals("/dev/watchdog", this.options.getWatchdogDevice());
         assertEquals("/opt/eclipse/kura/data/kura-reboot-cause", this.options.getRebootCauseFilePath());
         assertFalse(this.options.isFailOnUnavailableDevice());
+        assertEquals(300000, this.options.getRebootGracePeriod());
         assertEquals(WatchdogMode.SYSTEMD, this.options.getWatchdogMode());
     }
 }

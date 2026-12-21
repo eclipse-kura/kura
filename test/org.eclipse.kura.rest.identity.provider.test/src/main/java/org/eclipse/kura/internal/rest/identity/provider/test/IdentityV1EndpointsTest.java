@@ -51,7 +51,6 @@ import org.osgi.framework.ServiceRegistration;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 
-@SuppressWarnings("restriction")
 @RunWith(Parameterized.class)
 public class IdentityV1EndpointsTest extends AbstractRequestHandlerTest {
 

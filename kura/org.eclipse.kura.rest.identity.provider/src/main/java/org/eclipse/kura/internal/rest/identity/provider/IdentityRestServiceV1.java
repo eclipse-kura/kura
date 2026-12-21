@@ -53,7 +53,6 @@ import org.osgi.service.useradmin.UserAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@SuppressWarnings("restriction")
 @Path("identity/v1")
 @Component(
         immediate = true,

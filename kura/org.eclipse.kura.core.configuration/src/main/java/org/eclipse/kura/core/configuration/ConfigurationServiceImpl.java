@@ -20,17 +20,12 @@ import static java.util.Objects.requireNonNull;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Array;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -75,6 +70,7 @@ import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.marshalling.Marshaller;
 import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.system.SystemService;
+import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.eclipse.kura.util.service.ServiceUtil;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -111,6 +107,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationServiceImpl.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
+    private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
+            Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
     private ComponentContext ctx;
     private BundleContext bundleContext;
@@ -127,6 +125,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private Marshaller xmlMarshaller;
     private Unmarshaller xmlUnmarshaller;
     protected EventAdmin eventAdmin;
+    private AtomicFileWriter snapshotWriter = new AtomicFileWriter();
 
     // contains all the PIDs (aka kura.service.pid) - both of configurable and self
     // configuring components
@@ -208,6 +207,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.eventAdmin = eventAdmin;
     }
 
+    void setSnapshotWriter(final AtomicFileWriter snapshotWriter) {
+        this.snapshotWriter = snapshotWriter;
+    }
+
     public ConfigurationServiceImpl() {
         this.allActivatedPids = new HashSet<>();
         this.activatedSelfConfigComponents = new HashSet<>();
@@ -232,6 +235,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // save the bundle context
         this.ctx = componentContext;
         this.bundleContext = componentContext.getBundleContext();
+
+        deleteStaleTempSnapshots();
 
         // Load the latest snapshot and push it to ConfigurationAdmin
         try {
@@ -595,20 +600,18 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<ComponentConfiguration> returnConfigs = new ArrayList<>();
 
         XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(sid);
-        if (xmlConfigs != null) {
-            List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
-            for (ComponentConfiguration config : configs) {
-                if (config != null) {
-                    try {
-                        decryptConfigurationProperties(config.getConfigurationProperties());
-                    } catch (Throwable t) {
-                        logger.warn("Error during snapshot password decryption");
-                    }
+        List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
+        for (ComponentConfiguration config : configs) {
+            if (config != null) {
+                try {
+                    decryptConfigurationProperties(config.getConfigurationProperties());
+                } catch (Throwable t) {
+                    logger.warn("Error during snapshot password decryption");
                 }
             }
-
-            returnConfigs.addAll(xmlConfigs.getConfigurations());
         }
+
+        returnConfigs.addAll(xmlConfigs.getConfigurations());
 
         return returnConfigs;
     }
@@ -775,7 +778,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         List<Throwable> causes = new ArrayList<>();
         List<ComponentConfiguration> configs = buildCurrentConfiguration(configsToUpdate);
 
-        updateConfigurationInternal(configsToUpdate, configs, causes);
+        updateExistingConfigurations(configsToUpdate, configs, causes);
 
         // this step creates any not yet existing factory configuration present in
         // configsToUpdate
@@ -798,7 +801,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             }
         }
 
-        if (takeSnapshot && configs != null && !configs.isEmpty()) {
+        if (takeSnapshot && !configs.isEmpty()) {
             createSnapshot(configs);
         }
 
@@ -807,7 +810,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private void updateConfigurationInternal(
+    private void updateExistingConfigurations(
             List<ComponentConfiguration> configsToUpdate,
             List<ComponentConfiguration> configs,
             List<Throwable> causes) {
@@ -974,25 +977,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 loadEncryptedSnapshotFileContent(snapshot);
                 return false;
             } catch (Exception e) {
-                // Do nothing...
+                if (isUnreadableSnapshot(e)) {
+                    return false;
+                }
             }
         }
         return true;
-    }
-
-    private static String readFully(final File file) throws IOException {
-        final char[] buf = new char[4096];
-        final StringBuilder builder = new StringBuilder();
-
-        try (final FileReader r = new FileReader(file)) {
-            int rd;
-
-            while ((rd = r.read(buf, 0, buf.length)) > 0) {
-                builder.append(buf, 0, rd);
-            }
-        }
-
-        return builder.toString();
     }
 
     private void encryptPlainSnapshots() throws KuraException, IOException {
@@ -1056,75 +1046,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_NOT_FOUND);
         }
 
-        File tempSnapshotFile = getTempSnapshotFile(fSnapshot);
-
+        logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
         try {
-            storeSnapshotData(conf, fSnapshot, tempSnapshotFile);
-            finalizeSnapshotWrite(fSnapshot, tempSnapshotFile);
-        } finally {
-            if (tempSnapshotFile.exists()) {
-                try {
-                    Files.delete(tempSnapshotFile.toPath());
-                } catch (IOException e) {
-                    logger.warn("Failed to delete temporary snapshot file: {}", tempSnapshotFile.getAbsolutePath(), e);
+            this.snapshotWriter.write(fSnapshot.toPath(), out -> {
+                try (OutputStream encryptedStream = this.cryptoService.aesEncryptingStream(out)) {
+                    marshal(encryptedStream, conf);
                 }
-            }
-        }
-    }
-
-    private void finalizeSnapshotWrite(File fSnapshot, File tempSnapshotFile) throws KuraIOException {
-        try {
-            setSnapshotFilePermissions(fSnapshot, tempSnapshotFile);
-
-            // Consolidate snapshot writing
-            Files.move(
-                    tempSnapshotFile.toPath(),
-                    fSnapshot.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            });
         } catch (IOException e) {
             throw new KuraIOException(e);
         }
-    }
-
-    private void setSnapshotFilePermissions(File fSnapshot, File tempSnapshotFile) throws IOException {
-        try {
-            Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
-            Files.setPosixFilePermissions(tempSnapshotFile.toPath(), perms);
-
-        } catch (UnsupportedOperationException e1) {
-            // POSIX permissions not supported on this file system, log and continue
-            logger.warn("Unable to set POSIX file permissions for snapshot file: {}", fSnapshot.getAbsolutePath(), e1);
-        }
-    }
-
-    private void storeSnapshotData(XmlComponentConfigurations conf, File fSnapshot, File tempSnapshotFile)
-            throws KuraException {
-        // Write the temporary snapshot
-        try (FileOutputStream fos = new FileOutputStream(tempSnapshotFile);
-                OutputStream encryptedStream = this.cryptoService.aesEncryptingStream(fos)) {
-
-            logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
-
-            marshal(encryptedStream, conf);
-            encryptedStream.flush();
-            fos.flush();
-            fos.getFD().sync();
-
-            logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
-        } catch (IOException e) {
-            throw new KuraIOException(e);
-        }
-    }
-
-    private File getTempSnapshotFile(File fSnapshot) throws KuraIOException {
-        File tempSnapshotFile;
-        try {
-            tempSnapshotFile = File.createTempFile(fSnapshot.getName(), null, new File(fSnapshot.getParent()));
-        } catch (IOException ex) {
-            throw new KuraIOException(ex);
-        }
-        return tempSnapshotFile;
+        logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
     }
 
     private ComponentConfiguration getConfigurableComponentConfiguration(String pid) {
@@ -1286,6 +1218,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return new File(snapshot);
     }
 
+    private void deleteStaleTempSnapshots() {
+        final String snapshotsDirectory = getSnapshotsDirectory();
+        if (snapshotsDirectory == null) {
+            return;
+        }
+
+        final File[] staleTempSnapshots = new File(snapshotsDirectory)
+                .listFiles((dir, name) ->
+                        STALE_TEMP_SNAPSHOT_FILENAME_PATTERN.matcher(name).matches());
+        if (staleTempSnapshots == null) {
+            return;
+        }
+
+        for (final File staleTempSnapshot : staleTempSnapshots) {
+            try {
+                Files.delete(staleTempSnapshot.toPath());
+                logger.info("Deleted stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath());
+            } catch (final IOException e) {
+                logger.warn(
+                        "Failed to delete stale temporary snapshot file {}", staleTempSnapshot.getAbsolutePath(), e);
+            }
+        }
+    }
+
     private void garbageCollectionOldSnapshots() {
         // get the current snapshots and compared with the maximum number we
         // need to keep
@@ -1373,13 +1329,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // Unmarshall
         logger.info("Loading init configurations from: {}...", lastestID);
 
-        List<ComponentConfiguration> configs = null;
+        List<ComponentConfiguration> configs = Collections.emptyList();
         try {
-            XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(lastestID);
-            if (xmlConfigs != null) {
-                configs = xmlConfigs.getConfigurations();
-            }
+            configs = loadEncryptedSnapshotFileContent(lastestID).getConfigurations();
         } catch (Exception e) {
+            if (isUnreadableSnapshot(e)) {
+                logger.warn("Unable to load snapshot {}", lastestID, e);
+                return Collections.emptyList();
+            }
             logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
             try {
                 if (allSnapshotsAreUnencrypted()) {
@@ -1394,6 +1351,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return configs;
     }
 
+    @SuppressWarnings("java:S6201")
+    private static boolean isUnreadableSnapshot(Exception e) {
+        return e instanceof KuraException
+                && ((KuraException) e).getCode() == KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING;
+    }
+
     XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
         File fSnapshot = getSnapshotFile(snapshotID);
         if (fSnapshot == null || !fSnapshot.exists()) {
@@ -1405,19 +1368,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try (InputStream fileStream = new FileInputStream(fSnapshot)) {
             return unmarshalSnapshot(this.cryptoService.aesDecryptingStream(fileStream));
         } catch (FileNotFoundException e) {
-            logger.error("Error loading file from disk", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         } catch (IOException e) {
             throw new KuraIOException(e);
         }
     }
 
-    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) {
+    private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) throws KuraException {
         try {
             return unmarshal(decryptedStream, XmlComponentConfigurations.class);
         } catch (KuraException e) {
-            logger.warn("Error parsing xml", e);
-            return null;
+            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
     }
 
@@ -1598,7 +1559,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         // complete the returned configurations adding the snapshot configurations
         // of those components not yet in the list.
         List<ComponentConfiguration> snapshotConfigs = loadLatestSnapshotConfigurations();
-        if (snapshotConfigs != null && !snapshotConfigs.isEmpty()) {
+        if (!snapshotConfigs.isEmpty()) {
             for (ComponentConfiguration snapshotConfig : snapshotConfigs) {
                 boolean found = false;
                 for (ComponentConfiguration config : result) {
@@ -1829,7 +1790,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             return requireNonNull(this.xmlUnmarshaller.unmarshal(input, clazz));
         } catch (final Exception e) {
-            throw new KuraException(KuraErrorCode.DECODER_ERROR, "configuration", e);
+            throw new KuraException(KuraErrorCode.DECODER_ERROR, e, "configuration");
         }
     }
 
@@ -1837,7 +1798,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             this.xmlMarshaller.marshal(out, object);
         } catch (Exception e) {
-            throw new KuraException(KuraErrorCode.ENCODE_ERROR, "configuration", e);
+            throw new KuraException(KuraErrorCode.ENCODE_ERROR, e, "configuration");
         }
     }
 

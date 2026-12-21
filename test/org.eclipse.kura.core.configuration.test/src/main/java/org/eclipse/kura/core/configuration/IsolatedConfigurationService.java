@@ -30,6 +30,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Dictionary;
+import java.util.HashMap;
 import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +73,9 @@ final class IsolatedConfigurationService {
     private final AtomicBoolean failingSnapshots = new AtomicBoolean();
     private final Map<String, AtomicInteger> failingLookupAfterCalls = new ConcurrentHashMap<>();
     private final AtomicInteger factoryInstanceCounter = new AtomicInteger();
+    private final Map<String, AtomicInteger> propertyReads = new ConcurrentHashMap<>();
+    private final AtomicInteger configurationListings = new AtomicInteger();
+    private final Map<String, ExternalChange> externalChanges = new ConcurrentHashMap<>();
     private final Path snapshotDirectory;
 
     IsolatedConfigurationService(final BundleContext bundleContext) throws Throwable {
@@ -208,6 +212,46 @@ final class IsolatedConfigurationService {
         this.failingLookupAfterCalls.put(servicePid, new AtomicInteger(succeedingCalls));
     }
 
+    void setMaxSnapshotCount(final int count) {
+        when(this.systemService.getKuraSnapshotsCount()).thenReturn(count);
+    }
+
+    int countPropertyReads(final String servicePid) {
+        final AtomicInteger reads = this.propertyReads.get(servicePid);
+
+        return reads == null ? 0 : reads.get();
+    }
+
+    int countConfigurationListings() {
+        return this.configurationListings.get();
+    }
+
+    void resetAccessCounters() {
+        this.propertyReads.clear();
+        this.configurationListings.set(0);
+    }
+
+    void storeExternallyAfterReads(final String servicePid, final int reads, final Map<String, Object> properties) {
+        this.externalChanges.put(servicePid, new ExternalChange(countPropertyReads(servicePid) + reads, properties));
+    }
+
+    Map<String, Object> getStoredPropertiesOf(final String servicePid) {
+        final Configuration configuration = this.configurations.get(servicePid);
+        final Dictionary<String, Object> properties = configuration == null ? null : configuration.getProperties();
+
+        if (properties == null) {
+            return null;
+        }
+
+        final Map<String, Object> result = new HashMap<>();
+
+        for (final String key : Collections.list(properties.keys())) {
+            result.put(key, properties.get(key));
+        }
+
+        return result;
+    }
+
     void clearFailures() {
         this.failingUpdateServicePids.clear();
         this.rejectingUpdateServicePids.clear();
@@ -262,10 +306,12 @@ final class IsolatedConfigurationService {
                     return getConfiguration(
                             factoryPid + "." + this.factoryInstanceCounter.incrementAndGet(), factoryPid);
                 });
-        when(this.configurationAdmin.listConfigurations(any()))
-                .thenAnswer(invocation -> this.configurations.values().stream()
-                        .filter(configuration -> configuration.getProperties() != null)
-                        .toArray(Configuration[]::new));
+        when(this.configurationAdmin.listConfigurations(any())).thenAnswer(invocation -> {
+            this.configurationListings.incrementAndGet();
+            return this.configurations.values().stream()
+                    .filter(configuration -> configuration.getProperties() != null)
+                    .toArray(Configuration[]::new);
+        });
     }
 
     private Configuration getConfiguration(final String servicePid, final String factoryPid) throws IOException {
@@ -287,6 +333,16 @@ final class IsolatedConfigurationService {
         when(configuration.getPid()).thenReturn(servicePid);
         when(configuration.getFactoryPid()).thenReturn(factoryPid);
         when(configuration.getProperties()).thenAnswer(invocation -> {
+            final int read = this.propertyReads
+                    .computeIfAbsent(servicePid, key -> new AtomicInteger())
+                    .incrementAndGet();
+            final ExternalChange change = this.externalChanges.get(servicePid);
+
+            if (change != null && read > change.afterReads) {
+                this.externalChanges.remove(servicePid);
+                stored.put(servicePid, new Hashtable<>(change.properties));
+            }
+
             final Dictionary<String, Object> properties = stored.get(servicePid);
             return properties == null ? null : copy(properties);
         });
@@ -304,7 +360,9 @@ final class IsolatedConfigurationService {
 
                     final Object kuraServicePid = properties.get(ConfigurationService.KURA_SERVICE_PID);
                     this.updates
-                            .computeIfAbsent(String.valueOf(kuraServicePid), key -> new ArrayList<>())
+                            .computeIfAbsent(
+                                    String.valueOf(kuraServicePid),
+                                    key -> Collections.synchronizedList(new ArrayList<>()))
                             .add(properties);
                     return null;
                 })
@@ -334,4 +392,6 @@ final class IsolatedConfigurationService {
 
         return result;
     }
+
+    private record ExternalChange(int afterReads, Map<String, Object> properties) {}
 }

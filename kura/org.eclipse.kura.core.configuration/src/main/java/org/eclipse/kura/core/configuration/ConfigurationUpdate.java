@@ -177,7 +177,7 @@ final class ConfigurationUpdate {
         }
 
         this.snapshotConfigurations.put(
-                update.pid(), new ComponentConfigurationImpl(update.pid(), null, update.snapshotProperties()));
+                update.pid(), new ComponentConfigurationImpl(update.pid(), null, update.propertiesToStore()));
     }
 
     private void updateInConfigurationAdmin(final ComponentUpdate update) throws KuraException {

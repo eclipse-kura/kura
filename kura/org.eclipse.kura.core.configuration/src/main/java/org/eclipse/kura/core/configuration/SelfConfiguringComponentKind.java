@@ -15,7 +15,6 @@ package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_PID;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,11 +99,6 @@ final class SelfConfiguringComponentKind extends ComponentKind {
         }
 
         return cc;
-    }
-
-    @Override
-    Map<String, Object> readRunningProperties(final String pid, final OCD ocd) {
-        return Collections.emptyMap();
     }
 
     @Override

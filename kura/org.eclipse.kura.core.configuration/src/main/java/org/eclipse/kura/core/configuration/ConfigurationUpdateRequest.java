@@ -23,7 +23,6 @@ abstract sealed class ConfigurationUpdateRequest
     private final String pid;
     private final Map<String, Object> requestedProperties;
     private boolean verified;
-    private Map<String, Object> snapshotProperties;
     private Map<String, Object> propertiesToStore;
 
     private ConfigurationUpdateRequest(final String pid, final Map<String, Object> requestedProperties) {
@@ -53,15 +52,9 @@ abstract sealed class ConfigurationUpdateRequest
         return this.requestedProperties;
     }
 
-    void verified(final Map<String, Object> snapshotProperties, final Map<String, Object> propertiesToStore) {
-        this.snapshotProperties = snapshotProperties;
+    void verified(final Map<String, Object> propertiesToStore) {
         this.propertiesToStore = propertiesToStore;
         this.verified = true;
-    }
-
-    Map<String, Object> snapshotProperties() {
-        requireVerified();
-        return this.snapshotProperties;
     }
 
     Map<String, Object> propertiesToStore() {

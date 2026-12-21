@@ -26,8 +26,6 @@ abstract class ComponentKind {
 
     abstract ComponentConfiguration readDefaults(String pid);
 
-    abstract Map<String, Object> readRunningProperties(String pid, OCD ocd) throws KuraException;
-
     abstract Map<String, Object> propertiesToValidate(
             Supplier<ComponentConfiguration> current, Map<String, Object> properties);
 

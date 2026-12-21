@@ -329,10 +329,14 @@ public class PasswordTypePreservationTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(PASSWORD_PROPERTY, passwordValue);
 
-        TestUtil.invokePrivate(newSnapshotRollback(), "rollbackConfiguration",
-                new Class<?>[] { ComponentConfiguration.class, Configuration.class, OCD.class },
-                new ComponentConfigurationImpl(PID, null, properties), this.configuration, TestUtil
-                        .invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] { String.class }, PID));
+        final SnapshotRollback rollback = newSnapshotRollback();
+        final Object result = TestUtil.invokePrivate(rollback, "completeProperties",
+                new Class<?>[] { String.class, OCD.class, Map.class }, PID,
+                TestUtil.invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] { String.class }, PID),
+                properties);
+
+        TestUtil.invokePrivate(rollback, "rollbackConfiguration",
+                new Class<?>[] { String.class, Map.class, Configuration.class }, PID, result, this.configuration);
     }
 
     private SnapshotRollback newSnapshotRollback() throws NoSuchFieldException {

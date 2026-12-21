@@ -48,6 +48,7 @@ final class SnapshotRollback {
     private final ValidationPolicy policy;
     private final Map<String, ComponentConfiguration> snapshotConfigurations;
     private final Map<String, Optional<ComponentConfiguration>> selfConfigurations = new HashMap<>();
+    private final Map<String, Map<String, Object>> propertiesToWrite = new LinkedHashMap<>();
     private final List<Throwable> failures = new ArrayList<>();
 
     SnapshotRollback(
@@ -66,7 +67,17 @@ final class SnapshotRollback {
     }
 
     Collection<ComponentConfiguration> getSnapshotConfigurations() {
-        return this.snapshotConfigurations.values();
+        final List<ComponentConfiguration> result = new ArrayList<>();
+
+        for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
+            final Map<String, Object> properties = config == null ? null
+                    : this.propertiesToWrite.get(config.getPid());
+
+            result.add(properties == null ? config
+                    : new ComponentConfigurationImpl(config.getPid(), null, properties));
+        }
+
+        return result;
     }
 
     void checkSnapshot() throws KuraException {
@@ -106,25 +117,41 @@ final class SnapshotRollback {
     private void checkSnapshotConfiguration(final String pid, final Map<String, Object> properties)
             throws KuraException {
         final String factoryPid = ConfigurationServiceImpl.getFactoryPid(properties);
+        final OCD ocd = factoryPid != null ? this.catalog.get(factoryPid) : getRegisteredOCD(pid);
+        final Map<String, Object> result = completeProperties(pid, ocd, properties);
+
+        this.propertiesToWrite.put(pid, result);
 
         if (factoryPid == null && !this.registry.isTracked(pid)) {
             this.policy.checkUntrackedComponent(pid);
             return;
         }
 
-        final OCD ocd = factoryPid != null ? this.catalog.get(factoryPid) : getRegisteredOCD(pid);
-
         if (ocd == null && factoryPid == null && this.registry.isSelfConfiguring(pid)) {
             this.policy.checkComponentWithoutDefinition(pid);
             return;
         }
 
-        MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
-
         final Map<String, Object> checkedProperties =
-                this.service.kindOf(pid).propertiesToValidate(() -> getSelfConfiguration(pid), properties);
+                this.service.kindOf(pid).propertiesToValidate(() -> getSelfConfiguration(pid), result);
 
         this.policy.checkValues(pid, MetatypeValidator.findValueViolations(ocd, checkedProperties));
+    }
+
+    private Map<String, Object> completeProperties(final String pid, final OCD ocd,
+            final Map<String, Object> properties) {
+        final Map<String, Object> result = new HashMap<>(properties);
+
+        MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, result);
+
+        if (ocd != null) {
+            this.service.mergeWithDefaults(ocd, result);
+        }
+
+        result.put(KURA_SERVICE_PID, pid);
+        result.remove(Constants.SERVICE_PID);
+
+        return result;
     }
 
     private void deleteFactoryInstancesNotInSnapshot(final Map<String, Configuration> storedConfigurations) {
@@ -173,10 +200,8 @@ final class SnapshotRollback {
 
             try {
                 logger.info("Rolling back to default configuration for component pid: '{}'", pid);
-                rollbackConfiguration(
-                        new ComponentConfigurationImpl(pid, null, new HashMap<>()),
-                        stored.getValue(),
-                        getRegisteredOCD(pid));
+                rollbackConfiguration(pid, completeProperties(pid, getRegisteredOCD(pid), new HashMap<>()),
+                        stored.getValue());
             } catch (final IOException e) {
                 logger.warn("Failed to revert to factory configuration {}", pid, e);
                 this.failures.add(e);
@@ -185,12 +210,12 @@ final class SnapshotRollback {
     }
 
     private void applySnapshotConfigurations(final Map<String, Configuration> storedConfigurations) {
-        for (final ComponentConfiguration snapshotConfig : this.snapshotConfigurations.values()) {
-            final String pid = snapshotConfig.getPid();
+        for (final Entry<String, Map<String, Object>> entry : this.propertiesToWrite.entrySet()) {
+            final String pid = entry.getKey();
 
             try {
                 logger.info("Processing configuration rollback for component with pid {}...", pid);
-                rollbackConfiguration(snapshotConfig, storedConfigurations.get(pid), getRegisteredOCD(pid));
+                rollbackConfiguration(pid, entry.getValue(), storedConfigurations.get(pid));
             } catch (final IOException e) {
                 logger.warn("Failed to rollback configuration for pid {}", pid, e);
                 this.failures.add(e);
@@ -198,23 +223,13 @@ final class SnapshotRollback {
         }
     }
 
-    private void rollbackConfiguration(
-            final ComponentConfiguration snapshotConfig, final Configuration existingConfig, final OCD ocd)
-            throws IOException {
-        final String pid = snapshotConfig.getPid();
-        final Map<String, Object> result = snapshotConfig.getConfigurationProperties();
+    private void rollbackConfiguration(final String pid, final Map<String, Object> result,
+            final Configuration existingConfig) throws IOException {
         final String factoryPid = ConfigurationServiceImpl.getFactoryPid(result);
-
-        if (ocd != null) {
-            this.service.mergeWithDefaults(ocd, result);
-        }
 
         this.service.trackPasswordProperties(pid, result);
 
         final Dictionary<String, Object> resultAsDictionary = CollectionsUtil.mapToDictionary(result);
-
-        resultAsDictionary.put(KURA_SERVICE_PID, pid);
-        resultAsDictionary.remove(Constants.SERVICE_PID);
 
         final Configuration target;
 

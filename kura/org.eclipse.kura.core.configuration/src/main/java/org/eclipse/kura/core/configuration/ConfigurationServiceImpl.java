@@ -97,7 +97,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final ConfigurationAdminGateway configurations =
             new ConfigurationAdminGateway(() -> this.configurationAdmin, this.registry);
     private final ConfigurationUpdateChecker checker =
-            new ConfigurationUpdateChecker(this, this.registry, this.catalog, this.configurations);
+            new ConfigurationUpdateChecker(this, this.registry, this.catalog);
     private final ComponentKind configurableComponents =
             new ConfigurableComponentKind(this, this.registry, this.configurations);
     private final ComponentKind selfConfiguringComponents = new SelfConfiguringComponentKind(this);
@@ -881,8 +881,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         if (config != null) {
             // get the properties from ConfigurationAdmin if any are present
             Map<String, Object> props = new HashMap<>();
-            if (config.getProperties() != null) {
-                props.putAll(CollectionsUtil.dictionaryToMap(config.getProperties(), ocd));
+            final Dictionary<String, Object> storedProperties = config.getProperties();
+            if (storedProperties != null) {
+                props.putAll(CollectionsUtil.dictionaryToMap(storedProperties, ocd));
             }
 
             MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, props);
@@ -894,7 +895,13 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             // merge the current properties, if any, with the defaults from metatype
             mergeWithDefaults(ocd, props);
 
-            config.update(CollectionsUtil.mapToDictionary(props));
+            final Dictionary<String, Object> seededProperties = CollectionsUtil.mapToDictionary(props);
+
+            if (CollectionsUtil.equals(seededProperties, storedProperties)) {
+                return;
+            }
+
+            config.update(seededProperties);
             logger.info("Seeding updated configuration for pid: {}", pid);
         }
     }

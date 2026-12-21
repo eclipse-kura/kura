@@ -152,7 +152,7 @@ public class StartupWithoutValidationTest {
     }
 
     @Test
-    public void invalidValueIsKeptAndSeededWhenMetatypeIsRegisteredLater() throws Throwable {
+    public void invalidValueIsKeptWithoutARedundantWriteWhenMetatypeIsRegisteredLater() throws Throwable {
         givenIsolatedConfigurationService();
         givenSnapshotConfiguration(LATE_PID, null, INT_ATTR, 11);
         givenSnapshotIsSaved();
@@ -162,7 +162,7 @@ public class StartupWithoutValidationTest {
 
         thenNoExceptionOccurred();
         thenFrameworkShutdownWasNotRequested();
-        thenComponentUpdateCountIs(LATE_PID, 2);
+        thenComponentUpdateCountIs(LATE_PID, 1);
         thenComponentHolds(LATE_PID, INT_ATTR, 11);
     }
 

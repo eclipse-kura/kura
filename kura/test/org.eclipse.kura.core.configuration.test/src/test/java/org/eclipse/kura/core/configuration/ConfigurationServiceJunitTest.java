@@ -2332,6 +2332,7 @@ public class ConfigurationServiceJunitTest {
                 assertTrue("new property", properties.containsKey(ConfigurationService.KURA_SERVICE_PID));
                 assertEquals("property value", spid, properties.get(ConfigurationService.KURA_SERVICE_PID));
 
+                properties.put("seeded", "default");
                 calls[0] = true;
                 return true;
             }

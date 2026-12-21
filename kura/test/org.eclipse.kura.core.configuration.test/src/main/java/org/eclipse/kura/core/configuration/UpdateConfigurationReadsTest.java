@@ -14,6 +14,7 @@
 package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.INT_ATTR;
+import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.OPTION_ATTR;
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.VALIDATED_PID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -83,14 +84,15 @@ public class UpdateConfigurationReadsTest {
     }
 
     @Test
-    public void storedValueConversionIsLoggedOnceByAnUpdate() throws Throwable {
+    public void storedValueIsConvertedWithoutBeingReadAgainByAnUpdate() throws Throwable {
         givenComponentWithAStoredLongForItsIntegerAttribute();
         givenWarningsAreRecorded();
 
-        whenComponentIsUpdated(VALIDATED_PID, INT_ATTR, 8);
+        whenComponentIsUpdated(VALIDATED_PID, OPTION_ATTR, "second");
 
         thenNoExceptionOccurred();
-        thenConversionWarningsAre(VALIDATED_PID, 1);
+        thenStoredValueIs(VALIDATED_PID, INT_ATTR, 5);
+        thenConversionWarningsAre(VALIDATED_PID, 0);
     }
 
     @After
@@ -171,6 +173,10 @@ public class UpdateConfigurationReadsTest {
 
     private void thenSelfConfiguringComponentWasReadTimes(final int expected) {
         assertEquals(expected, this.selfConfiguringReads.get());
+    }
+
+    private void thenStoredValueIs(final String servicePid, final String key, final Object expected) {
+        assertEquals(expected, this.isolated.getStoredPropertiesOf(servicePid).get(key));
     }
 
     private void thenConversionWarningsAre(final String pid, final long expected) {

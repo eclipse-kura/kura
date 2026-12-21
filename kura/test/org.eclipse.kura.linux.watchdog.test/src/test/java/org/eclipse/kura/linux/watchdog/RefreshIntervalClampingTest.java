@@ -271,7 +271,7 @@ public class RefreshIntervalClampingTest {
         }
 
         @Override
-        protected long getGracePeriod() {
+        protected long getDeviceGracePeriod() {
             return GRACE_PERIOD_MS;
         }
 

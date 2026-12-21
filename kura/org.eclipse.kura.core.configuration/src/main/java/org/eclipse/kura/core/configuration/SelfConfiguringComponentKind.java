@@ -167,11 +167,13 @@ final class SelfConfiguringComponentKind extends ComponentKind {
                     pid);
             return false;
         }
+        return hasMatchingADs(pid, ocd, cc.getConfigurationProperties());
+    }
+
+    private static boolean hasMatchingADs(String pid, OCD ocd, Map<String, Object> props) {
         if (ocd.getAD() == null) {
             return true;
         }
-
-        final Map<String, Object> props = cc.getConfigurationProperties();
 
         for (AD ad : ocd.getAD()) {
             final String adId = ad.getId();

@@ -265,8 +265,8 @@ public interface ConfigurationService {
      *            Properties to be used as the new Configuration for the specified Component.
      * @throws KuraException
      *             if {@code pid} or {@code properties} is {@code null} ({@code INVALID_PARAMETER}),
-     *             if the component is not tracked or has no registered ObjectClassDefinition
-     *             ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
+     *             if the component is not tracked and the properties have no {@code service.factoryPid}, or if it
+     *             has no registered ObjectClassDefinition ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
      *             the validation of the ObjectClassDefinition
      */
     public void updateConfiguration(String pid, Map<String, Object> properties) throws KuraException;
@@ -294,8 +294,8 @@ public interface ConfigurationService {
      *            defines whether or not this configuration update should trigger a snapshot.
      * @throws KuraException
      *             if {@code pid} or {@code properties} is {@code null} ({@code INVALID_PARAMETER}),
-     *             if the component is not tracked or has no registered ObjectClassDefinition
-     *             ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
+     *             if the component is not tracked and the properties have no {@code service.factoryPid}, or if it
+     *             has no registered ObjectClassDefinition ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
      *             the validation of the ObjectClassDefinition.
      *
      * @since 1.0.8
@@ -326,13 +326,18 @@ public interface ConfigurationService {
      * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
      * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
      * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
-     * reason of each rejection is logged. If a configuration cannot be stored, or the requested snapshot cannot be
-     * written, the configurations already applied by this call are restored and every requested component is reported
-     * as rejected.
+     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
+     * this call are restored and the component that could not be stored is reported as rejected; if the requested
+     * snapshot cannot be written, they are restored and every requested component is reported. In both cases no
+     * configuration of the request is applied.
      * <br>
      * When strict configuration validation is disabled, the configurations that can be stored are applied and the
      * others are reported with a {@link KuraPartialConfigurationUpdateException}, which names the
      * {@code kura.service.pid} of every component that was not updated.
+     * <br>
+     * A PID that appears more than once in the list is rejected when strict configuration validation is enabled.
+     * When it is disabled, its configurations are merged, the last value of each property is used and a warning is
+     * logged.
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
      * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
@@ -377,13 +382,18 @@ public interface ConfigurationService {
      * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
      * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
      * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
-     * reason of each rejection is logged. If a configuration cannot be stored, or the requested snapshot cannot be
-     * written, the configurations already applied by this call are restored and every requested component is reported
-     * as rejected.
+     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
+     * this call are restored and the component that could not be stored is reported as rejected; if the requested
+     * snapshot cannot be written, they are restored and every requested component is reported. In both cases no
+     * configuration of the request is applied.
      * <br>
      * When strict configuration validation is disabled, the configurations that can be stored are applied and the
      * others are reported with a {@link KuraPartialConfigurationUpdateException}, which names the
      * {@code kura.service.pid} of every component that was not updated.
+     * <br>
+     * A PID that appears more than once in the list is rejected when strict configuration validation is enabled.
+     * When it is disabled, its configurations are merged, the last value of each property is used and a warning is
+     * logged.
      * <br>
      * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
      * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
@@ -450,6 +460,9 @@ public interface ConfigurationService {
      * component that is not tracked and has no {@code service.factoryPid}, such as a component of a bundle that was
      * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
      * unchanged. A factory instance whose factory is not installed is restored.
+     * <br>
+     * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), these
+     * problems are logged as warnings and the rollback proceeds.
      *
      * @return the ID of the snapshot it rolled back to
      * @throws KuraException
@@ -465,6 +478,9 @@ public interface ConfigurationService {
      * component that is not tracked and has no {@code service.factoryPid}, such as a component of a bundle that was
      * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
      * unchanged. A factory instance whose factory is not installed is restored.
+     * <br>
+     * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), these
+     * problems are logged as warnings and the rollback proceeds.
      *
      * @param id
      *            ID of the snapshot we need to rollback to

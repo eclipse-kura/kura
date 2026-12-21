@@ -173,7 +173,6 @@ final class IsolatedConfigurationService {
         this.failingUpdateServicePids.add(servicePid);
     }
 
-
     void storeProperties(final String servicePid, final Map<String, Object> properties) throws IOException {
         getConfiguration(servicePid, null).update(new Hashtable<>(properties));
     }
@@ -255,7 +254,6 @@ final class IsolatedConfigurationService {
         this.failingSnapshots.set(false);
         this.failingLookupAfterCalls.clear();
     }
-
 
     private ConfigurationServiceImpl newService() throws NoSuchFieldException, KuraException {
         final ConfigurationServiceImpl newService = new ConfigurationServiceImpl();
@@ -340,10 +338,10 @@ final class IsolatedConfigurationService {
             return properties == null ? null : copy(properties);
         });
         doAnswer(invocation -> {
-            if (this.failingUpdateServicePids.contains(servicePid)) {
-                throw new IOException("Simulated ConfigurationAdmin update failure for " + servicePid);
+                    if (this.failingUpdateServicePids.contains(servicePid)) {
+                        stored.put(servicePid, copy(invocation.getArgument(0)));
+                        throw new IOException("Simulated ConfigurationAdmin update failure for " + servicePid);
             }
-
 
                     if (this.rejectingUpdateServicePids.contains(servicePid)) {
                         throw new IllegalArgumentException("Simulated unsupported property type for " + servicePid);

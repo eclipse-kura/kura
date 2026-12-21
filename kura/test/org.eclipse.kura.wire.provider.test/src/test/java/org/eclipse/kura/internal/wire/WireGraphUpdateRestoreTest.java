@@ -28,7 +28,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -73,7 +72,6 @@ public class WireGraphUpdateRestoreTest {
     private final ConfigurationService configurationService = mock(ConfigurationService.class);
     private final WireAdmin wireAdmin = mock(WireAdmin.class);
     private final WireGraphServiceImpl wireGraphService = new JsonWireGraphService();
-    private final List<String> createdPids = new ArrayList<>();
     private KuraException occurredException;
 
     @Test
@@ -123,6 +121,10 @@ public class WireGraphUpdateRestoreTest {
                         configuration(EMITTER_PID, EMITTER_FACTORY_PID, "emitter"),
                         configuration(RECEIVER_PID, RECEIVER_FACTORY_PID, "receiver"),
                         configuration(ASSET_PID, WIRE_ASSET_FACTORY_PID, "asset")));
+        when(this.configurationService.getComponentConfiguration(RECEIVER_PID))
+                .thenReturn(configuration(RECEIVER_PID, RECEIVER_FACTORY_PID, "receiver"));
+        when(this.configurationService.getComponentConfiguration(ASSET_PID))
+                .thenReturn(configuration(ASSET_PID, WIRE_ASSET_FACTORY_PID, "asset"));
         when(this.configurationService.getComponentConfiguration(WIRE_SERVICE_PID))
                 .thenReturn(new ComponentConfigurationImpl(WIRE_SERVICE_PID, null, new HashMap<>()));
 

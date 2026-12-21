@@ -29,6 +29,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Map;
@@ -354,7 +355,7 @@ public class PasswordTypePreservationTest {
                 (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
                 (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),
                 (ComponentKinds) TestUtil.getFieldValue(this.configurationService, "kinds"),
-                ValidationPolicy.STRICT, new HashMap<>());
+                ValidationPolicy.STRICT, Collections.emptyList());
     }
 
     private void whenPasswordIsUpdatedTo(String newSecret) throws Throwable {

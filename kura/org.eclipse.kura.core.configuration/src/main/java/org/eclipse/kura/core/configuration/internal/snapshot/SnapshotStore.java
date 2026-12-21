@@ -148,7 +148,7 @@ public final class SnapshotStore {
                 }
             });
         } catch (IOException e) {
-            throw new KuraIOException(e);
+            throw new KuraIOException(e, e.getMessage());
         }
         logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
     }

@@ -60,6 +60,49 @@ public class RollbackEdgeCaseTest {
     }
 
     @Test
+    public void snapshotThatRepeatsAComponentIsRejected() throws Throwable {
+        givenServiceTrackingComponentsHolding(KEPT_PID, RESET_PID);
+        givenTargetSnapshotHolding(
+                componentConfig(KEPT_PID, null, 7),
+                componentConfig(RESET_PID, null, 6),
+                componentConfig(RESET_PID, null, 7));
+
+        whenRolledBack();
+
+        thenTheRollbackIsRejectedFor(RESET_PID);
+        thenNothingIsStoredFor(KEPT_PID);
+        thenNothingIsStoredFor(RESET_PID);
+    }
+
+    @Test
+    public void lastEntryOfARepeatedComponentIsRestoredWhenValidationIsDisabled() throws Throwable {
+        givenServiceTrackingComponentsHolding(KEPT_PID, RESET_PID);
+        givenConfigurationValidationDisabled();
+        givenTargetSnapshotHolding(
+                componentConfig(KEPT_PID, null, 7),
+                componentConfig(RESET_PID, null, 6),
+                componentConfig(RESET_PID, null, 7));
+
+        whenRolledBack();
+
+        thenNoExceptionOccurred();
+        thenTheLastStoredValueIs(KEPT_PID, 7);
+        thenTheLastStoredValueIs(RESET_PID, 7);
+    }
+
+    @Test
+    public void componentRefusedByConfigurationAdminIsReportedAndTheOthersAreRolledBack() throws Throwable {
+        givenServiceTrackingComponentsHolding(RESET_PID, KEPT_PID);
+        givenTargetSnapshotHolding(componentConfig(RESET_PID, null, 6), componentConfig(KEPT_PID, null, 7));
+        givenConfigurationAdminRefusesThePropertiesOf(RESET_PID);
+
+        whenRolledBack();
+
+        thenThePartialSuccessIsReported();
+        thenTheLastStoredValueIs(KEPT_PID, 7);
+    }
+
+    @Test
     public void failureDeletingAFactoryInstanceMissingFromTheSnapshotIsReportedAsPartialSuccess() throws Throwable {
         givenServiceTrackingComponentsHolding(KEPT_PID);
         givenFactoryInstance(FACTORY_PID, INSTANCE_PID);
@@ -141,6 +184,14 @@ public class RollbackEdgeCaseTest {
 
     private void givenUpdatesFailFor(final String pid) {
         this.isolated.failUpdatesFor(pid);
+    }
+
+    private void givenConfigurationValidationDisabled() {
+        this.isolated.setConfigurationValidationEnabled(false);
+    }
+
+    private void givenConfigurationAdminRefusesThePropertiesOf(final String pid) {
+        this.isolated.rejectUpdatesFor(pid);
     }
 
     private void givenDeletesFailFor(final String pid) {

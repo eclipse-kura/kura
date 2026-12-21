@@ -37,6 +37,7 @@ import java.util.stream.Collectors;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
+import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurableComponent;
@@ -193,6 +194,14 @@ public class GwtComponentServiceInternal {
         internalCreateFactoryComponent(factoryPid, pid, propertiesMap);
     }
 
+    static GwtKuraException toCreationFailure(final KuraException e) {
+        if (e.getCode() == KuraErrorCode.INVALID_PARAMETER) {
+            return new GwtKuraException(GwtKuraErrorCode.DUPLICATE_NAME, e);
+        }
+
+        return KuraExceptionHandler.toGwtKuraException(e);
+    }
+
     private static void internalCreateFactoryComponent(String factoryPid, String pid, Map<String, Object> properties)
             throws GwtKuraException {
         ConfigurationService cs = ServiceLocator.getInstance().getService(ConfigurationService.class);
@@ -206,7 +215,7 @@ public class GwtComponentServiceInternal {
             }
 
         } catch (KuraException e) {
-            throw new GwtKuraException("A component with the same name already exists!");
+            throw toCreationFailure(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GwtKuraException("Interrupted while waiting for component creation");

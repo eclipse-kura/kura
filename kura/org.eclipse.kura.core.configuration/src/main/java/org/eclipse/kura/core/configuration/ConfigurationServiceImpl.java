@@ -329,18 +329,18 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     // ----------------------------------------------------------------
 
     @Override
-    public synchronized Set<String> getConfigurableComponentPids() {
+    public Set<String> getConfigurableComponentPids() {
         return this.registry.trackedPids();
     }
 
     // Don't perform internal calls to this method
     @Override
-    public synchronized List<ComponentConfiguration> getComponentConfigurations() throws KuraException {
+    public List<ComponentConfiguration> getComponentConfigurations() throws KuraException {
         return getComponentConfigurationsInternal();
     }
 
     @Override
-    public synchronized List<ComponentConfiguration> getComponentConfigurations(final Filter filter)
+    public List<ComponentConfiguration> getComponentConfigurations(final Filter filter)
             throws KuraException {
 
         if (filter == null) {
@@ -349,7 +349,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         try {
             final ServiceReference<?>[] refs = this.bundleContext.getAllServiceReferences(null, null);
-            final List<ComponentConfiguration> result = new ArrayList<>(refs.length);
+            final List<String> pids = new ArrayList<>();
 
             for (final ServiceReference<?> ref : refs) {
 
@@ -360,15 +360,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 final Object kuraServicePid = ref.getProperty(KURA_SERVICE_PID);
 
                 if (kuraServicePid instanceof String) {
-                    final ComponentConfiguration config = getComponentConfigurationInternal((String) kuraServicePid);
-
-                    if (config != null) {
-                        result.add(config);
-                    }
+                    pids.add((String) kuraServicePid);
                 }
             }
 
-            return result;
+            return readConfigurations(pids);
         } catch (final Exception e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR, e);
         }
@@ -377,7 +373,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     // Don't perform internal calls to this method
     @Override
-    public synchronized ComponentConfiguration getComponentConfiguration(String pid) throws KuraException {
+    public ComponentConfiguration getComponentConfiguration(String pid) throws KuraException {
         ComponentConfiguration tempConfig = getComponentConfigurationInternal(pid);
         if (tempConfig != null && tempConfig.getConfigurationProperties() != null) {
             decryptConfigurationProperties(tempConfig.getConfigurationProperties());
@@ -472,12 +468,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     //
     // ----------------------------------------------------------------
     @Override
-    public synchronized Set<String> getFactoryComponentPids() {
-        return Collections.unmodifiableSet(new HashSet<>(this.catalog.factoryPids()));
+    public Set<String> getFactoryComponentPids() {
+        return this.catalog.factoryPids();
     }
 
     @Override
-    public synchronized ComponentConfiguration getDefaultComponentConfiguration(String pid) throws KuraException {
+    public ComponentConfiguration getDefaultComponentConfiguration(String pid) throws KuraException {
         ComponentConfiguration tempConfig = kindOf(pid).readDefaults(pid);
         if (tempConfig != null && tempConfig.getConfigurationProperties() != null) {
             decryptConfigurationProperties(tempConfig.getConfigurationProperties());
@@ -514,9 +510,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             trackPasswordProperties(pid, mergedProperties);
 
-            Dictionary<String, Object> dict = CollectionsUtil.mapToDictionary(mergedProperties);
-            Configuration config = this.configurations.get(servicePid);
-            updateNewFactoryInstance(config, dict, factoryPid);
+            storeNewFactoryInstance(servicePid, pid, factoryPid, CollectionsUtil.mapToDictionary(mergedProperties));
 
             registerComponentConfiguration(pid, servicePid, factoryPid);
 
@@ -527,14 +521,30 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    private static void updateNewFactoryInstance(
-            final Configuration config, final Dictionary<String, Object> properties, final String factoryPid)
-            throws IOException, KuraException {
+    private void storeNewFactoryInstance(final String servicePid, final String pid, final String factoryPid,
+            final Dictionary<String, Object> properties) throws IOException, KuraException {
+        final Configuration config = this.configurations.get(servicePid);
+        boolean stored = false;
+
         try {
             config.update(properties);
+            stored = true;
         } catch (final IllegalArgumentException | IllegalStateException e) {
             throw new KuraException(
                     KuraErrorCode.CONFIGURATION_ERROR, e, "Cannot create component instance for factory " + factoryPid);
+        } finally {
+            if (!stored) {
+                this.registry.trackPasswordPropertyNames(pid, Collections.emptySet());
+                deleteFailedFactoryInstance(config, pid);
+            }
+        }
+    }
+
+    private static void deleteFailedFactoryInstance(final Configuration config, final String pid) {
+        try {
+            config.delete();
+        } catch (final IOException | IllegalStateException e) {
+            logger.error("Failed to remove the configuration of component {}", pid, e);
         }
     }
 
@@ -624,7 +634,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 this.catalog,
                 this.kinds,
                 validationPolicy(),
-                loadSnapshotConfigsByPid(id));
+                loadEncryptedSnapshotFileContent(id).getConfigurations());
 
         rollback.checkSnapshot();
         rollback.apply();
@@ -679,7 +689,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             try {
                 updateWithDefaultConfiguration(metatypePid, ocd);
             } catch (IOException e) {
-                throw new KuraIOException(e);
+                throw new KuraIOException(e, e.getMessage());
             }
         }
     }
@@ -851,21 +861,38 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     // returns configurations with encrypted passwords
     List<ComponentConfiguration> getComponentConfigurationsInternal() throws KuraException {
-        List<ComponentConfiguration> configs = new ArrayList<>();
+        return readConfigurations(this.registry.trackedPidsCopy());
+    }
 
-        List<String> allPids = this.registry.trackedPidsCopy();
-        for (String pid : allPids) {
-            try {
-                ComponentConfiguration cc = getComponentConfigurationInternal(pid);
-                if (cc != null) {
-                    configs.add(cc);
-                }
-            } catch (Exception e) {
-                throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR, e,
-                        "Error getting configuration for component " + pid);
+    private List<ComponentConfiguration> readConfigurations(final List<String> pids) throws KuraException {
+        final Map<Boolean, List<String>> bySelfConfiguring = pids.stream()
+                .collect(Collectors.partitioningBy(this.registry::isSelfConfiguring));
+        final List<ComponentConfiguration> configs = new ArrayList<>();
+
+        synchronized (this) {
+            for (final String pid : bySelfConfiguring.get(false)) {
+                addConfiguration(pid, configs);
             }
         }
+
+        for (final String pid : bySelfConfiguring.get(true)) {
+            addConfiguration(pid, configs);
+        }
+
         return configs;
+    }
+
+    private void addConfiguration(final String pid, final List<ComponentConfiguration> configs) throws KuraException {
+        try {
+            final ComponentConfiguration config = getComponentConfigurationInternal(pid);
+
+            if (config != null) {
+                configs.add(config);
+            }
+        } catch (final Exception e) {
+            throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR, e,
+                    "Error getting configuration for component " + pid);
+        }
     }
 
     private ComponentConfiguration getComponentConfigurationInternal(String pid) {
@@ -920,7 +947,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return this.systemService.getKuraSnapshotsDirectory();
     }
 
-    private void loadLatestSnapshotInConfigAdmin() throws KuraException {
+    private synchronized void loadLatestSnapshotInConfigAdmin() throws KuraException {
         // current configuration merged with the latest snapshot
         List<ComponentConfiguration> configs = buildCurrentConfiguration();
 
@@ -1033,23 +1060,23 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return ocd;
     }
 
-    synchronized void trackPasswordProperties(String pid, Map<String, Object> properties) {
+    void trackPasswordProperties(String pid, Map<String, Object> properties) {
         this.registry.trackPasswordProperties(pid, properties);
     }
 
-    synchronized Set<String> getPasswordPropertiesForPid(String pid) {
+    Set<String> getPasswordPropertiesForPid(String pid) {
         return this.registry.passwordPropertiesOf(pid);
     }
 
     @Override
-    public synchronized List<ComponentConfiguration> getFactoryComponentOCDs() {
+    public List<ComponentConfiguration> getFactoryComponentOCDs() {
         return this.catalog.factoryPids().stream()
                 .<ComponentConfiguration>map(factoryPid ->
                         new ComponentConfigurationImpl(factoryPid, this.catalog.get(factoryPid), new HashMap<>()))
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
-    private synchronized ComponentConfiguration getComponentDefinition(String pid) {
+    private ComponentConfiguration getComponentDefinition(String pid) {
         final Tocd ocd = this.catalog.get(pid);
         Map<String, Object> defaultProperties = new HashMap<>();
         if (ocd != null) {
@@ -1063,7 +1090,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     @Override
-    public synchronized ComponentConfiguration getFactoryComponentOCD(String factoryPid) {
+    public ComponentConfiguration getFactoryComponentOCD(String factoryPid) {
         if (!this.catalog.isFactory(factoryPid)) {
             return null;
         }
@@ -1125,13 +1152,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 this.context, this.checker, this.registry, this.configurations, this.snapshotStore, requests);
     }
 
-    private Map<String, ComponentConfiguration> loadSnapshotConfigsByPid(long id) throws KuraException {
-        XmlComponentConfigurations xmlConfigs = loadEncryptedSnapshotFileContent(id);
-        List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
-
-        return ComponentUtil.toMap(configs);
-    }
-
     private final class SnapshotHost implements SnapshotStore.Host {
 
         @Override
@@ -1164,7 +1184,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return ConfigurationServiceImpl.this.unmarshal(string, clazz);
         }
     }
-
 
     private final class ServiceContext implements ConfigurationServiceContext {
 

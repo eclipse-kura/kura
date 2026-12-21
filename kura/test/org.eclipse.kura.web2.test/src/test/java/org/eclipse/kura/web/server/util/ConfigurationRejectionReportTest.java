@@ -65,6 +65,34 @@ public class ConfigurationRejectionReportTest {
     }
 
     @Test
+    public void rejectedCreationIsReportedWithTheReason() {
+        givenFailure(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, "xml"));
+
+        whenTheCreationFailureIsConverted();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenTheReportedMessageContains("xml");
+    }
+
+    @Test
+    public void creationWithAnExistingPidIsReportedAsADuplicatedName() {
+        givenFailure(new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid test already exists"));
+
+        whenTheCreationFailureIsConverted();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.DUPLICATE_NAME);
+    }
+
+    @Test
+    public void creationThatCannotBeStoredIsReportedAsAnInternalError() {
+        givenFailure(new KuraException(KuraErrorCode.CONFIGURATION_ERROR, "storage"));
+
+        whenTheCreationFailureIsConverted();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.INTERNAL_ERROR);
+    }
+
+    @Test
     public void snapshotFailureReasonSurvivesTheHtmlEscaping() {
         givenUploadResponseReporting("rejected <components> \"a\" & 'b'");
 
@@ -101,6 +129,10 @@ public class ConfigurationRejectionReportTest {
         } catch (GwtKuraException e) {
             this.reportedException = e;
         }
+    }
+
+    private void whenTheCreationFailureIsConverted() {
+        this.reportedException = GwtComponentServiceInternal.toCreationFailure((KuraException) this.failure);
     }
 
     private void thenTheReportedCodeIs(final GwtKuraErrorCode code) {

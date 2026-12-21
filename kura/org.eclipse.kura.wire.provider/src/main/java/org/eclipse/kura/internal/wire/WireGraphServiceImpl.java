@@ -351,18 +351,14 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
         }
         logger.info("Closing Wire Component Service tracker...done");
 
-        for (final String pid : componentsToDeletePids) {
-            this.configurationService.deleteFactoryConfiguration(pid, false);
-        }
-
-        deleteNoLongerExistingWires(newWires, componentsToDeletePids);
-        // create new components
-
+        final List<ComponentConfiguration> deletedComponents = new ArrayList<>();
         final List<String> createdPids = new ArrayList<>();
         final WireGraphConfiguration resultConfig = new WireGraphConfiguration(newWireComponentConfigurations,
                 newConfiguration.getWireConfigurations());
 
         try {
+            deleteComponents(componentsToDeletePids, deletedComponents);
+            deleteNoLongerExistingWires(newWires, componentsToDeletePids);
             createComponents(componentsToCreate, createdPids);
 
             List<WireComponentConfiguration> componentsToUpdate = getComponentsToUpdate(
@@ -382,7 +378,7 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
         } catch (final KuraPartialSuccessException e) {
             throw e;
         } catch (final KuraException | RuntimeException e) {
-            restorePreviousGraph(createdPids, componentsToDeletePids, currentWireComponents);
+            restorePreviousGraph(createdPids, deletedComponents);
             throw e;
         }
 
@@ -409,17 +405,25 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
         }
     }
 
-    private void restorePreviousGraph(final List<String> createdPids, final Set<String> deletedPids,
-            final List<WireComponentConfiguration> previousComponents) {
+    private void deleteComponents(final Set<String> pids, final List<ComponentConfiguration> deletedComponents)
+            throws KuraException {
+        for (final String pid : pids) {
+            final ComponentConfiguration configuration = this.configurationService.getComponentConfiguration(pid);
+
+            this.configurationService.deleteFactoryConfiguration(pid, false);
+
+            if (configuration != null) {
+                deletedComponents.add(configuration);
+            }
+        }
+    }
+
+    private void restorePreviousGraph(
+            final List<String> createdPids, final List<ComponentConfiguration> deletedComponents) {
         logger.warn("Wire graph update failed, restoring the previous wire graph...");
 
         deleteConfigurations(createdPids);
-
-        for (final WireComponentConfiguration previousComponent : previousComponents) {
-            if (deletedPids.contains(previousComponent.getConfiguration().getPid())) {
-                restoreComponent(previousComponent);
-            }
-        }
+        deletedComponents.forEach(this::restoreComponent);
 
         openWireComponentTracker();
         createWires();
@@ -427,20 +431,20 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
         logger.warn("Wire graph update failed, restoring the previous wire graph...done");
     }
 
-    private void restoreComponent(final WireComponentConfiguration previousComponent) {
-        final ComponentConfiguration configuration = previousComponent.getConfiguration();
+    private void restoreComponent(final ComponentConfiguration configuration) {
         final String pid = configuration.getPid();
-        final Optional<String> factoryPid = getFactoryPid(previousComponent);
+        final Map<String, Object> properties = configuration.getConfigurationProperties();
+        final Object factoryPid = properties == null ? null : properties.get(SERVICE_FACTORYPID);
 
-        if (!factoryPid.isPresent() || configuration.getConfigurationProperties() == null) {
+        if (!(factoryPid instanceof String)) {
             logger.error("Cannot restore wire component {}: its previous configuration is not available", pid);
             return;
         }
 
         try {
-            this.configurationService.createFactoryConfiguration(factoryPid.get(), pid,
-                    new HashMap<>(configuration.getConfigurationProperties()), false);
-        } catch (final KuraException e) {
+            this.configurationService.createFactoryConfiguration(
+                    (String) factoryPid, pid, new HashMap<>(properties), false);
+        } catch (final KuraException | RuntimeException e) {
             logger.error("Cannot restore wire component {}", pid, e);
         }
     }

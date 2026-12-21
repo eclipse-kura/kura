@@ -473,7 +473,6 @@ public class FileServlet extends AuditServlet {
         }
     }
 
-    // The snapshots tab shows the body of the response as the reason why the snapshot was not applied
     private static void reportSnapshotNotApplied(HttpServletResponse resp, int status, String reason)
             throws IOException {
         resp.setStatus(status);

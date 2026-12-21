@@ -17,6 +17,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,6 +76,8 @@ public class WireGraphUpdateRestoreTest {
     private static final String ASSET = "restoreAsset";
     private static final String DRIVER = "restoreDriver";
     private static final String EXTRA_FIFO = "restoreExtraFifo";
+    private static final String EXTRA_ASSET = "restoreExtraAsset";
+    private static final String EXTRA_ASSET_DESCRIPTION = "asset outside the graph";
 
     private static final String KEPT_PROPERTY = "temperature";
     private static final String FILTERED_PROPERTY = "noise";
@@ -125,13 +128,35 @@ public class WireGraphUpdateRestoreTest {
         thenDataFlowsFromTheProducerToTheConsumer();
     }
 
+    @Test
+    public void rejectedUpdateRestoresAnAssetThatWasNotInTheGraph() throws Exception {
+        givenAGraphWhereDataFlowsFromTheProducerToTheConsumer();
+        givenAnAssetOutsideTheGraph(EXTRA_ASSET);
+
+        whenTheGraphIsUpdatedWith(updatedGraph(
+                component(FILTER, REGEX_FILTER_FACTORY_PID, filterConfiguration(3), 1, 1),
+                component(EXTRA_ASSET, WIRE_ASSET_FACTORY_PID, Collections.singletonMap("driver.pid", DRIVER), 1, 1)));
+
+        thenTheUpdateFailsWith(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenTheGraphIsUnchanged();
+        thenComponentIsRestored(EXTRA_ASSET, "driver.pid", DRIVER);
+        thenComponentIsRestored(EXTRA_ASSET, "asset.desc", EXTRA_ASSET_DESCRIPTION);
+        thenTheNextSnapshotContains(EXTRA_ASSET);
+        thenDataFlowsFromTheProducerToTheConsumer();
+    }
+
     @After
     public void deleteTheGraph() throws Exception {
         if (this.wireGraphService != null) {
             this.wireGraphService.delete();
         }
-        if (this.configurationService != null && this.configurationService.getComponentConfiguration(DRIVER) != null) {
-            this.configurationService.deleteFactoryConfiguration(DRIVER, false);
+        deleteInstance(EXTRA_ASSET);
+        deleteInstance(DRIVER);
+    }
+
+    private void deleteInstance(final String pid) throws KuraException {
+        if (this.configurationService != null && this.configurationService.getComponentConfiguration(pid) != null) {
+            this.configurationService.deleteFactoryConfiguration(pid, false);
         }
     }
 
@@ -160,6 +185,17 @@ public class WireGraphUpdateRestoreTest {
         this.previousServicePids = servicePids(LOGGER, ASSET);
 
         thenDataFlowsFromTheProducerToTheConsumer();
+    }
+
+    private void givenAnAssetOutsideTheGraph(final String pid) throws Exception {
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put("driver.pid", DRIVER);
+        properties.put("asset.desc", EXTRA_ASSET_DESCRIPTION);
+
+        ServiceUtil.createFactoryConfiguration(
+                        this.configurationService, WireComponent.class, pid, WIRE_ASSET_FACTORY_PID, properties)
+                .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        this.previousServicePids.putAll(servicePids(pid));
     }
 
     private void whenTheGraphIsUpdatedWith(final WireGraphConfiguration graph) {
@@ -199,6 +235,12 @@ public class WireGraphUpdateRestoreTest {
 
         assertNotNull(pid + " was not restored", configuration);
         assertEquals(value, configuration.getConfigurationProperties().get(property));
+    }
+
+    private void thenTheNextSnapshotContains(final String pid) throws KuraException {
+        final long id = this.configurationService.snapshot();
+
+        assertTrue(this.configurationService.getSnapshot(id).stream().anyMatch(c -> pid.equals(c.getPid())));
     }
 
     private void thenTheFilterConfigurationIsUnchanged() throws KuraException {

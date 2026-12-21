@@ -68,6 +68,10 @@ public final class ConfigurationUpdateChecker {
         }
     }
 
+    void checkRepeatedComponent(final String pid) throws KuraException {
+        this.validationPolicy.get().checkRepeatedComponent(pid);
+    }
+
     public void checkNewInstance(final NewFactoryInstance request) throws KuraException {
         this.registry.requireNewPid(request.pid());
         verifyNewInstance(request, request.requestedProperties());

@@ -15,6 +15,7 @@ package org.eclipse.kura.core.configuration.internal.validation;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,11 +44,11 @@ public final class MetatypeCatalog {
         this.componentContext = componentContext;
     }
 
-    public Tocd get(final String metatypePid) {
+    public synchronized Tocd get(final String metatypePid) {
         return this.ocds.get(metatypePid);
     }
 
-    public boolean register(final String metatypePid, final Tocd ocd, final Bundle provider) {
+    public synchronized boolean register(final String metatypePid, final Tocd ocd, final Bundle provider) {
         final String revision = getMetatypeRevision(provider);
         final String previousRevision = this.ocdRevisions.put(metatypePid, revision);
         final boolean replacesTrackedMetatype = this.ocds.containsKey(metatypePid)
@@ -57,23 +58,23 @@ public final class MetatypeCatalog {
         return replacesTrackedMetatype;
     }
 
-    public void addFactoryProvider(final String factoryPid, final Bundle provider) {
+    public synchronized void addFactoryProvider(final String factoryPid, final Bundle provider) {
         this.factoryProviders.putIfAbsent(factoryPid, provider);
     }
 
-    public void removeFactoryProviders(final Bundle bundle) {
+    public synchronized void removeFactoryProviders(final Bundle bundle) {
         this.factoryProviders
                 .values()
                 .removeIf(provider -> provider.getSymbolicName().equals(bundle.getSymbolicName())
                         && provider.getVersion().equals(bundle.getVersion()));
     }
 
-    public boolean isFactory(final String factoryPid) {
+    public synchronized boolean isFactory(final String factoryPid) {
         return this.factoryProviders.containsKey(factoryPid);
     }
 
-    public Set<String> factoryPids() {
-        return Collections.unmodifiableSet(this.factoryProviders.keySet());
+    public synchronized Set<String> factoryPids() {
+        return Collections.unmodifiableSet(new HashSet<>(this.factoryProviders.keySet()));
     }
 
     public Map<String, Object> getDefaultProperties(final OCD ocd) {

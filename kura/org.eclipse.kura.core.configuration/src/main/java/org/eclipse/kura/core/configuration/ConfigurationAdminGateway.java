@@ -68,6 +68,8 @@ final class ConfigurationAdminGateway {
     }
 
     Configuration createFactoryConfiguration(final String factoryPid) throws IOException {
+        // A null bundle location binds the new configuration to the first bundle that registers a Managed
+        // Service Factory with the same PID
         return this.configurationAdmin.get().createFactoryConfiguration(factoryPid, null);
     }
 

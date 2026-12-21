@@ -497,11 +497,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         mergedProperties.put(ConfigurationService.KURA_SERVICE_PID, pid);
 
         try {
-            // Second argument in createFactoryConfiguration is a bundle location. If left
-            // null the new bundle location
-            // will be bound to the location of the first bundle that registers a Managed
-            // Service Factory with a
-            // corresponding PID
             logger.info("Creating new configuration for factory pid {} and pid {}", factoryPid, pid);
             String servicePid = this.configurations.createFactoryConfiguration(factoryPid).getPid();
 
@@ -657,11 +652,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return returnConfigs;
     }
 
-    // ----------------------------------------------------------------
-    //
-    // Package APIs
-    //
-    // ----------------------------------------------------------------
     synchronized void registerComponentOCD(String metatypePid, Tocd ocd, boolean isFactory, final Bundle provider)
             throws KuraException {
         // metatypePid is either the 'pid' or 'factoryPid' attribute of the MetaType Designate element
@@ -838,11 +828,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return new Password(this.cryptoService.decryptAes(encryptedPassword.getPassword()));
     }
 
-    // ----------------------------------------------------------------
-    //
-    // Private APIs
-    //
-    // ----------------------------------------------------------------
 
     static KuraConfigurationUpdateException newUpdateRejection(final Map<String, KuraException> failures) {
         logger.error(
@@ -925,8 +910,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private void loadLatestSnapshotInConfigAdmin() throws KuraException {
-        //
-        // save away initial configuration
+        // current configuration merged with the latest snapshot
         List<ComponentConfiguration> configs = buildCurrentConfiguration();
 
         for (ComponentConfiguration config : configs) {
@@ -966,7 +950,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         try {
             logger.debug("Pushing config to config admin: {}", pid);
 
-            // push it to the ConfigAdmin
             Configuration cfg = this.configurations.get(pid);
 
             // set kura.service.pid if missing
@@ -976,6 +959,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             trackPasswordProperties(pid, props);
 
+            // push it to the ConfigAdmin
             cfg.update(CollectionsUtil.mapToDictionary(props));
 
         } catch (IOException e) {

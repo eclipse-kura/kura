@@ -278,6 +278,10 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
       * **description** : The request succeeded. The result contains the id of the snapshot used for rollback.
       * **response body** :
         * [SnaphsotId](#snaphsotid)
+    * **400**
+      * **description** : With strict validation enabled, the snapshot was rejected because one of its components has an invalid value or is not installed, see [Configuration validation](../../core-services/configuration-service.md#configuration-validation): no configuration was changed, and the response lists the `kura.service.pid` of every rejected component.
+      * **response body** :
+        * [ConfigurationUpdateFailure](#configurationupdatefailure)
     * **403**
       * **description** : Since Kura 5.6.3, the requesting identity does not hold the `kura.admin` permission.
     * **500**
@@ -321,9 +325,15 @@ This page describes the CONF-V2 request handler and `configuration/v2` rest APIs
     * **200**
       * **description** : The request succeeded.
     * **400**
-      * **description** : The request body is not valid JSON or it contains invalid parameters.
+      * **description** : The request body is not valid JSON, it contains invalid parameters, or, with strict validation enabled, the snapshot was rejected because one of its components has an invalid value or is not installed, see [Configuration validation](../../core-services/configuration-service.md#configuration-validation): no configuration was changed, and the response lists the `kura.service.pid` of every rejected component.
       * **response body** :
-        * [GenericFailureReport](#genericfailurereport)
+
+        **Variants**:
+
+        * **object**
+          * [GenericFailureReport](#genericfailurereport)
+        * **object**
+          * [ConfigurationUpdateFailure](#configurationupdatefailure)
     * **403**
       * **description** : Since Kura 5.6.3, the requesting identity does not hold the `kura.admin` permission.
     * **500**

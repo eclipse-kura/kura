@@ -67,6 +67,7 @@ final class IsolatedConfigurationService {
     private final Map<String, List<Dictionary<String, Object>>> updates = new ConcurrentHashMap<>();
     private final Set<String> failingUpdateServicePids = ConcurrentHashMap.newKeySet();
     private final Set<String> rejectingUpdateServicePids = ConcurrentHashMap.newKeySet();
+    private final Set<String> failingDeleteServicePids = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean failingSnapshots = new AtomicBoolean();
     private final Map<String, AtomicInteger> failingLookupAfterCalls = new ConcurrentHashMap<>();
     private final AtomicInteger factoryInstanceCounter = new AtomicInteger();
@@ -183,6 +184,14 @@ final class IsolatedConfigurationService {
         return configuration != null && configuration.getProperties() != null;
     }
 
+    void trackComponent(final String pid) {
+        this.service.registerComponentConfiguration(pid, pid, null);
+    }
+
+    void failDeletesFor(final String servicePid) {
+        this.failingDeleteServicePids.add(servicePid);
+    }
+
     void rejectUpdatesFor(final String servicePid) {
         this.rejectingUpdateServicePids.add(servicePid);
     }
@@ -198,6 +207,7 @@ final class IsolatedConfigurationService {
     void clearFailures() {
         this.failingUpdateServicePids.clear();
         this.rejectingUpdateServicePids.clear();
+        this.failingDeleteServicePids.clear();
         this.failingSnapshots.set(false);
         this.failingLookupAfterCalls.clear();
     }
@@ -292,6 +302,10 @@ final class IsolatedConfigurationService {
             return null;
         }).when(configuration).update(any(Dictionary.class));
         doAnswer(invocation -> {
+            if (this.failingDeleteServicePids.contains(servicePid)) {
+                throw new IOException("Simulated ConfigurationAdmin delete failure for " + servicePid);
+            }
+
             this.configurations.remove(servicePid);
             return null;
         }).when(configuration).delete();

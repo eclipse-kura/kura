@@ -742,8 +742,8 @@ public class EntryClassUi extends Composite implements Context, ServicesUi.Liste
     }
 
     private void initDropdownMenu() {
-        final ClickHandler logoutHandler = e -> confirmIfUiDirty(() -> logout());
-        final ClickHandler changePasswordHandler = e -> confirmIfUiDirty(() -> changePassword());
+        final ClickHandler logoutHandler = e -> confirmIfUiDirty(this::logout);
+        final ClickHandler changePasswordHandler = e -> confirmIfUiDirty(this::changePassword);
 
         this.logout.addClickHandler(logoutHandler);
         this.headerLogout.addClickHandler(logoutHandler);
@@ -929,7 +929,7 @@ public class EntryClassUi extends Composite implements Context, ServicesUi.Liste
 
                                     @Override
                                     public void onSuccess(Void result) {
-                                        context.defer(2000, () -> fetchAvailableServices());
+                                        context.defer(2000, EntryClassUi.this::fetchAvailableServices);
                                     }
                                 }));
                     })));

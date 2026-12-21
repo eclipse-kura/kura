@@ -39,6 +39,7 @@ import javax.ws.rs.container.ContainerRequestContext;
 import javax.ws.rs.core.Context;
 import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
+import javax.ws.rs.core.SecurityContext;
 import javax.ws.rs.core.Response.Status;
 
 import org.eclipse.kura.KuraException;
@@ -226,7 +227,7 @@ public class ConfigurationRestService {
         }
 
         if (configs.isTakeSnapshot() && anyCreated.get()) {
-            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, () -> this.configurationService.snapshot());
+            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, this.configurationService::snapshot);
         }
 
         handler.checkStatus();
@@ -267,7 +268,7 @@ public class ConfigurationRestService {
         }
 
         if (request.isTakeSnapshot()) {
-            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, () -> this.configurationService.snapshot());
+            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, this.configurationService::snapshot);
         }
 
         handler.checkStatus();
@@ -686,7 +687,7 @@ public class ConfigurationRestService {
 
     private static Optional<Principal> getPrincipal(final ContainerRequestContext requestContext) {
         return Optional.ofNullable(requestContext).map(ContainerRequestContext::getSecurityContext)
-                .map(c -> c.getUserPrincipal());
+                .map(SecurityContext::getUserPrincipal);
     }
 
     private List<ComponentConfiguration> filterUserStore(final List<ComponentConfiguration> configs,

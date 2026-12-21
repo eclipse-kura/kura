@@ -93,7 +93,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     protected EventAdmin eventAdmin;
 
     private final ComponentRegistry registry = new ComponentRegistry();
-    private final MetatypeCatalog catalog = new MetatypeCatalog();
+    private final MetatypeCatalog catalog = new MetatypeCatalog(() -> this.ctx);
     private final ConfigurationAdminGateway configurations =
             new ConfigurationAdminGateway(() -> this.configurationAdmin, this.registry);
     private final ConfigurationUpdateChecker checker =
@@ -798,7 +798,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     Map<String, Object> getDefaultProperties(OCD ocd) {
-        return this.catalog.getDefaultProperties(ocd, this.ctx);
+        return this.catalog.getDefaultProperties(ocd);
     }
 
     void decryptConfigurationProperties(Map<String, Object> configProperties) {
@@ -987,7 +987,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     synchronized void validateConfigurations(final List<ComponentConfiguration> configs) throws KuraException {
         requireNonNullInputs(configs);
-        ConfigurationUpdate.checkAll(this.checker, this.registry, configs, this::getComponentConfigurationInternal);
+        newUpdate(configs).checkAll();
     }
 
     synchronized void validateConfigurationsIfStrict(final List<ComponentConfiguration> configs) throws KuraException {

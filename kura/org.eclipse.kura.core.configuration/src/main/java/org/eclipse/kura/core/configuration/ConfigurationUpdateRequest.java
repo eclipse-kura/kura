@@ -29,20 +29,6 @@ abstract sealed class ConfigurationUpdateRequest {
         this.requestedProperties = requestedProperties;
     }
 
-    static ConfigurationUpdateRequest of(
-            final ComponentRegistry registry,
-            final ComponentConfiguration request,
-            final Supplier<ComponentConfiguration> currentConfiguration) {
-        final String pid = request.getPid();
-        final Map<String, Object> properties = request.getConfigurationProperties();
-
-        if (registry.isTracked(pid)) {
-            return new ComponentUpdate(pid, properties, currentConfiguration);
-        }
-
-        return new NewFactoryInstance(pid, ConfigurationServiceImpl.getFactoryPid(properties), properties);
-    }
-
     String pid() {
         return this.pid;
     }
@@ -71,7 +57,7 @@ abstract sealed class ConfigurationUpdateRequest {
 
         private final Supplier<ComponentConfiguration> currentConfiguration;
 
-        private ComponentUpdate(
+        ComponentUpdate(
                 final String pid,
                 final Map<String, Object> requestedProperties,
                 final Supplier<ComponentConfiguration> currentConfiguration) {

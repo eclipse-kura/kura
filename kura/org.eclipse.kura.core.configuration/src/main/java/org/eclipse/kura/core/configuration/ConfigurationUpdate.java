@@ -147,8 +147,14 @@ final class ConfigurationUpdate {
     }
 
     private ConfigurationUpdateRequest newRequest(final ComponentConfiguration request) {
-        return ConfigurationUpdateRequest.of(
-                this.registry, request, () -> this.previousConfigurations.get(request.getPid()));
+        final String pid = request.getPid();
+        final Map<String, Object> properties = request.getConfigurationProperties();
+
+        if (this.registry.isTracked(pid)) {
+            return new ComponentUpdate(pid, properties, () -> this.previousConfigurations.get(pid));
+        }
+
+        return new NewFactoryInstance(pid, ConfigurationServiceImpl.getFactoryPid(properties), properties);
     }
 
     private void prepareSnapshotContent() throws KuraException {

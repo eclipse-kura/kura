@@ -103,12 +103,15 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final MetatypeCatalog catalog = new MetatypeCatalog(() -> this.ctx);
     private final ConfigurationAdminGateway configurations =
             new ConfigurationAdminGateway(() -> this.configurationAdmin, this.registry);
-    private final ConfigurationUpdateChecker checker =
-            new ConfigurationUpdateChecker(this, this.registry, this.catalog);
     private final ComponentKind configurableComponents =
             new ConfigurableComponentKind(this, this.registry, this.configurations);
-    private final ComponentKind selfConfiguringComponents = new SelfConfiguringComponentKind(this);
-    private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost());
+    private final ComponentKind selfConfiguringComponents =
+            new SelfConfiguringComponentKind(this, () -> this.bundleContext, this::validationPolicy);
+    private final ComponentKinds kinds =
+            new ComponentKinds(this.registry, this.configurableComponents, this.selfConfiguringComponents);
+    private final ConfigurationUpdateChecker checker = new ConfigurationUpdateChecker(
+            this, this.registry, this.catalog, this.kinds, () -> this.bundleContext, this::validationPolicy);
+    private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost(), () -> this.cryptoService);
 
     // ----------------------------------------------------------------
     //
@@ -166,14 +169,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     void setSnapshotWriter(final AtomicFileWriter snapshotWriter) {
         this.snapshotStore.setWriter(snapshotWriter);
-    }
-
-    BundleContext bundleContext() {
-        return this.bundleContext;
-    }
-
-    ComponentContext componentContext() {
-        return this.ctx;
     }
 
     // ----------------------------------------------------------------
@@ -265,7 +260,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final ComponentReference component = new ComponentReference(reference, this.configurations);
         final String kuraPid = component.kuraPid();
 
-        if (isSelfConfiguring(kuraPid)) {
+        if (this.registry.isSelfConfiguring(kuraPid)) {
             return;
         }
 
@@ -617,6 +612,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 this.configurations,
                 this.registry,
                 this.catalog,
+                this.kinds,
                 validationPolicy(),
                 loadSnapshotConfigsByPid(id));
 
@@ -1007,12 +1003,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return ValidationPolicy.of(isConfigurationValidationEnabled());
     }
 
-    ComponentKind kindOf(final String pid) {
-        return isSelfConfiguring(pid) ? this.selfConfiguringComponents : this.configurableComponents;
-    }
-
-    private boolean isSelfConfiguring(final String pid) {
-        return this.registry.isSelfConfiguring(pid);
+    private ComponentKind kindOf(final String pid) {
+        return this.kinds.of(pid);
     }
 
     private synchronized List<ComponentConfiguration> buildCurrentConfiguration() throws KuraException {
@@ -1158,11 +1150,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         @Override
         public int maxSnapshotCount() {
             return ConfigurationServiceImpl.this.systemService.getKuraSnapshotsCount();
-        }
-
-        @Override
-        public CryptoService cryptoService() {
-            return ConfigurationServiceImpl.this.cryptoService;
         }
 
         @Override

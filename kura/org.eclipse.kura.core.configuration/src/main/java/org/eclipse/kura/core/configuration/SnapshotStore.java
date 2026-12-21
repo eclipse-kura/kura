@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -48,8 +49,6 @@ final class SnapshotStore {
 
         int maxSnapshotCount();
 
-        CryptoService cryptoService();
-
         Set<Long> snapshotIds() throws KuraException;
 
         XmlComponentConfigurations readSnapshot(long id) throws KuraException;
@@ -65,10 +64,12 @@ final class SnapshotStore {
             Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
     private final Host host;
+    private final Supplier<CryptoService> cryptoService;
     private AtomicFileWriter writer = new AtomicFileWriter();
 
-    SnapshotStore(final Host host) {
+    SnapshotStore(final Host host, final Supplier<CryptoService> cryptoService) {
         this.host = host;
+        this.cryptoService = cryptoService;
     }
 
     void setWriter(final AtomicFileWriter writer) {
@@ -131,7 +132,7 @@ final class SnapshotStore {
         logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
         try {
             this.writer.write(fSnapshot.toPath(), out -> {
-                try (OutputStream encryptedStream = this.host.cryptoService().aesEncryptingStream(out)) {
+                try (OutputStream encryptedStream = this.cryptoService.get().aesEncryptingStream(out)) {
                     this.host.marshal(encryptedStream, conf);
                 }
             });
@@ -150,7 +151,7 @@ final class SnapshotStore {
         }
 
         try (InputStream fileStream = new FileInputStream(fSnapshot)) {
-            return unmarshalSnapshot(this.host.cryptoService().aesDecryptingStream(fileStream));
+            return unmarshalSnapshot(this.cryptoService.get().aesDecryptingStream(fileStream));
         } catch (FileNotFoundException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         } catch (IOException e) {
@@ -218,7 +219,7 @@ final class SnapshotStore {
                 xmlConfigs = this.host.unmarshal(in, XmlComponentConfigurations.class);
             }
 
-            ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.host.cryptoService());
+            ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.cryptoService.get());
 
             // Writes an encrypted snapshot with encrypted passwords.
             write(snapshot, xmlConfigs);

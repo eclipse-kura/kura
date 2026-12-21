@@ -1018,13 +1018,16 @@ public class DataServiceImpl implements DataService, DataTransportListener, Conf
             }
             DataServiceImpl.this.lock.lock();
             try {
-                if (!DataServiceImpl.this.notifyPending) {
-                    if (timeout == -1) {
-                        logger.debug("Suspending publishing thread indefinitely");
+                if (timeout == -1) {
+                    logger.debug("Suspending publishing thread indefinitely");
+                    while (!DataServiceImpl.this.notifyPending) {
                         DataServiceImpl.this.lockCondition.await();
-                    } else {
-                        logger.debug("Suspending publishing thread for {} nanoseconds", timeout);
-                        DataServiceImpl.this.lockCondition.await(timeout, timeUnit);
+                    }
+                } else {
+                    logger.debug("Suspending publishing thread for {} nanoseconds", timeout);
+                    long remainingNanos = timeUnit.toNanos(timeout);
+                    while (!DataServiceImpl.this.notifyPending && remainingNanos > 0) {
+                        remainingNanos = DataServiceImpl.this.lockCondition.awaitNanos(remainingNanos);
                     }
                 }
                 DataServiceImpl.this.notifyPending = false;

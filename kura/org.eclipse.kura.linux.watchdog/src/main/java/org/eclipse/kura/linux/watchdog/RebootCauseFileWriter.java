@@ -48,8 +48,7 @@ public class RebootCauseFileWriter {
             logger.warn("failed to determine reboot cause file parent directory", rebootCauseFileDir);
             return;
         }
-        rebootCauseFileDir.mkdirs();
-        if (!rebootCauseFileDir.isDirectory()) {
+        if (!rebootCauseFileDir.mkdirs() && !rebootCauseFileDir.isDirectory()) {
             logger.warn("failed to create reboot cause file parent directory", rebootCauseFileDir);
             return;
         }

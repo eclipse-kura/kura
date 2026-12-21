@@ -75,7 +75,7 @@ public final class ConfigurationUpdate {
         this.snapshotStore = snapshotStore;
 
         this.requests = mergeRepeatedComponents(requests);
-        this.currentConfigurations = this.service.getComponentConfigurationsInternal();
+        this.currentConfigurations = this.service.currentConfigurations();
         this.previousConfigurations = ComponentUtil.toMap(this.currentConfigurations);
     }
 
@@ -106,7 +106,9 @@ public final class ConfigurationUpdate {
     public void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
         final List<ConfigurationUpdateRequest> updates = checkAll();
 
-        prepareSnapshotContent();
+        if (takeSnapshot) {
+            prepareSnapshotContent();
+        }
 
         for (final ConfigurationUpdateRequest update : updates) {
             try {
@@ -130,7 +132,9 @@ public final class ConfigurationUpdate {
         final List<String> failedPids = new ArrayList<>();
         final List<Throwable> failures = new ArrayList<>();
 
-        prepareSnapshotContent();
+        if (takeSnapshot) {
+            prepareSnapshotContent();
+        }
 
         for (final ComponentConfiguration request : this.requests) {
             final ConfigurationUpdateRequest update = newRequest(request);
@@ -189,7 +193,7 @@ public final class ConfigurationUpdate {
         final Map<String, Object> properties = request.getConfigurationProperties();
 
         if (this.registry.isTracked(pid)) {
-            return new ComponentUpdate(pid, properties, () -> this.previousConfigurations.get(pid));
+            return new ComponentUpdate(pid, properties, this.previousConfigurations.get(pid));
         }
 
         return new NewFactoryInstance(pid, ConfigurationAdminGateway.getFactoryPid(properties), properties);
@@ -197,7 +201,7 @@ public final class ConfigurationUpdate {
 
     private void prepareSnapshotContent() throws KuraException {
         this.service
-                .buildCurrentConfiguration(this.currentConfigurations)
+                .snapshotContent(this.currentConfigurations)
                 .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
     }
 
@@ -248,7 +252,7 @@ public final class ConfigurationUpdate {
                 restoreStoredConfiguration(pid, previousProperties);
                 this.registry.trackPasswordPropertyNames(pid, previousPasswords);
             });
-            this.service.trackPasswordProperties(pid, update.propertiesToStore());
+            this.registry.trackPasswordProperties(pid, update.propertiesToStore());
             config.update(CollectionsUtil.mapToDictionary(update.propertiesToStore()));
             logger.info("Updating Configuration of ConfigurableComponent {} ... Done.", pid);
         } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
@@ -262,7 +266,7 @@ public final class ConfigurationUpdate {
 
         this.registry.requireNewPid(pid);
         logger.info("Creating configuration with pid: {} and factory pid: {}", pid, update.factoryPid());
-        this.service.createFactoryInstance(update.factoryPid(), pid, update.propertiesToStore());
+        this.service.createInstance(update.factoryPid(), pid, update.propertiesToStore());
         this.undoActions.add(() -> {
             removeCreatedFactoryConfiguration(pid);
 
@@ -307,6 +311,6 @@ public final class ConfigurationUpdate {
             logger.error("Failed to remove the configuration of component {}", pid, e);
         }
 
-        this.service.unregisterComponentConfiguration(pid);
+        this.service.unregister(pid);
     }
 }

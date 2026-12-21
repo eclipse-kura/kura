@@ -55,9 +55,9 @@ public final class SnapshotStore {
 
         XmlComponentConfigurations readSnapshot(long id) throws KuraException;
 
-        void marshal(OutputStream out, Object object) throws KuraException;
+        void encode(OutputStream out, Object object) throws KuraException;
 
-        <T> T unmarshal(InputStream input, Class<T> clazz) throws KuraException;
+        <T> T decode(InputStream input, Class<T> clazz) throws KuraException;
     }
 
     private static final Logger logger = LoggerFactory.getLogger(SnapshotStore.class);
@@ -78,7 +78,7 @@ public final class SnapshotStore {
         this.writer = writer;
     }
 
-    public TreeSet<Long> listIds() {
+    public SortedSet<Long> listIds() {
         // keeps the list of snapshots ordered
         TreeSet<Long> ids = new TreeSet<>();
         String configDir = this.host.snapshotsDirectory();
@@ -135,7 +135,7 @@ public final class SnapshotStore {
         try {
             this.writer.write(fSnapshot.toPath(), out -> {
                 try (OutputStream encryptedStream = this.cryptoService.get().aesEncryptingStream(out)) {
-                    this.host.marshal(encryptedStream, conf);
+                    this.host.encode(encryptedStream, conf);
                 }
             });
         } catch (IOException e) {
@@ -218,7 +218,7 @@ public final class SnapshotStore {
 
             final XmlComponentConfigurations xmlConfigs;
             try (InputStream in = new FileInputStream(fSnapshot)) {
-                xmlConfigs = this.host.unmarshal(in, XmlComponentConfigurations.class);
+                xmlConfigs = this.host.decode(in, XmlComponentConfigurations.class);
             }
 
             ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.cryptoService.get());
@@ -255,7 +255,7 @@ public final class SnapshotStore {
     void deleteOldSnapshots() {
         // get the current snapshots and compared with the maximum number we
         // need to keep
-        final TreeSet<Long> sids = listIds();
+        final TreeSet<Long> sids = new TreeSet<>(listIds());
 
         final int maxCount = Math.max(2, this.host.maxSnapshotCount());
 
@@ -336,7 +336,7 @@ public final class SnapshotStore {
 
     private XmlComponentConfigurations unmarshalSnapshot(final InputStream decryptedStream) throws KuraException {
         try {
-            return this.host.unmarshal(decryptedStream, XmlComponentConfigurations.class);
+            return this.host.decode(decryptedStream, XmlComponentConfigurations.class);
         } catch (KuraException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }

@@ -383,7 +383,7 @@ public class ComponentUtil {
         // keeping in mind the possible escape sequence "\,"
         String[] defaultValues = getDefaultValues(attrDef);
         if (defaultValues == null) {
-            return getEmptyDefaultValue(attrDef, ctx);
+            return getEmptyDefaultValue(attrDef);
         }
 
         Object[] objectValues = null;
@@ -412,7 +412,7 @@ public class ComponentUtil {
         return objectValues;
     }
 
-    private static Object getEmptyDefaultValue(AD attrDef, ComponentContext ctx) {
+    private static Object getEmptyDefaultValue(AD attrDef) {
         final Scalar type = attrDef.getType();
 
         if (!"".equals(attrDef.getDefault()) || (type != Scalar.STRING && type != Scalar.PASSWORD)) {

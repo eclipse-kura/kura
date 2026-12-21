@@ -164,7 +164,7 @@ public final class SnapshotRollback {
         final Map<String, Object> result = new HashMap<>(properties);
 
         if (ocd != null) {
-            this.service.mergeWithDefaults(ocd, result);
+            this.service.addMissingDefaults(ocd, result);
         }
 
         result.put(KURA_SERVICE_PID, pid);
@@ -190,7 +190,7 @@ public final class SnapshotRollback {
                 logger.info("Deleting factory configuration for component with pid {}...", pid);
                 configuration.delete();
                 iterator.remove();
-                this.service.unregisterComponentConfiguration(pid);
+                this.service.unregister(pid);
             } catch (final IOException | IllegalStateException e) {
                 logger.warn("Failed to delete configuration {}", pid, e);
                 this.failures.add(e);
@@ -246,7 +246,7 @@ public final class SnapshotRollback {
             final String pid, final Map<String, Object> result, final Configuration existingConfig) throws IOException {
         final String factoryPid = ConfigurationAdminGateway.getFactoryPid(result);
 
-        this.service.trackPasswordProperties(pid, result);
+        this.registry.trackPasswordProperties(pid, result);
 
         final Dictionary<String, Object> resultAsDictionary = CollectionsUtil.mapToDictionary(result);
 
@@ -272,7 +272,7 @@ public final class SnapshotRollback {
             logger.info("Updating configuration for pid {}", pid);
             target.update(resultAsDictionary);
             if (factoryPid != null) {
-                this.service.registerComponentConfiguration(pid, target.getPid(), factoryPid);
+                this.service.register(pid, target.getPid(), factoryPid);
             }
         } else {
             logger.info("No need to update configuration for pid {}", pid);
@@ -280,7 +280,7 @@ public final class SnapshotRollback {
     }
 
     private OCD getRegisteredOCD(final String pid) {
-        final OCD ocd = this.service.getOCDForPid(pid);
+        final OCD ocd = this.service.definitionOf(pid);
 
         if (ocd != null) {
             return ocd;
@@ -293,8 +293,7 @@ public final class SnapshotRollback {
 
     private ComponentConfiguration getSelfConfiguration(final String pid) {
         return this.selfConfigurations
-                .computeIfAbsent(
-                        pid, key -> Optional.ofNullable(this.service.getSelfConfiguringComponentConfiguration(key)))
+                .computeIfAbsent(pid, key -> Optional.ofNullable(this.service.selfConfigurationOf(key)))
                 .orElse(null);
     }
 }

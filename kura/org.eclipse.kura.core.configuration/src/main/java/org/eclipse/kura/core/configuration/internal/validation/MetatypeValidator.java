@@ -288,7 +288,7 @@ public final class MetatypeValidator {
         return expected == null || clazz == expected;
     }
 
-    static Class<?> getExpectedClass(final Scalar type) {
+    private static Class<?> getExpectedClass(final Scalar type) {
         if (type == null) {
             return null;
         }

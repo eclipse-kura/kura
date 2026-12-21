@@ -14,14 +14,12 @@
 package org.eclipse.kura.core.configuration.internal.update;
 
 import java.util.Map;
-import java.util.function.Supplier;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 
 public abstract sealed class ConfigurationUpdateRequest {
 
     private final String pid;
     private final Map<String, Object> requestedProperties;
-    private boolean verified;
     private Map<String, Object> propertiesToStore;
 
     private ConfigurationUpdateRequest(final String pid, final Map<String, Object> requestedProperties) {
@@ -39,34 +37,30 @@ public abstract sealed class ConfigurationUpdateRequest {
 
     void verified(final Map<String, Object> propertiesToStore) {
         this.propertiesToStore = propertiesToStore;
-        this.verified = true;
     }
 
     public Map<String, Object> propertiesToStore() {
-        requireVerified();
-        return this.propertiesToStore;
-    }
-
-    private void requireVerified() {
-        if (!this.verified) {
+        if (this.propertiesToStore == null) {
             throw new IllegalStateException("The configuration of component " + this.pid + " has not been verified");
         }
+
+        return this.propertiesToStore;
     }
 
     public static final class ComponentUpdate extends ConfigurationUpdateRequest {
 
-        private final Supplier<ComponentConfiguration> currentConfiguration;
+        private final ComponentConfiguration currentConfiguration;
 
         ComponentUpdate(
                 final String pid,
                 final Map<String, Object> requestedProperties,
-                final Supplier<ComponentConfiguration> currentConfiguration) {
+                final ComponentConfiguration currentConfiguration) {
             super(pid, requestedProperties);
             this.currentConfiguration = currentConfiguration;
         }
 
         ComponentConfiguration currentConfiguration() {
-            return this.currentConfiguration.get();
+            return this.currentConfiguration;
         }
     }
 

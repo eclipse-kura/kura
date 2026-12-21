@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
@@ -70,7 +71,6 @@ import org.eclipse.kura.system.SystemService;
 import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
-import org.osgi.framework.Constants;
 import org.osgi.framework.Filter;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceReference;
@@ -304,7 +304,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         try {
-            if (this.configurations.listByServicePid(servicePid) != null) {
+            if (this.configurations.listByServicePid(servicePid).length > 0) {
                 return false;
             }
         } catch (final IOException | InvalidSyntaxException e) {
@@ -510,7 +510,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
             logger.info("Updating newly created configuration for pid {}", pid);
 
-            trackPasswordProperties(pid, mergedProperties);
+            this.registry.trackPasswordProperties(pid, mergedProperties);
 
             storeNewFactoryInstance(servicePid, pid, factoryPid, CollectionsUtil.mapToDictionary(mergedProperties));
 
@@ -561,14 +561,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         try {
-            final Configuration[] allConfigurations = this.configurations.list(null);
-
-            if (allConfigurations == null) {
-                logger.warn("ConfigurationAdmin has no configurations");
-                return;
-            }
-
-            final Optional<Configuration> config = Arrays.stream(allConfigurations)
+            final Optional<Configuration> config = Arrays.stream(this.configurations.list(null))
                     .filter(c -> {
                         final Object kuraServicePid = c.getProperties().get(KURA_SERVICE_PID);
                         final String factoryPid = c.getFactoryPid();
@@ -704,18 +697,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private void checkStoredConfigurations(final String metatypePid, final Tocd ocd, final boolean isFactory) {
-        final String filter = "(" + (isFactory ? ConfigurationAdmin.SERVICE_FACTORYPID : Constants.SERVICE_PID) + "="
-                + metatypePid + ")";
         final Configuration[] storedConfigurations;
 
         try {
-            storedConfigurations = this.configurations.list(filter);
+            storedConfigurations = isFactory
+                    ? this.configurations.listByFactoryPid(metatypePid)
+                    : this.configurations.listByServicePid(metatypePid);
         } catch (final IOException | InvalidSyntaxException e) {
             logger.warn("Cannot check the stored configurations of {} against its updated metatype", metatypePid, e);
-            return;
-        }
-
-        if (storedConfigurations == null) {
             return;
         }
 
@@ -867,10 +856,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     List<ComponentConfiguration> getComponentConfigurationsInternal() throws KuraException {
-        return readConfigurations(this.registry.trackedPidsCopy());
+        return readConfigurations(this.registry.trackedPids());
     }
 
-    private List<ComponentConfiguration> readConfigurations(final List<String> pids) throws KuraException {
+    private List<ComponentConfiguration> readConfigurations(final Collection<String> pids) throws KuraException {
         final Map<Boolean, List<String>> bySelfConfiguring =
                 pids.stream().collect(Collectors.partitioningBy(this.registry::isSelfConfiguring));
         final List<ComponentConfiguration> configs = new ArrayList<>();
@@ -915,9 +904,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 props.putAll(CollectionsUtil.dictionaryToMap(storedProperties, ocd));
             }
 
-            if (!props.containsKey(ConfigurationService.KURA_SERVICE_PID)) {
-                props.put(ConfigurationService.KURA_SERVICE_PID, pid);
-            }
+            props.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
 
             // merge the current properties, if any, with the defaults from metatype
             mergeWithDefaults(ocd, props);
@@ -991,11 +978,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             Configuration cfg = this.configurations.get(pid);
 
             // set kura.service.pid if missing
-            if (!props.containsKey(ConfigurationService.KURA_SERVICE_PID)) {
-                props.put(ConfigurationService.KURA_SERVICE_PID, pid);
-            }
+            props.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
 
-            trackPasswordProperties(pid, props);
+            this.registry.trackPasswordProperties(pid, props);
 
             // push it to the ConfigAdmin
             cfg.update(CollectionsUtil.mapToDictionary(props));
@@ -1064,14 +1049,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             ocd = this.catalog.get(pid);
         }
         return ocd;
-    }
-
-    void trackPasswordProperties(String pid, Map<String, Object> properties) {
-        this.registry.trackPasswordProperties(pid, properties);
-    }
-
-    Set<String> getPasswordPropertiesForPid(String pid) {
-        return this.registry.passwordPropertiesOf(pid);
     }
 
     @Override
@@ -1181,12 +1158,12 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         @Override
-        public void marshal(final OutputStream out, final Object object) throws KuraException {
+        public void encode(final OutputStream out, final Object object) throws KuraException {
             ConfigurationServiceImpl.this.marshal(out, object);
         }
 
         @Override
-        public <T> T unmarshal(final InputStream input, final Class<T> clazz) throws KuraException {
+        public <T> T decode(final InputStream input, final Class<T> clazz) throws KuraException {
             return ConfigurationServiceImpl.this.unmarshal(input, clazz);
         }
     }
@@ -1194,65 +1171,54 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final class ServiceContext implements ConfigurationServiceContext {
 
         @Override
-        public Tocd getOCDForPid(final String pid) {
+        public Tocd definitionOf(final String pid) {
             return ConfigurationServiceImpl.this.getOCDForPid(pid);
         }
 
         @Override
-        public ComponentConfiguration getSelfConfiguringComponentConfiguration(final String pid) {
+        public ComponentConfiguration selfConfigurationOf(final String pid) {
             return ConfigurationServiceImpl.this.getSelfConfiguringComponentConfiguration(pid);
         }
 
         @Override
-        public List<ComponentConfiguration> getComponentConfigurationsInternal() throws KuraException {
+        public List<ComponentConfiguration> currentConfigurations() throws KuraException {
             return ConfigurationServiceImpl.this.getComponentConfigurationsInternal();
         }
 
         @Override
-        public List<ComponentConfiguration> buildCurrentConfiguration(
-                final List<ComponentConfiguration> componentConfigurations) throws KuraException {
+        public List<ComponentConfiguration> snapshotContent(final List<ComponentConfiguration> componentConfigurations)
+                throws KuraException {
             return ConfigurationServiceImpl.this.buildCurrentConfiguration(componentConfigurations);
         }
 
         @Override
-        public Map<String, Object> getDefaultProperties(final OCD ocd) {
+        public Map<String, Object> defaultsOf(final OCD ocd) {
             return ConfigurationServiceImpl.this.getDefaultProperties(ocd);
         }
 
         @Override
-        public boolean mergeWithDefaults(final OCD ocd, final Map<String, Object> properties) {
+        public boolean addMissingDefaults(final OCD ocd, final Map<String, Object> properties) {
             return ConfigurationServiceImpl.this.mergeWithDefaults(ocd, properties);
         }
 
         @Override
-        public Map<String, Object> mergeWithFactoryDefaults(
-                final String factoryPid, final Map<String, Object> properties) {
+        public Map<String, Object> withFactoryDefaults(final String factoryPid, final Map<String, Object> properties) {
             return ConfigurationServiceImpl.this.mergeWithFactoryDefaults(factoryPid, properties);
         }
 
         @Override
-        public void registerComponentConfiguration(final String pid, final String servicePid, final String factoryPid) {
+        public void register(final String pid, final String servicePid, final String factoryPid) {
             ConfigurationServiceImpl.this.registerComponentConfiguration(pid, servicePid, factoryPid);
         }
 
         @Override
-        public void unregisterComponentConfiguration(final String pid) {
+        public void unregister(final String pid) {
             ConfigurationServiceImpl.this.unregisterComponentConfiguration(pid);
         }
 
         @Override
-        public void trackPasswordProperties(final String pid, final Map<String, Object> properties) {
-            ConfigurationServiceImpl.this.trackPasswordProperties(pid, properties);
-        }
-
-        @Override
-        public Set<String> getPasswordPropertiesForPid(final String pid) {
-            return ConfigurationServiceImpl.this.getPasswordPropertiesForPid(pid);
-        }
-
-        @Override
-        public void createFactoryInstance(
-                final String factoryPid, final String pid, final Map<String, Object> properties) throws KuraException {
+        public void createInstance(final String factoryPid, final String pid, final Map<String, Object> properties)
+                throws KuraException {
             ConfigurationServiceImpl.this.createFactoryInstance(factoryPid, pid, properties);
         }
     }

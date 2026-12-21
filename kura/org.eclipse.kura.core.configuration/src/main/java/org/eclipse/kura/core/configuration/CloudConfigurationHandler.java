@@ -15,10 +15,8 @@ package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.cloudconnection.request.RequestHandlerMessageConstants.ARGS_KEY;
 
-import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -412,7 +410,7 @@ public class CloudConfigurationHandler implements RequestHandler {
         try {
             validateConfigurations(pid, xmlConfigs);
         } catch (final KuraConfigurationUpdateException e) {
-            throw isStorageFailure(e) ? e : new KuraException(KuraErrorCode.BAD_REQUEST, e, e.getMessage());
+            throw new KuraException(KuraErrorCode.BAD_REQUEST, e, e.getMessage());
         }
 
         this.executor.schedule(
@@ -421,13 +419,6 @@ public class CloudConfigurationHandler implements RequestHandler {
                 TimeUnit.MILLISECONDS);
 
         return new KuraResponsePayload(KuraResponsePayload.RESPONSE_CODE_OK);
-    }
-
-    private static boolean isStorageFailure(final KuraConfigurationUpdateException e) {
-        final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
-        failures.add(e.getCause());
-
-        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException);
     }
 
     private void validateConfigurations(final String pid, final XmlComponentConfigurations xmlConfigs)
@@ -440,7 +431,7 @@ public class CloudConfigurationHandler implements RequestHandler {
 
         service.validateConfigurationsIfStrict(configs.stream()
                 .filter(config -> pid == null || config != null && pid.equals(config.getPid()))
-                .collect(Collectors.toList()));
+                .toList());
     }
 
     private KuraPayload doExecRollback(List<String> resources) throws KuraException {

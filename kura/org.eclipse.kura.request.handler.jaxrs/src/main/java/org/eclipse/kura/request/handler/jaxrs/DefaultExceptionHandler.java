@@ -72,16 +72,13 @@ public class DefaultExceptionHandler {
     }
 
     private static boolean isConfigurationRejection(final KuraException e) {
-        switch (e.getCode()) {
-            case CONFIGURATION_ATTRIBUTE_INVALID:
-            case CONFIGURATION_ATTRIBUTE_UNDEFINED:
-            case CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING:
-                return true;
-            case CONFIGURATION_UPDATE_REJECTED:
-                return !isCausedByAnInternalFailure(e);
-            default:
-                return false;
-        }
+        return switch (e.getCode()) {
+            case CONFIGURATION_ATTRIBUTE_INVALID,
+                    CONFIGURATION_ATTRIBUTE_UNDEFINED,
+                    CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING -> true;
+            case CONFIGURATION_UPDATE_REJECTED -> !isCausedByAnInternalFailure(e);
+            default -> false;
+        };
     }
 
     private static boolean isCausedByAnInternalFailure(final KuraException e) {

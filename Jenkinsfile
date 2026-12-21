@@ -101,7 +101,7 @@ node {
                     sh 'target/allure/cli/bin/allure generate --clean --config target/allure/allurerc.json --output target/allure/allure-report target/allure/run-info $(find kura test -type d -path "*/target/allure-results")'
                 }
 
-                archiveArtifacts artifacts: 'target/allure/allure-report/index.html', allowEmptyArchive: false
+                archiveArtifacts artifacts: 'target/allure/allure-report/awesome/index.html', allowEmptyArchive: false
             }
         }
     }

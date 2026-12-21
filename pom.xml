@@ -74,7 +74,6 @@
         <kura.addons.url>https://artifactory.dev.everyware.io/artifactory/kura-addons</kura.addons.url>
 
         <!-- Build plugin versions -->
-        <allure-maven.version>3.2.0</allure-maven.version>
         <bnd.version>7.3.0</bnd.version>
         <bnd.baseline.continueOnError>false</bnd.baseline.continueOnError>
         <build-helper-maven-plugin.version>3.6.0</build-helper-maven-plugin.version>
@@ -370,15 +369,6 @@
                     <groupId>org.xolstice.maven.plugins</groupId>
                     <artifactId>protobuf-maven-plugin</artifactId>
                     <version>${protobuf-maven-plugin.version}</version>
-                </plugin>
-                <!-- Allure report of the tests, e.g. `mvn io.qameta.allure:allure-maven:aggregate` after
-                     `mvn install`: it reads the target/allure-results of every module and writes the report to
-                     target/site/allure-maven-plugin. Use the full coordinates: the `allure:` prefix is not
-                     resolvable from the root, because the bom module has no parent -->
-                <plugin>
-                    <groupId>io.qameta.allure</groupId>
-                    <artifactId>allure-maven</artifactId>
-                    <version>${allure-maven.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>com.diffplug.spotless</groupId>

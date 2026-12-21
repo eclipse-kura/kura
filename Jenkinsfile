@@ -97,7 +97,7 @@ node {
                 withMaven(jdk: 'temurin-jdk21-latest', maven: 'apache-maven-3.9.9', publisherStrategy: 'EXPLICIT') {
                     // Maven is used only to install Node.js and the Allure 3 CLI, which generates the report from the
                     // results of the unit tests (kura/**) and of the OSGi integration tests (test/*)
-                    sh "mvn -B -ntp -N io.qameta.allure:allure-maven:install -Dallure.install.directory=target/allure/cli"
+                    sh "mvn -B -ntp -N io.qameta.allure:allure-maven:3.2.0:install -Dallure.install.directory=target/allure/cli"
                     sh 'target/allure/cli/bin/allure generate --clean --config target/allure/allurerc.json --output target/allure/allure-report target/allure/run-info $(find kura test -type d -path "*/target/allure-results")'
                 }
 

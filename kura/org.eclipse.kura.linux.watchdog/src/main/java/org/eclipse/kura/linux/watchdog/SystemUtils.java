@@ -77,14 +77,18 @@ public final class SystemUtils {
 
         final String resolvedCommand = String.join(" ", commandLine);
         if (status.isTimedout()) {
-            logger.warn("Command '{}' did not complete within {} s. stdout: '{}', stderr: '{}'", resolvedCommand,
-                    timeoutSec, toLoggableOutput(stdout), toLoggableOutput(stderr));
+            if (logger.isWarnEnabled()) {
+                logger.warn("Command '{}' did not complete within {} s. stdout: '{}', stderr: '{}'", resolvedCommand,
+                        timeoutSec, toLoggableOutput(stdout), toLoggableOutput(stderr));
+            }
             throw new KuraException(KuraErrorCode.TIMED_OUT);
         }
 
         final int exitCode = status.getExitStatus().getExitCode();
-        logger.info("Command '{}' exited with code {}. stdout: '{}', stderr: '{}'", resolvedCommand, exitCode,
-                toLoggableOutput(stdout), toLoggableOutput(stderr));
+        if (logger.isInfoEnabled()) {
+            logger.info("Command '{}' exited with code {}. stdout: '{}', stderr: '{}'", resolvedCommand, exitCode,
+                    toLoggableOutput(stdout), toLoggableOutput(stderr));
+        }
         if (exitCode != 0) {
             throw new KuraException(KuraErrorCode.OS_COMMAND_ERROR, resolvedCommand, exitCode);
         }

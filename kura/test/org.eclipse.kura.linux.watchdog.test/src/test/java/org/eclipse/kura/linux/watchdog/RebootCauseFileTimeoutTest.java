@@ -79,7 +79,7 @@ public class RebootCauseFileTimeoutTest {
 
     private void whenRebootCauseIsWrittenWithin(final Duration timeout) {
         final long start = System.nanoTime();
-        this.rebootCauseFileWriter.writeRebootCause(CAUSE, Instant.now(), timeout);
+        this.rebootCauseFileWriter.writeRebootCauseWithin(CAUSE, Instant.now(), timeout);
         this.elapsed = Duration.ofNanos(System.nanoTime() - start);
     }
 

@@ -40,6 +40,12 @@ enum ValidationPolicy {
         }
 
         @Override
+        void checkComponentWithoutDefinition(final String pid) throws KuraException {
+            logger.error("Configuration of component {} rejected: no definition is available to validate it", pid);
+            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
+        }
+
+        @Override
         void reportStoredMismatch(final String pid, final List<KuraException> violations) {
             for (final KuraException violation : violations) {
                 logger.error(STORED_MISMATCH_MESSAGE, pid, violation.getMessage());
@@ -67,6 +73,13 @@ enum ValidationPolicy {
         }
 
         @Override
+        void checkComponentWithoutDefinition(final String pid) {
+            logger.warn(
+                    "Configuration of component {} restored although no definition is available to validate it (validation is disabled)",
+                    pid);
+        }
+
+        @Override
         void reportStoredMismatch(final String pid, final List<KuraException> violations) {
             for (final KuraException violation : violations) {
                 logger.warn(STORED_MISMATCH_MESSAGE, pid, violation.getMessage());
@@ -86,6 +99,8 @@ enum ValidationPolicy {
     abstract void checkValues(String pid, List<KuraException> violations) throws KuraException;
 
     abstract void checkUntrackedComponent(String pid) throws KuraException;
+
+    abstract void checkComponentWithoutDefinition(String pid) throws KuraException;
 
     abstract void reportStoredMismatch(String pid, List<KuraException> violations);
 }

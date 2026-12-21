@@ -114,6 +114,11 @@ final class SnapshotRollback {
 
         final OCD ocd = factoryPid != null ? this.catalog.get(factoryPid) : getRegisteredOCD(pid);
 
+        if (ocd == null && factoryPid == null && this.registry.isSelfConfiguring(pid)) {
+            this.policy.checkComponentWithoutDefinition(pid);
+            return;
+        }
+
         MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, properties);
 
         final Map<String, Object> checkedProperties =

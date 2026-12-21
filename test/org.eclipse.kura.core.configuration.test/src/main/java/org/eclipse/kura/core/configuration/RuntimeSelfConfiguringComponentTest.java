@@ -178,8 +178,21 @@ public class RuntimeSelfConfiguringComponentTest {
     }
 
     @Test
-    public void rollbackOfAComponentWithoutADefinitionIsApplied() throws Throwable {
+    public void rollbackOfAComponentWithoutADefinitionIsRejected() throws Throwable {
         givenServiceTracking();
+        givenComponentAddedAtRuntime(null);
+        givenTargetSnapshotHolding(7);
+
+        whenRolledBack();
+
+        thenTheUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenNothingIsStored();
+    }
+
+    @Test
+    public void rollbackOfAComponentWithoutADefinitionIsAppliedWithValidationDisabled() throws Throwable {
+        givenServiceTracking();
+        givenValidationDisabled();
         givenComponentAddedAtRuntime(null);
         givenTargetSnapshotHolding(7);
 

@@ -17,7 +17,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import org.eclipse.kura.system.SystemAdminService;
-import org.eclipse.kura.test.annotation.TestTarget;
 import org.junit.Assume;
 import org.junit.Test;
 
@@ -29,13 +28,11 @@ public class SystemAdminServiceTest {
         sysAdminService = sas;
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testServiceExists() {
         assertNotNull(sysAdminService);
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetUptime() {
         // uptime is read from /proc, not available on Windows

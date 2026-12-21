@@ -26,7 +26,6 @@ import org.eclipse.kura.cloudconnection.CloudEndpoint;
 import org.eclipse.kura.core.inventory.InventoryHandlerV1;
 import org.eclipse.kura.data.DataService;
 import org.eclipse.kura.message.KuraResponsePayload;
-import org.eclipse.kura.test.annotation.TestTarget;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
@@ -105,7 +104,6 @@ public class InventoryHandlerTest {
         dependencyLatch.countDown();
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetPackages() throws Exception {
         StringBuilder sb = init();
@@ -120,7 +118,6 @@ public class InventoryHandlerTest {
                         "{\"deploymentPackages\":[{\"name\":\"org.eclipse.kura.test.helloworld\",\"version\":\"1.0.0\",\"bundles\":[{\"name\":\"org.eclipse.kura.test.helloworld\",\"version\":\"1.0.0.201407161421\""));
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetBundles() throws Exception {
         StringBuilder sb = init();
@@ -133,7 +130,6 @@ public class InventoryHandlerTest {
         assertTrue(body.contains("{\"name\":\"org.eclipse.kura.test.helloworld\",\"version\":\"1.0.0.201407161421\""));
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetInventory() throws Exception {
         StringBuilder sb = init();
@@ -149,7 +145,6 @@ public class InventoryHandlerTest {
                         "{\"name\":\"org.eclipse.kura.test.helloworld\",\"version\":\"1.0.0.201407161421\",\"type\":\"BUNDLE\"},{\"name\":\"org.eclipse.kura.test.helloworld\",\"version\":\"1.0.0\",\"type\":\"DP\"}"));
     }
 
-    @TestTarget(targetPlatforms = {TestTarget.PLATFORM_ALL})
     @Test
     public void testGetSystemPackages() throws Exception {
         // system packages are listed through the Linux package managers, not available

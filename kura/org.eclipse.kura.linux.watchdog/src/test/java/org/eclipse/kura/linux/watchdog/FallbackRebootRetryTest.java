@@ -14,13 +14,18 @@
 package org.eclipse.kura.linux.watchdog;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.mock;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.watchdog.WatchdogState;
 import org.junit.Rule;
 import org.junit.Test;
@@ -36,6 +41,7 @@ public class FallbackRebootRetryTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     private TestFallbackBackend backend;
+    private String firstRebootCause;
 
     @Test
     public void acceptedRebootIsRequestedOnlyOnce() throws Exception {
@@ -91,6 +97,36 @@ public class FallbackRebootRetryTest {
     }
 
     @Test
+    public void retryKeepsTheRebootCauseOfTheFirstRequest() throws Exception {
+        givenBackend();
+        givenBackendIsConfigured();
+        givenRebootRetryInterval(SHORT_PERIOD_MS);
+        givenRebootsFailing(Integer.MAX_VALUE);
+        givenRebootCauseOfTheFirstRequest();
+
+        whenRetryIntervalElapses();
+        whenBackendIsTickedWithFailedComponent();
+
+        thenRebootsRequested(2);
+        thenRebootCauseIsTheOneOfTheFirstRequest();
+    }
+
+    @Test
+    public void retryWritesTheRebootCauseAgainWhenItIsMissing() throws Exception {
+        givenBackend();
+        givenBackendIsConfigured();
+        givenRebootRetryInterval(SHORT_PERIOD_MS);
+        givenRebootsFailing(Integer.MAX_VALUE);
+        givenRebootCauseOfTheFirstRequest();
+        givenRebootCauseFileIsMissing();
+
+        whenRetryIntervalElapses();
+        whenBackendIsTickedWithFailedComponent();
+
+        thenRebootCauseIsTheOneOfTheFirstRequest();
+    }
+
+    @Test
     public void acceptedRetryStopsFurtherRequests() throws Exception {
         givenBackend();
         givenBackendIsConfigured();
@@ -127,6 +163,15 @@ public class FallbackRebootRetryTest {
         this.backend.failingReboots = failingReboots;
     }
 
+    private void givenRebootCauseOfTheFirstRequest() throws Exception {
+        whenBackendIsTickedWithFailedComponent();
+        this.firstRebootCause = Files.readString(rebootCauseFile());
+    }
+
+    private void givenRebootCauseFileIsMissing() throws IOException {
+        Files.delete(rebootCauseFile());
+    }
+
     private void whenBackendIsTickedWithFailedComponent() throws Exception {
         this.backend.onTick(Optional.of(FAILED_COMPONENT));
     }
@@ -139,6 +184,14 @@ public class FallbackRebootRetryTest {
         assertEquals(expectedRequests, this.backend.rebootRequests);
     }
 
+    private void thenRebootCauseIsTheOneOfTheFirstRequest() throws IOException {
+        assertEquals(this.firstRebootCause, Files.readString(rebootCauseFile()));
+    }
+
+    private Path rebootCauseFile() {
+        return this.temporaryFolder.getRoot().toPath().resolve("reboot-cause");
+    }
+
     private void thenStatusIs(WatchdogState expectedState) {
         assertEquals(expectedState, this.backend.getStatus().getState());
     }
@@ -148,6 +201,10 @@ public class FallbackRebootRetryTest {
         private long rebootRetryIntervalMs = LONG_PERIOD_MS;
         private int failingReboots;
         private int rebootRequests;
+
+        TestFallbackBackend() {
+            super(mock(CommandExecutorService.class));
+        }
 
         @Override
         protected void rebootSystem() throws KuraException {

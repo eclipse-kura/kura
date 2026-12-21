@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.kura.configuration.ConfigurableComponent;
+import org.eclipse.kura.executor.CommandExecutorService;
+import org.eclipse.kura.executor.PrivilegedExecutorService;
 import org.eclipse.kura.linux.watchdog.WatchdogServiceOptions.WatchdogMode;
 import org.eclipse.kura.watchdog.CriticalComponent;
 import org.eclipse.kura.watchdog.WatchdogService;
@@ -38,6 +40,7 @@ import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.ConfigurationPolicy;
 import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Modified;
+import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.metatype.annotations.Designate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,6 +79,22 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private WatchdogServiceOptions options;
     private final Map<WatchdogMode, WatchdogBackend> backends = new EnumMap<>(WatchdogMode.class);
     private final AtomicReference<Optional<WatchdogBackend>> activeBackend = new AtomicReference<>(Optional.empty());
+
+    private CommandExecutorService executorService;
+
+    @Reference(
+            name = "PrivilegedExecutorService",
+            service = PrivilegedExecutorService.class,
+            unbind = "unsetExecutorService")
+    public void setExecutorService(final CommandExecutorService executorService) {
+        this.executorService = executorService;
+    }
+
+    public void unsetExecutorService(final CommandExecutorService executorService) {
+        if (this.executorService != null && this.executorService.equals(executorService)) {
+            this.executorService = null;
+        }
+    }
 
     @Activate
     protected void activate(Map<String, Object> properties) {
@@ -157,17 +176,36 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     private Optional<WatchdogServiceOptions> getAcceptedOptions(final WatchdogServiceOptions newOptions) {
         final int pingInterval = newOptions.getPingInterval();
-        if (pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS) {
+        final int rebootGracePeriod = newOptions.getRebootGracePeriod();
+        final boolean pingIntervalValid =
+                pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS;
+        final boolean rebootGracePeriodValid = rebootGracePeriod >= WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS
+                && rebootGracePeriod <= WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS;
+
+        if (pingIntervalValid && rebootGracePeriodValid) {
             return Optional.of(newOptions);
         }
 
         if (this.options != null) {
-            logRejectedPingInterval(pingInterval);
+            if (!pingIntervalValid) {
+                logRejectedPingInterval(pingInterval);
+            }
+            if (!rebootGracePeriodValid) {
+                logRejectedRebootGracePeriod(rebootGracePeriod);
+            }
             return Optional.empty();
         }
 
-        logDefaultPingIntervalUsed(pingInterval);
-        return Optional.of(newOptions.withDefaultPingInterval());
+        WatchdogServiceOptions acceptedOptions = newOptions;
+        if (!pingIntervalValid) {
+            logDefaultPingIntervalUsed(pingInterval);
+            acceptedOptions = acceptedOptions.withDefaultPingInterval();
+        }
+        if (!rebootGracePeriodValid) {
+            logDefaultRebootGracePeriodUsed(rebootGracePeriod);
+            acceptedOptions = acceptedOptions.withDefaultRebootGracePeriod();
+        }
+        return Optional.of(acceptedOptions);
     }
 
     protected int getMinPingInterval() {
@@ -191,6 +229,25 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                 getMinPingInterval(),
                 WatchdogServiceOptions.MAX_PING_INTERVAL_MS,
                 WatchdogServiceOptions.DEFAULT_PING_INTERVAL_MS);
+    }
+
+    protected void logRejectedRebootGracePeriod(final int rebootGracePeriod) {
+        logger.error(
+                "Watchdog configuration rejected: the reboot grace period of {} ms is outside the allowed range of {} to"
+                        + " {} ms. Keeping the previous configuration",
+                rebootGracePeriod,
+                WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS);
+    }
+
+    protected void logDefaultRebootGracePeriodUsed(final int rebootGracePeriod) {
+        logger.error(
+                "The watchdog reboot grace period of {} ms is outside the allowed range of {} to {} ms and there is no"
+                        + " previous configuration. Using the default reboot grace period of {} ms",
+                rebootGracePeriod,
+                WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.DEFAULT_REBOOT_GRACE_PERIOD_MS);
     }
 
     @Deactivate
@@ -218,7 +275,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     protected WatchdogBackend createBackend(final WatchdogMode mode) {
-        return mode.newBackend();
+        return mode.newBackend(this.executorService);
     }
 
     @SuppressWarnings("java:S1181")

@@ -24,7 +24,7 @@ public class WatchdogServiceOptions {
     public static final int MAX_PING_INTERVAL_MS = 60000;
     public static final int DEFAULT_REBOOT_GRACE_PERIOD_MS = 300000;
     public static final int MIN_REBOOT_GRACE_PERIOD_MS = 0;
-    public static final int MAX_REBOOT_GRACE_PERIOD_MS = 300000;
+    public static final int MAX_REBOOT_GRACE_PERIOD_MS = 600000;
 
     private static final ConfigurationProperty<Boolean> PROPERTY_ENABLED = new ConfigurationProperty<>("enabled",
             false);

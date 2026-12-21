@@ -20,9 +20,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.eclipse.kura.KuraErrorCode;
+import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 final class ComponentRegistry {
+
+    private static final Logger logger = LoggerFactory.getLogger(ComponentRegistry.class);
 
     private final Set<String> allActivatedPids = new HashSet<>();
     private final Set<String> activatedSelfConfigComponents = new HashSet<>();
@@ -52,6 +58,17 @@ final class ComponentRegistry {
 
     boolean hasServicePid(final String pid) {
         return this.servicePidByPid.containsKey(pid);
+    }
+
+    void requireNewPid(final String pid) throws KuraException {
+        if (pid == null) {
+            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid cannot be null");
+        }
+
+        if (hasServicePid(pid)) {
+            logger.error("Configuration of component {} rejected: an instance with the same pid already exists", pid);
+            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid " + pid + " already exists");
+        }
     }
 
     String servicePidOf(final String pid) {

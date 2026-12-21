@@ -28,6 +28,13 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.metatype.OCD;
+import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
+import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
+import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
+import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotRollback;
+import org.eclipse.kura.core.configuration.internal.validation.MetatypeCatalog;
+import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
@@ -351,7 +358,7 @@ public class PasswordTypePreservationTest {
 
     private SnapshotRollback newSnapshotRollback() throws NoSuchFieldException {
         return new SnapshotRollback(
-                this.configurationService,
+                (ConfigurationServiceContext) TestUtil.getFieldValue(this.configurationService, "context"),
                 (ConfigurationAdminGateway) TestUtil.getFieldValue(this.configurationService, "configurations"),
                 (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
                 (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),

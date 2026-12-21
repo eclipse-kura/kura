@@ -413,7 +413,7 @@ public class ComponentUtil {
             return type == Scalar.STRING ? new String[0] : new Password[0];
         }
 
-        return getObjectValue(type, new String[] { "" }, ctx)[0];
+        return type == Scalar.STRING ? "" : new Password("");
     }
 
     private static Object[] getObjectValue(Scalar type, String[] defaultValues, ComponentContext ctx) {

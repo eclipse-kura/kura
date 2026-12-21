@@ -19,6 +19,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
@@ -36,10 +38,11 @@ import org.osgi.service.component.ComponentContext;
 public class EmptyMetatypeDefaultTest {
 
     private static final String ATTRIBUTE = "attribute";
-    private static final String ENCRYPTED_EMPTY_PASSWORD = "encrypted-empty-password";
+    private static final String ENCRYPTED_PASSWORD = "encrypted-password";
 
     private final Tocd ocd = new Tocd();
     private ComponentContext componentContext;
+    private CryptoService cryptoService;
     private Map<String, Object> defaults;
 
     @Test
@@ -52,13 +55,35 @@ public class EmptyMetatypeDefaultTest {
     }
 
     @Test
-    public void emptyDefaultOfAPasswordIsStoredAsAnEncryptedEmptyPassword() throws KuraException {
+    public void emptyDefaultOfAPasswordIsStoredAsAnEmptyPasswordWithoutEncryptingIt() throws KuraException {
         givenCryptoService();
         givenAttribute(Tscalar.PASSWORD, 0, "");
 
         whenTheDefaultsAreComputed();
 
-        thenTheDefaultIsThePassword(ENCRYPTED_EMPTY_PASSWORD);
+        thenTheDefaultIsThePassword("");
+        thenNothingWasEncrypted();
+    }
+
+    @Test
+    public void emptyDefaultOfAMultiValuedPasswordIsStoredAsAnEmptyArray() throws KuraException {
+        givenCryptoService();
+        givenAttribute(Tscalar.PASSWORD, 3, "");
+
+        whenTheDefaultsAreComputed();
+
+        thenTheDefaultIsAnEmptyPasswordArray();
+        thenNothingWasEncrypted();
+    }
+
+    @Test
+    public void nonEmptyDefaultOfAPasswordIsStoredEncrypted() throws KuraException {
+        givenCryptoService();
+        givenAttribute(Tscalar.PASSWORD, 0, "secret");
+
+        whenTheDefaultsAreComputed();
+
+        thenTheDefaultIsThePassword(ENCRYPTED_PASSWORD);
     }
 
     @Test
@@ -110,13 +135,13 @@ public class EmptyMetatypeDefaultTest {
 
     @SuppressWarnings("unchecked")
     private void givenCryptoService() throws KuraException {
-        final CryptoService cryptoService = mock(CryptoService.class);
-        when(cryptoService.encryptAes(any(char[].class))).thenReturn(ENCRYPTED_EMPTY_PASSWORD.toCharArray());
+        this.cryptoService = mock(CryptoService.class);
+        when(this.cryptoService.encryptAes(any(char[].class))).thenReturn(ENCRYPTED_PASSWORD.toCharArray());
 
         final ServiceReference<CryptoService> reference = mock(ServiceReference.class);
         final BundleContext bundleContext = mock(BundleContext.class);
         when(bundleContext.getServiceReference(CryptoService.class)).thenReturn(reference);
-        when(bundleContext.getService(reference)).thenReturn(cryptoService);
+        when(bundleContext.getService(reference)).thenReturn(this.cryptoService);
 
         this.componentContext = mock(ComponentContext.class);
         when(this.componentContext.getBundleContext()).thenReturn(bundleContext);
@@ -134,6 +159,14 @@ public class EmptyMetatypeDefaultTest {
     private void thenTheDefaultIsThePassword(final String expected) {
         assertTrue(this.defaults.get(ATTRIBUTE) instanceof Password);
         assertArrayEquals(expected.toCharArray(), ((Password) this.defaults.get(ATTRIBUTE)).getPassword());
+    }
+
+    private void thenTheDefaultIsAnEmptyPasswordArray() {
+        assertArrayEquals(new Password[0], (Password[]) this.defaults.get(ATTRIBUTE));
+    }
+
+    private void thenNothingWasEncrypted() throws KuraException {
+        verify(this.cryptoService, never()).encryptAes(any(char[].class));
     }
 
     private void thenTheDefaultIsAnEmptyStringArray() {

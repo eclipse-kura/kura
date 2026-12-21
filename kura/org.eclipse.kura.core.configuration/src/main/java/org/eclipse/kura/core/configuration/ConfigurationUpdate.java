@@ -137,9 +137,9 @@ final class ConfigurationUpdate {
             }
         }
 
-        final boolean anyUpdateStored = failures.size() < this.requests.size();
+        final boolean anyUpdateApplied = failures.size() < this.requests.size();
 
-        if (takeSnapshot && !this.snapshotConfigurations.isEmpty() && (failures.isEmpty() || anyUpdateStored)) {
+        if (takeSnapshot && !this.snapshotConfigurations.isEmpty() && (failures.isEmpty() || anyUpdateApplied)) {
             this.snapshotStore.create(this.snapshotConfigurations.values());
         }
 
@@ -168,16 +168,16 @@ final class ConfigurationUpdate {
 
     private void apply(final ConfigurationUpdateRequest update) throws KuraException {
         if (update instanceof NewFactoryInstance) {
-            storeNewFactoryInstance((NewFactoryInstance) update);
+            createInConfigurationAdmin((NewFactoryInstance) update);
         } else {
-            storeComponentUpdate((ComponentUpdate) update);
+            updateInConfigurationAdmin((ComponentUpdate) update);
         }
 
         this.snapshotConfigurations.put(
                 update.pid(), new ComponentConfigurationImpl(update.pid(), null, update.snapshotProperties()));
     }
 
-    private void storeComponentUpdate(final ComponentUpdate update) throws KuraException {
+    private void updateInConfigurationAdmin(final ComponentUpdate update) throws KuraException {
         final String pid = update.pid();
 
         try {
@@ -193,7 +193,7 @@ final class ConfigurationUpdate {
         }
     }
 
-    private void storeNewFactoryInstance(final NewFactoryInstance update) throws KuraException {
+    private void createInConfigurationAdmin(final NewFactoryInstance update) throws KuraException {
         final String pid = update.pid();
         final boolean pendingDelete = this.registry.isPendingDelete(pid);
 

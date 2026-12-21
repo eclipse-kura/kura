@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.OCD;
@@ -36,6 +37,11 @@ final class MetatypeCatalog {
     private final Map<String, String> ocdRevisions = new HashMap<>();
     private final Map<String, Bundle> factoryProviders = new HashMap<>();
     private final Set<String> reportedInvalidDefaults = ConcurrentHashMap.newKeySet();
+    private final Supplier<ComponentContext> componentContext;
+
+    MetatypeCatalog(final Supplier<ComponentContext> componentContext) {
+        this.componentContext = componentContext;
+    }
 
     Tocd get(final String metatypePid) {
         return this.ocds.get(metatypePid);
@@ -70,8 +76,8 @@ final class MetatypeCatalog {
         return Collections.unmodifiableSet(this.factoryProviders.keySet());
     }
 
-    Map<String, Object> getDefaultProperties(final OCD ocd, final ComponentContext ctx) {
-        final Map<String, Object> defaults = ComponentUtil.getDefaultProperties(ocd, ctx);
+    Map<String, Object> getDefaultProperties(final OCD ocd) {
+        final Map<String, Object> defaults = ComponentUtil.getDefaultProperties(ocd, this.componentContext.get());
 
         if (ocd == null || ocd.getAD() == null) {
             return defaults;

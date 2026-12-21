@@ -22,7 +22,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -47,6 +46,7 @@ final class ConfigurationUpdate {
     private final SnapshotStore snapshotStore;
 
     private final List<ComponentConfiguration> requests;
+    private final List<ComponentConfiguration> currentConfigurations;
     private final Map<String, ComponentConfiguration> previousConfigurations;
     private final Map<String, ComponentConfiguration> snapshotConfigurations = new LinkedHashMap<>();
     private final List<Runnable> undoActions = new ArrayList<>();
@@ -65,30 +65,20 @@ final class ConfigurationUpdate {
         this.configurations = configurations;
         this.snapshotStore = snapshotStore;
 
-        final List<ComponentConfiguration> currentConfigurations = this.service.getComponentConfigurationsInternal();
-
         this.requests = requests;
-        this.previousConfigurations = ComponentUtil.toMap(currentConfigurations);
-        this.service
-                .buildCurrentConfiguration(currentConfigurations)
-                .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
+        this.currentConfigurations = this.service.getComponentConfigurationsInternal();
+        this.previousConfigurations = ComponentUtil.toMap(this.currentConfigurations);
     }
 
-    static List<ConfigurationUpdateRequest> checkAll(
-            final ConfigurationUpdateChecker checker,
-            final ComponentRegistry registry,
-            final List<ComponentConfiguration> requests,
-            final Function<String, ComponentConfiguration> currentConfigurations)
-            throws KuraConfigurationUpdateException {
-        final List<ConfigurationUpdateRequest> updates = new ArrayList<>(requests.size());
+    List<ConfigurationUpdateRequest> checkAll() throws KuraConfigurationUpdateException {
+        final List<ConfigurationUpdateRequest> updates = new ArrayList<>(this.requests.size());
         final Map<String, KuraException> failures = new LinkedHashMap<>();
 
-        for (final ComponentConfiguration request : requests) {
-            final ConfigurationUpdateRequest update = ConfigurationUpdateRequest.of(
-                    registry, request, () -> currentConfigurations.apply(request.getPid()));
+        for (final ComponentConfiguration request : this.requests) {
+            final ConfigurationUpdateRequest update = newRequest(request);
 
             try {
-                checker.check(update);
+                this.checker.check(update);
                 updates.add(update);
             } catch (final KuraException e) {
                 failures.putIfAbsent(request.getPid(), e);
@@ -104,8 +94,11 @@ final class ConfigurationUpdate {
 
     @SuppressWarnings("java:S2139")
     void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
-        for (final ConfigurationUpdateRequest update :
-                checkAll(this.checker, this.registry, this.requests, this.previousConfigurations::get)) {
+        final List<ConfigurationUpdateRequest> updates = checkAll();
+
+        prepareSnapshotContent();
+
+        for (final ConfigurationUpdateRequest update : updates) {
             try {
                 apply(update);
             } catch (final KuraException e) {
@@ -127,9 +120,10 @@ final class ConfigurationUpdate {
         final List<String> failedPids = new ArrayList<>();
         final List<Throwable> failures = new ArrayList<>();
 
+        prepareSnapshotContent();
+
         for (final ComponentConfiguration request : this.requests) {
-            final ConfigurationUpdateRequest update = ConfigurationUpdateRequest.of(
-                    this.registry, request, () -> this.previousConfigurations.get(request.getPid()));
+            final ConfigurationUpdateRequest update = newRequest(request);
 
             try {
                 this.checker.check(update);
@@ -150,6 +144,17 @@ final class ConfigurationUpdate {
         if (!failures.isEmpty()) {
             throw new KuraPartialConfigurationUpdateException("updateConfigurations", failedPids, failures);
         }
+    }
+
+    private ConfigurationUpdateRequest newRequest(final ComponentConfiguration request) {
+        return ConfigurationUpdateRequest.of(
+                this.registry, request, () -> this.previousConfigurations.get(request.getPid()));
+    }
+
+    private void prepareSnapshotContent() throws KuraException {
+        this.service
+                .buildCurrentConfiguration(this.currentConfigurations)
+                .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
     }
 
     @SuppressWarnings("java:S2139")

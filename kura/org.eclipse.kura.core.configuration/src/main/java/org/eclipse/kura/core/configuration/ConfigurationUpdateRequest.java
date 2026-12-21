@@ -17,8 +17,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 
-abstract sealed class ConfigurationUpdateRequest
-        permits ConfigurationUpdateRequest.ComponentUpdate, ConfigurationUpdateRequest.NewFactoryInstance {
+abstract sealed class ConfigurationUpdateRequest {
 
     private final String pid;
     private final Map<String, Object> requestedProperties;

@@ -22,13 +22,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
-import org.eclipse.kura.core.configuration.CheckedUpdate.ComponentUpdate;
-import org.eclipse.kura.core.configuration.CheckedUpdate.NewFactoryInstance;
+import org.eclipse.kura.core.configuration.UpdateRequest.ComponentUpdate;
+import org.eclipse.kura.core.configuration.UpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.eclipse.kura.core.configuration.util.ComponentUtil;
 import org.osgi.service.cm.Configuration;
@@ -71,12 +72,38 @@ final class ConfigurationUpdate {
                 .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
     }
 
+    static List<UpdateRequest> checkAll(final UpdateChecker checker, final ComponentRegistry registry,
+            final List<ComponentConfiguration> requests,
+            final Function<String, ComponentConfiguration> currentConfigurations)
+            throws KuraConfigurationUpdateException {
+        final List<UpdateRequest> updates = new ArrayList<>(requests.size());
+        final Map<String, KuraException> failures = new LinkedHashMap<>();
+
+        for (final ComponentConfiguration request : requests) {
+            final UpdateRequest update = UpdateRequest.of(registry, request,
+                    () -> currentConfigurations.apply(request.getPid()));
+
+            try {
+                checker.check(update);
+                updates.add(update);
+            } catch (final KuraException e) {
+                failures.putIfAbsent(request.getPid(), e);
+            }
+        }
+
+        if (!failures.isEmpty()) {
+            throw ConfigurationServiceImpl.newUpdateRejection(failures);
+        }
+
+        return updates;
+    }
+
     @SuppressWarnings("java:S2139")
     void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
-        for (final CheckedUpdate update : this.checker.checkAllUpdates(this.requests,
+        for (final UpdateRequest update : checkAll(this.checker, this.registry, this.requests,
                 this.previousConfigurations::get)) {
             try {
-                store(update);
+                apply(update);
             } catch (final KuraException e) {
                 logger.error(
                         "Configuration of component {} could not be stored, restoring the components already updated: {}",
@@ -97,8 +124,12 @@ final class ConfigurationUpdate {
         final List<Throwable> failures = new ArrayList<>();
 
         for (final ComponentConfiguration request : this.requests) {
+            final UpdateRequest update = UpdateRequest.of(this.registry, request,
+                    () -> this.previousConfigurations.get(request.getPid()));
+
             try {
-                store(this.checker.checkUpdate(request, this.previousConfigurations::get));
+                this.checker.check(update);
+                apply(update);
             } catch (final KuraException e) {
                 logger.warn("Error during updateConfigurations for component {}", request.getPid(), e);
                 failedPids.add(request.getPid());
@@ -135,7 +166,7 @@ final class ConfigurationUpdate {
         }
     }
 
-    private void store(final CheckedUpdate update) throws KuraException {
+    private void apply(final UpdateRequest update) throws KuraException {
         if (update instanceof NewFactoryInstance) {
             storeNewFactoryInstance((NewFactoryInstance) update);
         } else {
@@ -166,7 +197,7 @@ final class ConfigurationUpdate {
         final String pid = update.pid();
         final boolean pendingDelete = this.registry.isPendingDelete(pid);
 
-        this.checker.requireNewPid(pid);
+        this.registry.requireNewPid(pid);
         logger.info("Creating configuration with pid: {} and factory pid: {}", pid, update.factoryPid());
         this.service.createFactoryInstance(update.factoryPid(), pid, update.propertiesToStore());
         this.undoActions.add(() -> {

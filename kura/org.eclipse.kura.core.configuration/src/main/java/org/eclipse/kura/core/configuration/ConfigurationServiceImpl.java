@@ -43,6 +43,7 @@ import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.configuration.metatype.OCDService;
+import org.eclipse.kura.core.configuration.UpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
@@ -478,13 +479,10 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Map<String, Object> encryptedProperties =
                 ComponentUtil.encryptConfigurationProperties(properties, this.cryptoService, true);
 
-        this.checker.requireNewPid(pid);
+        final NewFactoryInstance request = new NewFactoryInstance(pid, factoryPid, encryptedProperties);
 
-        final Map<String, Object> mergedProperties =
-                this.checker.mergeWithFactoryDefaults(factoryPid, encryptedProperties);
-
-        this.checker.checkNewInstanceValues(pid, this.catalog.get(factoryPid), mergedProperties);
-        createFactoryInstance(factoryPid, pid, mergedProperties);
+        this.checker.checkNewInstance(request);
+        createFactoryInstance(factoryPid, pid, request.propertiesToStore());
 
         if (takeSnapshot) {
             snapshot();
@@ -765,6 +763,18 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.registry.untrack(pid);
     }
 
+    Map<String, Object> mergeWithFactoryDefaults(final String factoryPid, final Map<String, Object> properties) {
+        final Map<String, Object> mergedProperties = new HashMap<>();
+
+        if (properties != null) {
+            mergedProperties.putAll(properties);
+        }
+
+        mergeWithDefaults(this.catalog.get(factoryPid), mergedProperties);
+
+        return mergedProperties;
+    }
+
     boolean mergeWithDefaults(OCD ocd, Map<String, Object> properties) {
         boolean changed = false;
         Set<String> keys = properties.keySet();
@@ -932,8 +942,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         } else {
             logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
             try {
-                this.checker.requireNewPid(pid);
-                createFactoryInstance(factoryPid, pid, this.checker.mergeWithFactoryDefaults(factoryPid, props));
+                this.registry.requireNewPid(pid);
+                createFactoryInstance(factoryPid, pid, mergeWithFactoryDefaults(factoryPid, props));
             } catch (KuraException e) {
                 logger.warn("Error creating configuration with pid: {} and factory pid: {}", pid, factoryPid, e);
             }
@@ -973,7 +983,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     synchronized void validateConfigurations(final List<ComponentConfiguration> configs) throws KuraException {
         requireNonNullInputs(configs);
-        this.checker.checkAllUpdates(configs, this::getComponentConfigurationInternal);
+        ConfigurationUpdate.checkAll(this.checker, this.registry, configs, this::getComponentConfigurationInternal);
     }
 
     synchronized void validateConfigurationsIfStrict(final List<ComponentConfiguration> configs) throws KuraException {

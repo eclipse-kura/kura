@@ -14,20 +14,15 @@
 package org.eclipse.kura.core.configuration;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.OCD;
-import org.eclipse.kura.core.configuration.CheckedUpdate.ComponentUpdate;
-import org.eclipse.kura.core.configuration.CheckedUpdate.NewFactoryInstance;
+import org.eclipse.kura.core.configuration.UpdateRequest.ComponentUpdate;
+import org.eclipse.kura.core.configuration.UpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.service.cm.Configuration;
@@ -55,68 +50,60 @@ final class UpdateChecker {
         this.configurations = configurations;
     }
 
-    List<CheckedUpdate> checkAllUpdates(
-            final List<ComponentConfiguration> requests,
-            final Function<String, ComponentConfiguration> currentConfigurations)
-            throws KuraConfigurationUpdateException {
-        final List<CheckedUpdate> checkedUpdates = new ArrayList<>(requests.size());
-        final Map<String, KuraException> failures = new LinkedHashMap<>();
-
-        for (final ComponentConfiguration request : requests) {
-            try {
-                checkedUpdates.add(checkUpdate(request, currentConfigurations));
-            } catch (final KuraException e) {
-                failures.putIfAbsent(request.getPid(), e);
-            }
+    void check(final UpdateRequest request) throws KuraException {
+        if (request instanceof NewFactoryInstance) {
+            checkNewFactoryInstance((NewFactoryInstance) request);
+        } else {
+            checkComponentUpdate((ComponentUpdate) request);
         }
-
-        if (!failures.isEmpty()) {
-            throw ConfigurationServiceImpl.newUpdateRejection(failures);
-        }
-
-        return checkedUpdates;
     }
 
-    CheckedUpdate checkUpdate(
-            final ComponentConfiguration request, final Function<String, ComponentConfiguration> currentConfigurations)
-            throws KuraException {
-        final String pid = request.getPid();
+    void checkNewInstance(final NewFactoryInstance request) throws KuraException {
+        this.registry.requireNewPid(request.pid());
+        verifyNewInstance(request, request.requestedProperties());
+    }
 
-        if (!this.registry.isTracked(pid)) {
-            return checkNewFactoryInstance(pid, request.getConfigurationProperties());
-        }
-
-        final ComponentConfiguration current = currentConfigurations.apply(pid);
-        final Map<String, Object> requestedProperties =
-                getUpgradedProperties(pid, request.getConfigurationProperties());
+    private void checkComponentUpdate(final ComponentUpdate request) throws KuraException {
+        final String pid = request.pid();
+        final ComponentConfiguration current = request.currentConfiguration();
+        final Map<String, Object> requestedProperties = getUpgradedProperties(pid, request.requestedProperties());
         final Map<String, Object> updatedProperties =
-                getUpgradedProperties(pid, mergeProperties(current, request.getConfigurationProperties()));
+                getUpgradedProperties(pid, mergeProperties(current, request.requestedProperties()));
         final OCD ocd = requireRegisteredOCD(pid, current);
         final Map<String, Object> propertiesToStore = mergeWithCurrentProperties(
                 pid, ocd, this.service.kindOf(pid).readRunningProperties(pid, ocd), updatedProperties);
 
         checkFactoryPidUnchanged(pid, requestedProperties);
-        this.service.validationPolicy()
+        this.service
+                .validationPolicy()
                 .checkValues(
                         pid,
-                        this.service.kindOf(pid).findUpdateViolations(ocd, propertiesToStore, requestedProperties,
-                                () -> current));
+                        this.service
+                                .kindOf(pid)
+                                .findUpdateViolations(ocd, propertiesToStore, requestedProperties, () -> current));
 
-        return new ComponentUpdate(pid, updatedProperties, propertiesToStore);
+        request.verified(updatedProperties, propertiesToStore);
     }
 
-    private NewFactoryInstance checkNewFactoryInstance(final String pid, final Map<String, Object> properties)
+    private void checkNewFactoryInstance(final NewFactoryInstance request) throws KuraException {
+        requireFactoryPid(request);
+        this.registry.requireNewPid(request.pid());
+        verifyNewInstance(request, getUpgradedProperties(request.pid(), request.requestedProperties()));
+    }
+
+    private void verifyNewInstance(final NewFactoryInstance request, final Map<String, Object> properties)
             throws KuraException {
-        final String factoryPid = requireFactoryPid(pid, properties);
+        final Map<String, Object> propertiesToStore =
+                this.service.mergeWithFactoryDefaults(request.factoryPid(), properties);
 
-        requireNewPid(pid);
+        this.service
+                .validationPolicy()
+                .checkValues(
+                        request.pid(),
+                        MetatypeValidator.findNewInstanceViolations(
+                                this.catalog.get(request.factoryPid()), propertiesToStore));
 
-        final Map<String, Object> upgradedProperties = getUpgradedProperties(pid, properties);
-        final Map<String, Object> propertiesToStore = mergeWithFactoryDefaults(factoryPid, upgradedProperties);
-
-        checkNewInstanceValues(pid, this.catalog.get(factoryPid), propertiesToStore);
-
-        return new NewFactoryInstance(pid, factoryPid, upgradedProperties, propertiesToStore);
+        request.verified(properties, propertiesToStore);
     }
 
     private OCD requireRegisteredOCD(final String pid, final ComponentConfiguration current) throws KuraException {
@@ -134,26 +121,10 @@ final class UpdateChecker {
         return ocd;
     }
 
-    private static String requireFactoryPid(final String pid, final Map<String, Object> properties)
-            throws KuraException {
-        final String factoryPid = ConfigurationServiceImpl.getFactoryPid(properties);
-
-        if (factoryPid == null) {
-            logger.error("Configuration of component {} rejected: the component is not tracked", pid);
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
-        }
-
-        return factoryPid;
-    }
-
-    void requireNewPid(final String pid) throws KuraException {
-        if (pid == null) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid cannot be null");
-        }
-
-        if (this.registry.hasServicePid(pid)) {
-            logger.error("Configuration of component {} rejected: an instance with the same pid already exists", pid);
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid " + pid + " already exists");
+    private static void requireFactoryPid(final NewFactoryInstance request) throws KuraException {
+        if (request.factoryPid() == null) {
+            logger.error("Configuration of component {} rejected: the component is not tracked", request.pid());
+            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, request.pid());
         }
     }
 
@@ -194,19 +165,6 @@ final class UpdateChecker {
         return copy.getConfigurationProperties();
     }
 
-    Map<String, Object> mergeWithFactoryDefaults(
-            final String factoryPid, final Map<String, Object> properties) {
-        final Map<String, Object> mergedProperties = new HashMap<>();
-
-        if (properties != null) {
-            mergedProperties.putAll(properties);
-        }
-
-        this.service.mergeWithDefaults(this.catalog.get(factoryPid), mergedProperties);
-
-        return mergedProperties;
-    }
-
     private Map<String, Object> mergeWithCurrentProperties(
             final String pid,
             final OCD ocd,
@@ -222,11 +180,6 @@ final class UpdateChecker {
         }
 
         return mergedProperties;
-    }
-
-    void checkNewInstanceValues(final String pid, final OCD ocd, final Map<String, Object> properties)
-            throws KuraException {
-        this.service.validationPolicy().checkValues(pid, MetatypeValidator.findNewInstanceViolations(ocd, properties));
     }
 
     private static Map<String, Object> mergeProperties(

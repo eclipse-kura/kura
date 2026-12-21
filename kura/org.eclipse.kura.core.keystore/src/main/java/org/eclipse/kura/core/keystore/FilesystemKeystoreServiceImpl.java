@@ -140,13 +140,16 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         logger.info("Bundle {} is starting!", properties.get(KURA_SERVICE_PID));
         this.componentContext = context;
 
-        this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
         this.selfUpdaterExecutor = Executors.newSingleThreadScheduledExecutor();
 
-        createOrCheckKeystoreFile(this.keystoreServiceOptions);
+        synchronized (this.keystoreLock) {
+            this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
 
-        if (this.keystoreServiceOptions.needsRandomPassword()) {
-            setRandomPassword();
+            createOrCheckKeystoreFile(this.keystoreServiceOptions);
+
+            if (this.keystoreServiceOptions.needsRandomPassword()) {
+                setRandomPassword();
+            }
         }
 
         super.activate(context, properties);
@@ -161,16 +164,18 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         FilesystemKeystoreServiceOptions newOptions =
                 new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
 
-        if (!this.keystoreServiceOptions.equals(newOptions)) {
-            logger.info("Perform update...");
+        synchronized (this.keystoreLock) {
+            if (!this.keystoreServiceOptions.equals(newOptions)) {
+                logger.info("Perform update...");
 
-            if (!this.keystoreServiceOptions.getKeystorePath().equals(newOptions.getKeystorePath())) {
-                updateKeystorePath(newOptions);
-            } else {
-                checkAndUpdateKeystorePassword(newOptions);
+                if (!this.keystoreServiceOptions.getKeystorePath().equals(newOptions.getKeystorePath())) {
+                    updateKeystorePath(newOptions);
+                } else {
+                    checkAndUpdateKeystorePassword(newOptions);
+                }
+
+                this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
             }
-
-            this.keystoreServiceOptions = new FilesystemKeystoreServiceOptions(properties, this.cryptoService);
         }
 
         super.updated(properties);
@@ -204,7 +209,9 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
 
     @Override
     protected KeystoreInstance loadKeystore() throws KuraException {
-        return loadKeystore(this.keystoreServiceOptions);
+        synchronized (this.keystoreLock) {
+            return loadKeystore(this.keystoreServiceOptions);
+        }
     }
 
     @Override
@@ -321,7 +328,7 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         }
     }
 
-    private synchronized void saveKeystore(KeystoreInstance ks, char[] keyStorePassword)
+    private void saveKeystore(KeystoreInstance ks, char[] keyStorePassword)
             throws IOException, GeneralSecurityException {
         this.keystoreWriter.write(
                 Paths.get(((KeystoreInstanceImpl) ks).path),
@@ -373,7 +380,7 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
                 TimeUnit.MILLISECONDS);
     }
 
-    private synchronized void setKeystorePassword(KeystoreInstance ks, char[] password) {
+    private void setKeystorePassword(KeystoreInstance ks, char[] password) {
         try {
             updateKeyEntriesPasswords(ks, password);
             saveKeystore(ks, password);
@@ -400,8 +407,7 @@ public class FilesystemKeystoreServiceImpl extends BaseKeystoreService {
         }
     }
 
-    private synchronized KeystoreInstance loadKeystore(final FilesystemKeystoreServiceOptions options)
-            throws KuraException {
+    private KeystoreInstance loadKeystore(final FilesystemKeystoreServiceOptions options) throws KuraException {
         final List<char[]> passwords = new ArrayList<>(2);
 
         passwords.add(options.getKeystorePassword(cryptoService));

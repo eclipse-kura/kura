@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import org.junit.Test;
+import org.osgi.framework.Filter;
 
 public class RollbackSynchronizationTest {
 
@@ -41,6 +42,62 @@ public class RollbackSynchronizationTest {
     @Test
     public void updatesAreSynchronized() throws Exception {
         givenTheMethod("updateConfigurations", List.class, boolean.class);
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void snapshotsAreSerializedWithTheUpdates() throws Exception {
+        givenTheMethod("snapshot");
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void allConfigurationsAreReadUnderTheLock() throws Exception {
+        givenTheMethod("getComponentConfigurations");
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void filteredConfigurationsAreReadUnderTheLock() throws Exception {
+        givenTheMethod("getComponentConfigurations", Filter.class);
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void oneConfigurationIsReadUnderTheLock() throws Exception {
+        givenTheMethod("getComponentConfiguration", String.class);
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void defaultConfigurationIsReadUnderTheLock() throws Exception {
+        givenTheMethod("getDefaultComponentConfiguration", String.class);
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void trackedPidsAreReadUnderTheLock() throws Exception {
+        givenTheMethod("getConfigurableComponentPids");
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void snapshotIdsAreReadUnderTheLock() throws Exception {
+        givenTheMethod("getSnapshots");
+
+        thenTheMethodIsSynchronized();
+    }
+
+    @Test
+    public void snapshotContentIsReadUnderTheLock() throws Exception {
+        givenTheMethod("getSnapshot", long.class);
 
         thenTheMethodIsSynchronized();
     }

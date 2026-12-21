@@ -49,7 +49,7 @@ final class ComponentRegistry {
         if (this.allActivatedPids.isEmpty()) {
             return Collections.emptySet();
         }
-        return Collections.unmodifiableSet(this.allActivatedPids);
+        return Collections.unmodifiableSet(new HashSet<>(this.allActivatedPids));
     }
 
     List<String> trackedPidsCopy() {

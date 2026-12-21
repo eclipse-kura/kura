@@ -58,17 +58,17 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
 
     @Override
     public List<ComponentConfiguration> getComponentConfigurations() throws KuraException {
-        return audit(() -> super.getComponentConfigurations(), "Get component configurations");
+        return auditAndGet(super::getComponentConfigurations, "Get component configurations");
     }
 
     @Override
     public List<ComponentConfiguration> getComponentConfigurations(Filter filter) throws KuraException {
-        return audit(() -> super.getComponentConfigurations(filter), "Get component configurations: " + filter);
+        return auditAndGet(() -> super.getComponentConfigurations(filter), "Get component configurations: " + filter);
     }
 
     @Override
     public ComponentConfiguration getComponentConfiguration(String pid) throws KuraException {
-        return audit(() -> super.getComponentConfiguration(pid), "Get component configuration: " + pid);
+        return auditAndGet(() -> super.getComponentConfiguration(pid), "Get component configuration: " + pid);
     }
 
     @Override
@@ -101,19 +101,19 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
 
     @Override
     public synchronized List<ComponentConfiguration> getSnapshot(long sid) throws KuraException {
-        return audit(() -> super.getSnapshot(sid), "Get snapshot: " + sid);
+        return auditAndGet(() -> super.getSnapshot(sid), "Get snapshot: " + sid);
     }
 
     @Override
     public synchronized long snapshot() throws KuraException {
         postConfigurationChangedEvent("");
-        return audit(super::snapshot, "Take snapshot");
+        return auditAndGet(super::snapshot, "Take snapshot");
     }
 
     @Override
     public synchronized long rollback() throws KuraException {
         postConfigurationChangedEvent("");
-        return audit(() -> super.rollback(), "Rollback latest snapshot");
+        return auditAndGet(super::rollback, "Rollback latest snapshot");
     }
 
     @Override
@@ -122,7 +122,8 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
         postConfigurationChangedEvent("");
     }
 
-    private static <T, E extends Throwable> T audit(final FallibleSupplier<T, E> task, final String message) throws E {
+    private static <T, E extends Throwable> T auditAndGet(final FallibleSupplier<T, E> task, final String message)
+            throws E {
         try {
             final T result = task.get();
             auditLogger.info(CONFIGURATION_SERVICE_SUCCESS, AuditContext.currentOrInternal(), message);

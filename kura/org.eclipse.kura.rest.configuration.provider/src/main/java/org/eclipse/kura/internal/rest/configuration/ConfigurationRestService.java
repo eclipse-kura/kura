@@ -29,6 +29,7 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
+import jakarta.ws.rs.core.SecurityContext;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
@@ -238,7 +239,7 @@ public class ConfigurationRestService {
         }
 
         if (configs.isTakeSnapshot() && anyCreated.get()) {
-            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, () -> this.configurationService.snapshot());
+            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, this.configurationService::snapshot);
         }
 
         handler.checkStatus();
@@ -279,7 +280,7 @@ public class ConfigurationRestService {
         }
 
         if (request.isTakeSnapshot()) {
-            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, () -> this.configurationService.snapshot());
+            handler.runFallibleSubtask(SNAPSHOT_SUBTASK_ID, this.configurationService::snapshot);
         }
 
         handler.checkStatus();
@@ -709,7 +710,7 @@ public class ConfigurationRestService {
     private static Optional<Principal> getPrincipal(final ContainerRequestContext requestContext) {
         return Optional.ofNullable(requestContext)
                 .map(ContainerRequestContext::getSecurityContext)
-                .map(c -> c.getUserPrincipal());
+                .map(SecurityContext::getUserPrincipal);
     }
 
     private List<ComponentConfiguration> filterUserStore(

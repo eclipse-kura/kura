@@ -2259,7 +2259,7 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
 
     private void givenConfigurations(final ComponentConfiguration... configurations) throws KuraException {
         final Map<String, ComponentConfiguration> byPid =
-                Arrays.stream(configurations).collect(Collectors.toMap(c -> c.getPid(), c -> c));
+                Arrays.stream(configurations).collect(Collectors.toMap(ComponentConfiguration::getPid, c -> c));
 
         Mockito.when(configurationService.getComponentConfigurations())
                 .thenReturn(byPid.values().stream().toList());

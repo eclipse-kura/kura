@@ -541,14 +541,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         try {
-            final Configuration[] configurations = this.configurations.list(null);
+            final Configuration[] allConfigurations = this.configurations.list(null);
 
-            if (configurations == null) {
+            if (allConfigurations == null) {
                 logger.warn("ConfigurationAdmin has no configurations");
                 return;
             }
 
-            final Optional<Configuration> config = Arrays.stream(configurations).filter(c -> {
+            final Optional<Configuration> config = Arrays.stream(allConfigurations).filter(c -> {
                 final Object kuraServicePid = c.getProperties().get(KURA_SERVICE_PID);
                 final String factoryPid = c.getFactoryPid();
                 return pid.equals(kuraServicePid) && factoryPid != null;
@@ -687,20 +687,20 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private void checkStoredConfigurations(final String metatypePid, final Tocd ocd, final boolean isFactory) {
         final String filter = "(" + (isFactory ? ConfigurationAdmin.SERVICE_FACTORYPID : Constants.SERVICE_PID) + "="
                 + metatypePid + ")";
-        final Configuration[] configurations;
+        final Configuration[] storedConfigurations;
 
         try {
-            configurations = this.configurations.list(filter);
+            storedConfigurations = this.configurations.list(filter);
         } catch (final IOException | InvalidSyntaxException e) {
             logger.warn("Cannot check the stored configurations of {} against its updated metatype", metatypePid, e);
             return;
         }
 
-        if (configurations == null) {
+        if (storedConfigurations == null) {
             return;
         }
 
-        for (final Configuration configuration : configurations) {
+        for (final Configuration configuration : storedConfigurations) {
             if (configuration.getProperties() != null) {
                 checkStoredConfiguration(configuration, ocd);
             }
@@ -957,9 +957,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final String currentFactoryPid;
 
         try {
-            final Configuration[] configurations =
+            final Configuration[] matchingConfigurations =
                     this.configurations.listByServicePid(this.configurations.servicePidOf(pid));
-            currentFactoryPid = configurations == null ? null : configurations[0].getFactoryPid();
+            currentFactoryPid = matchingConfigurations == null ? null : matchingConfigurations[0].getFactoryPid();
         } catch (IOException | InvalidSyntaxException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
         }

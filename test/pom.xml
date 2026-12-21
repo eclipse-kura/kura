@@ -61,6 +61,9 @@
         <kura.basedir>${project.basedir}/..</kura.basedir>
         <kura.workdir>${project.build.directory}/test-env</kura.workdir>
         <kura.workdir.uri>${project.baseUri}target/test-env</kura.workdir.uri>
+        <!-- The version of the Allure packages that integration-test.bnd exports from the system bundle:
+             keep it in step with allure.version in bom/pom.xml -->
+        <allure.version>3.2.0</allure.version>
     </properties>
 
     <!-- Shared compile/index dependencies: the full Kura runtime, mirroring the
@@ -964,11 +967,63 @@
             <groupId>org.eclipse.kura</groupId>
             <artifactId>org.eclipse.kura.util.wire.test</artifactId>
         </dependency>
+
+        <!-- Allure reporting of the OSGi integration tests (see integration-test.bnd) -->
+        <!-- The class path of the framework, copied to target/runpath by copy-runpath.
+             Provided, so that the indexer leaves them out of target/index.xml -->
+        <dependency>
+            <groupId>org.eclipse.kura</groupId>
+            <artifactId>kura-test-annotations</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.qameta.allure</groupId>
+            <artifactId>allure-junit-platform</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <!-- for org.junit.jupiter.api.DisplayName, which Allure reads -->
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <!-- The JUnit Platform engine that runs the JUnit 4 tests, a bundle of the run. JUnit Platform and
+             JUnit 4 are already there: on the class path of the framework and as a ServiceMix bundle -->
+        <dependency>
+            <groupId>org.junit.vintage</groupId>
+            <artifactId>junit-vintage-engine</artifactId>
+            <scope>runtime</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
     </dependencies>
 
     <build>
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <!-- The JUnit 4 provider is explicit: the JUnit Platform on the class path (see the
+                         dependencies above) would make surefire pick its JUnit Platform provider, which
+                         ignores the AllureJunit4 listener set in kura/pom.xml -->
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.apache.maven.surefire</groupId>
+                            <artifactId>surefire-junit4</artifactId>
+                            <version>${maven-surefire-plugin.version}</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-resources-plugin</artifactId>
@@ -1083,6 +1138,30 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <!-- The class path of the framework of the OSGi integration tests (-runpath in
+                     integration-test.bnd): kura-test-annotations, Allure and JUnit Platform, the provided
+                     dependencies above, and SLF4J with log4j. Not bundles of the run: Allure, loaded by
+                     JUnit Platform, must see the annotations and their listeners, and SLF4J. The system
+                     bundle exports SLF4J and log4j, so the bundles log through log4j-core, configured by
+                     log4j.xml -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-runpath</id>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <phase>process-test-resources</phase>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/runpath</outputDirectory>
+                            <stripVersion>true</stripVersion>
+                            <includeArtifactIds>kura-test-annotations,allure-java-commons,allure-model,allure-junit-platform,junit-platform-commons,junit-platform-engine,junit-platform-launcher,junit-jupiter-api,opentest4j,apiguardian-api,slf4j-api,log4j-api,log4j-core,log4j-slf4j2-impl</includeArtifactIds>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

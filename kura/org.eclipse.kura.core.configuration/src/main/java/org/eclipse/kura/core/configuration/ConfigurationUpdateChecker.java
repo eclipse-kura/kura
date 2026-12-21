@@ -15,6 +15,7 @@ package org.eclipse.kura.core.configuration;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -23,6 +24,7 @@ import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.ComponentUpdate;
 import org.eclipse.kura.core.configuration.ConfigurationUpdateRequest.NewFactoryInstance;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
+import org.osgi.framework.BundleContext;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,12 +36,19 @@ final class ConfigurationUpdateChecker {
     private final ConfigurationServiceImpl service;
     private final ComponentRegistry registry;
     private final MetatypeCatalog catalog;
+    private final ComponentKinds kinds;
+    private final Supplier<BundleContext> bundleContext;
+    private final Supplier<ValidationPolicy> validationPolicy;
 
-    ConfigurationUpdateChecker(
-            final ConfigurationServiceImpl service, final ComponentRegistry registry, final MetatypeCatalog catalog) {
+    ConfigurationUpdateChecker(final ConfigurationServiceImpl service, final ComponentRegistry registry,
+            final MetatypeCatalog catalog, final ComponentKinds kinds, final Supplier<BundleContext> bundleContext,
+            final Supplier<ValidationPolicy> validationPolicy) {
         this.service = service;
         this.registry = registry;
         this.catalog = catalog;
+        this.kinds = kinds;
+        this.bundleContext = bundleContext;
+        this.validationPolicy = validationPolicy;
     }
 
     void check(final ConfigurationUpdateRequest request) throws KuraException {
@@ -65,12 +74,10 @@ final class ConfigurationUpdateChecker {
         final Map<String, Object> propertiesToStore = mergeWithDefaults(pid, ocd, updatedProperties);
 
         checkFactoryPidUnchanged(pid, requestedProperties);
-        this.service
-                .validationPolicy()
+        this.validationPolicy.get()
                 .checkValues(
                         pid,
-                        this.service
-                                .kindOf(pid)
+                        this.kinds.of(pid)
                                 .findUpdateViolations(ocd, propertiesToStore, requestedProperties, () -> current));
 
         request.verified(propertiesToStore);
@@ -87,8 +94,7 @@ final class ConfigurationUpdateChecker {
         final Map<String, Object> propertiesToStore =
                 this.service.mergeWithFactoryDefaults(request.factoryPid(), properties);
 
-        this.service
-                .validationPolicy()
+        this.validationPolicy.get()
                 .checkValues(
                         request.pid(),
                         MetatypeValidator.findNewInstanceViolations(
@@ -143,7 +149,7 @@ final class ConfigurationUpdateChecker {
     private Map<String, Object> getUpgradedProperties(final String pid, final Map<String, Object> properties) {
         final ComponentConfiguration copy = new ComponentConfigurationImpl(pid, null, new HashMap<>(properties));
 
-        ConfigurationUpgrade.upgrade(copy, this.service.bundleContext());
+        ConfigurationUpgrade.upgrade(copy, this.bundleContext.get());
 
         return copy.getConfigurationProperties();
     }

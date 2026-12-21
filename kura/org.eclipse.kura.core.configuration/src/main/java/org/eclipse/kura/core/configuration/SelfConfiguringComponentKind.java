@@ -42,14 +42,19 @@ final class SelfConfiguringComponentKind extends ComponentKind {
     private static final Logger logger = LoggerFactory.getLogger(SelfConfiguringComponentKind.class);
 
     private final ConfigurationServiceImpl service;
+    private final Supplier<BundleContext> bundleContext;
+    private final Supplier<ValidationPolicy> validationPolicy;
 
-    SelfConfiguringComponentKind(final ConfigurationServiceImpl service) {
+    SelfConfiguringComponentKind(final ConfigurationServiceImpl service, final Supplier<BundleContext> bundleContext,
+            final Supplier<ValidationPolicy> validationPolicy) {
         this.service = service;
+        this.bundleContext = bundleContext;
+        this.validationPolicy = validationPolicy;
     }
 
     @Override
     ComponentConfiguration read(String pid) {
-        final BundleContext bundleContext = this.service.bundleContext();
+        final BundleContext bundleContext = this.bundleContext.get();
         ComponentConfiguration cc = null;
         final ServiceReference<?>[] refs =
                 ServiceUtil.getServiceReferences(bundleContext, SelfConfiguringComponent.class, null);
@@ -79,7 +84,7 @@ final class SelfConfiguringComponentKind extends ComponentKind {
 
     @Override
     ComponentConfiguration readDefaults(String pid) {
-        final BundleContext bundleContext = this.service.componentContext().getBundleContext();
+        final BundleContext bundleContext = this.bundleContext.get();
         ComponentConfiguration cc = null;
         try {
             String filter = String.format("(kura.service.pid=%s)", pid);
@@ -153,7 +158,7 @@ final class SelfConfiguringComponentKind extends ComponentKind {
 
         final OCD ocd = cc.getDefinition();
         if (ocd == null) {
-            if (!this.service.isConfigurationValidationEnabled()) {
+            if (this.validationPolicy.get() == ValidationPolicy.LENIENT) {
                 return true;
             }
             logger.error(

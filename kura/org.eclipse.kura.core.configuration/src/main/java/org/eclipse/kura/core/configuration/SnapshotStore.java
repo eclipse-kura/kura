@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -46,8 +47,6 @@ final class SnapshotStore {
 
         int maxSnapshotCount();
 
-        CryptoService cryptoService();
-
         Set<Long> snapshotIds() throws KuraException;
 
         XmlComponentConfigurations readSnapshot(long id) throws KuraException;
@@ -63,10 +62,12 @@ final class SnapshotStore {
             Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
     private final Host host;
+    private final Supplier<CryptoService> cryptoService;
     private AtomicFileWriter writer = new AtomicFileWriter();
 
-    SnapshotStore(final Host host) {
+    SnapshotStore(final Host host, final Supplier<CryptoService> cryptoService) {
         this.host = host;
+        this.cryptoService = cryptoService;
     }
 
     void setWriter(final AtomicFileWriter writer) {
@@ -134,7 +135,7 @@ final class SnapshotStore {
         }
 
         // Encrypt the XML
-        char[] encryptedXML = this.host.cryptoService().encryptAes(xmlResult.toCharArray());
+        char[] encryptedXML = this.cryptoService.get().encryptAes(xmlResult.toCharArray());
 
         logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
         try {
@@ -164,7 +165,7 @@ final class SnapshotStore {
         }
 
         // File loaded, try to decrypt and unmarshall
-        char[] decryptAes = this.host.cryptoService().decryptAes(rawSnapshot.toCharArray());
+        char[] decryptAes = this.cryptoService.get().decryptAes(rawSnapshot.toCharArray());
         if (decryptAes == null) {
             throw new KuraException(KuraErrorCode.DECODER_ERROR, "snapshot");
         }
@@ -236,7 +237,7 @@ final class SnapshotStore {
             final XmlComponentConfigurations xmlConfigs = this.host.unmarshal(readFully(fSnapshot),
                     XmlComponentConfigurations.class);
 
-            ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.host.cryptoService());
+            ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.cryptoService.get());
 
             // Writes an encrypted snapshot with encrypted passwords.
             write(snapshot, xmlConfigs);

@@ -344,6 +344,7 @@ public class PasswordTypePreservationTest {
                 (ConfigurationAdminGateway) TestUtil.getFieldValue(this.configurationService, "configurations"),
                 (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
                 (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),
+                (ComponentKinds) TestUtil.getFieldValue(this.configurationService, "kinds"),
                 ValidationPolicy.STRICT, new HashMap<>());
     }
 

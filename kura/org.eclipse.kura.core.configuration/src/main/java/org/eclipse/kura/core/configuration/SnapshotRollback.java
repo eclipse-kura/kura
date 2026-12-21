@@ -45,6 +45,7 @@ final class SnapshotRollback {
     private final ConfigurationAdminGateway configurations;
     private final ComponentRegistry registry;
     private final MetatypeCatalog catalog;
+    private final ComponentKinds kinds;
     private final ValidationPolicy policy;
     private final Map<String, ComponentConfiguration> snapshotConfigurations;
     private final Map<String, Optional<ComponentConfiguration>> selfConfigurations = new HashMap<>();
@@ -56,12 +57,14 @@ final class SnapshotRollback {
             final ConfigurationAdminGateway configurations,
             final ComponentRegistry registry,
             final MetatypeCatalog catalog,
+            final ComponentKinds kinds,
             final ValidationPolicy policy,
             final Map<String, ComponentConfiguration> snapshotConfigurations) {
         this.service = service;
         this.configurations = configurations;
         this.registry = registry;
         this.catalog = catalog;
+        this.kinds = kinds;
         this.policy = policy;
         this.snapshotConfigurations = snapshotConfigurations;
     }
@@ -133,7 +136,7 @@ final class SnapshotRollback {
         }
 
         final Map<String, Object> checkedProperties =
-                this.service.kindOf(pid).propertiesToValidate(() -> getSelfConfiguration(pid), result);
+                this.kinds.of(pid).propertiesToValidate(() -> getSelfConfiguration(pid), result);
 
         this.policy.checkValues(pid, MetatypeValidator.findValueViolations(ocd, checkedProperties));
     }

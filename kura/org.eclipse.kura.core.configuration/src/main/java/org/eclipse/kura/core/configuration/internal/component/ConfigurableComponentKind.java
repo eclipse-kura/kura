@@ -51,14 +51,14 @@ public final class ConfigurableComponentKind extends ComponentKind {
         ComponentConfiguration cc = null;
         try {
 
-            Tocd ocd = this.service.getOCDForPid(pid);
+            Tocd ocd = this.service.definitionOf(pid);
 
             String servicePid = this.registry.servicePidOf(pid);
 
             if (servicePid != null) {
                 Configuration cfg = this.configurations.get(servicePid);
                 Map<String, Object> props = CollectionsUtil.dictionaryToMap(cfg.getProperties(), ocd,
-                        this.service.getPasswordPropertiesForPid(pid));
+                        this.registry.passwordPropertiesOf(pid));
 
                 cc = new ComponentConfigurationImpl(pid, ocd, props);
             }
@@ -70,8 +70,8 @@ public final class ConfigurableComponentKind extends ComponentKind {
 
     @Override
     public ComponentConfiguration readDefaults(String pid) {
-        Tocd ocd = this.service.getOCDForPid(pid);
-        Map<String, Object> props = this.service.getDefaultProperties(ocd);
+        Tocd ocd = this.service.definitionOf(pid);
+        Map<String, Object> props = this.service.defaultsOf(ocd);
         return new ComponentConfigurationImpl(pid, ocd, props);
     }
 
@@ -86,7 +86,7 @@ public final class ConfigurableComponentKind extends ComponentKind {
             final OCD ocd,
             final Map<String, Object> mergedProperties,
             final Map<String, Object> requestedProperties,
-            final Supplier<ComponentConfiguration> current) {
+            final ComponentConfiguration current) {
         return MetatypeValidator.findUpdateViolations(ocd, mergedProperties, requestedProperties);
     }
 }

@@ -54,9 +54,9 @@ public final class SnapshotStore {
 
         XmlComponentConfigurations readSnapshot(long id) throws KuraException;
 
-        String marshal(Object object) throws KuraException;
+        String encode(Object object) throws KuraException;
 
-        <T> T unmarshal(String string, Class<T> clazz) throws KuraException;
+        <T> T decode(String string, Class<T> clazz) throws KuraException;
     }
 
     private static final Logger logger = LoggerFactory.getLogger(SnapshotStore.class);
@@ -77,7 +77,7 @@ public final class SnapshotStore {
         this.writer = writer;
     }
 
-    public TreeSet<Long> listIds() {
+    public SortedSet<Long> listIds() {
         // keeps the list of snapshots ordered
         TreeSet<Long> ids = new TreeSet<>();
         String configDir = this.host.snapshotsDirectory();
@@ -132,7 +132,7 @@ public final class SnapshotStore {
 
         // Marshall the configuration into an XML
         String xmlResult;
-        xmlResult = this.host.marshal(conf);
+        xmlResult = this.host.encode(conf);
         if (xmlResult == null || xmlResult.trim().isEmpty()) {
             throw new KuraException(KuraErrorCode.INVALID_PARAMETER, conf);
         }
@@ -175,7 +175,7 @@ public final class SnapshotStore {
         String decryptedContent = new String(decryptAes);
 
         try {
-            return this.host.unmarshal(decryptedContent, XmlComponentConfigurations.class);
+            return this.host.decode(decryptedContent, XmlComponentConfigurations.class);
         } catch (KuraException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
@@ -237,7 +237,7 @@ public final class SnapshotStore {
                 throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR, snapshot);
             }
 
-            final XmlComponentConfigurations xmlConfigs = this.host.unmarshal(readFully(fSnapshot),
+            final XmlComponentConfigurations xmlConfigs = this.host.decode(readFully(fSnapshot),
                     XmlComponentConfigurations.class);
 
             ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.cryptoService.get());
@@ -274,7 +274,7 @@ public final class SnapshotStore {
     void deleteOldSnapshots() {
         // get the current snapshots and compared with the maximum number we
         // need to keep
-        final TreeSet<Long> sids = listIds();
+        final TreeSet<Long> sids = new TreeSet<>(listIds());
 
         final int maxCount = Math.max(2, this.host.maxSnapshotCount());
 

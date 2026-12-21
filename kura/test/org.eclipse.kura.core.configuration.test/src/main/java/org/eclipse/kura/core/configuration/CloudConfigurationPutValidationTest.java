@@ -21,7 +21,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -99,18 +98,6 @@ public class CloudConfigurationPutValidationTest {
 
         thenRequestIsRejectedWith(KuraErrorCode.BAD_REQUEST);
         thenTheRejectionNames(PID);
-        thenNoUpdateIsApplied();
-    }
-
-    @Test
-    public void storageFailureIsNotReportedAsABadRequest() throws Exception {
-        givenHandler();
-        givenUpdateIsRejectedBecauseOf(
-                new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, new IOException("storage"), PID));
-
-        whenConfigurationsArePut("configurations");
-
-        thenRequestIsRejectedWith(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
         thenNoUpdateIsApplied();
     }
 

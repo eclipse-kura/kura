@@ -60,10 +60,10 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
 
     @Override
     public ComponentConfiguration read(String pid) {
-        final BundleContext bundleContext = this.bundleContext.get();
+        final BundleContext context = this.bundleContext.get();
         ComponentConfiguration cc = null;
         final ServiceReference<?>[] refs =
-                ServiceUtil.getServiceReferences(bundleContext, SelfConfiguringComponent.class, null);
+                ServiceUtil.getServiceReferences(context, SelfConfiguringComponent.class, null);
 
         try {
             for (ServiceReference<?> ref : refs) {
@@ -72,7 +72,7 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
                 }
 
                 final SelfConfiguringComponent selfConfigComp =
-                        (SelfConfiguringComponent) bundleContext.getService(ref);
+                        (SelfConfiguringComponent) context.getService(ref);
 
                 cc = selfConfigComp.getConfiguration();
                 if (!isValidSelfConfiguringComponent(pid, cc)) {
@@ -82,7 +82,7 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
         } catch (KuraException | RuntimeException e) {
             logger.error(GETTING_CONFIGURATION_ERROR, pid, e);
         } finally {
-            ServiceUtil.ungetServiceReferences(bundleContext, refs);
+            ServiceUtil.ungetServiceReferences(context, refs);
         }
 
         return cc;
@@ -90,18 +90,18 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
 
     @Override
     public ComponentConfiguration readDefaults(String pid) {
-        final BundleContext bundleContext = this.bundleContext.get();
+        final BundleContext context = this.bundleContext.get();
         ComponentConfiguration cc = null;
         try {
             String filter = String.format("(kura.service.pid=%s)", pid);
-            ServiceReference<?>[] refs = bundleContext.getServiceReferences((String) null, filter);
+            ServiceReference<?>[] refs = context.getServiceReferences((String) null, filter);
             if (refs != null && refs.length > 0) {
                 ServiceReference<?> ref = refs[0];
-                Object obj = bundleContext.getService(ref);
+                Object obj = context.getService(ref);
                 try {
                     cc = readDefaults(obj, pid);
                 } finally {
-                    bundleContext.ungetService(ref);
+                    context.ungetService(ref);
                 }
             }
         } catch (InvalidSyntaxException e) {
@@ -122,8 +122,8 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
             final OCD ocd,
             final Map<String, Object> mergedProperties,
             final Map<String, Object> requestedProperties,
-            final Supplier<ComponentConfiguration> current) {
-        return MetatypeValidator.findValueViolations(ocd, propertiesToValidate(current, mergedProperties));
+            final ComponentConfiguration current) {
+        return MetatypeValidator.findValueViolations(ocd, getChangedProperties(current, mergedProperties));
     }
 
     private ComponentConfiguration readDefaults(Object obj, String pid) {
@@ -141,7 +141,7 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
 
                 OCD ocd = tempCc.getDefinition();
                 if (ocd != null) {
-                    Map<String, Object> props = this.service.getDefaultProperties(ocd);
+                    Map<String, Object> props = this.service.defaultsOf(ocd);
                     cc = new ComponentConfigurationImpl(pid, (Tocd) ocd, props);
                 }
             } catch (KuraException | RuntimeException e) {
@@ -182,7 +182,6 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
 
         for (AD ad : ocd.getAD()) {
             final String adId = ad.getId();
-            final String adType = ad.getType().value();
 
             if (adId == null) {
                 logger.error(
@@ -190,30 +189,22 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
                         pid);
                 return false;
             }
-            if (adType == null) {
-                logger.error(
-                        "null required type for AD id: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
-                        adId,
-                        pid);
-                return false;
-            }
-
             final Object value = props != null ? props.get(adId) : null;
-            if (value != null && !isMatchingADType(pid, adId, adType, value)) {
+            if (value != null && !isMatchingADType(pid, adId, ad.getType(), value)) {
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean isMatchingADType(String pid, String adId, String adType, Object value) {
+    private static boolean isMatchingADType(String pid, String adId, Scalar adType, Object value) {
         final Class<?> valueClass = value.getClass();
         final String propType =
                 valueClass.isArray() ? valueClass.getComponentType().getSimpleName() : valueClass.getSimpleName();
 
         try {
             logger.debug("pid: {}, property name: {}, type: {}", pid, adId, propType);
-            if (Scalar.fromValue(propType) != Scalar.fromValue(adType)) {
+            if (Scalar.fromValue(propType) != adType) {
                 logger.error(
                         "Type: {} for property named: {} does not match the AD type: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
                         propType,

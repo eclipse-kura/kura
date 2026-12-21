@@ -33,5 +33,5 @@ public abstract class ComponentKind {
             OCD ocd,
             Map<String, Object> mergedProperties,
             Map<String, Object> requestedProperties,
-            Supplier<ComponentConfiguration> current);
+            ComponentConfiguration current);
 }

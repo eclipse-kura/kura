@@ -372,7 +372,7 @@ public class ComponentUtil {
             return null;
         }
         if (defaultValue.isEmpty()) {
-            return getEmptyDefaultValue(attrDef, ctx);
+            return getEmptyDefaultValue(attrDef);
         }
 
         Object[] objectValues = null;
@@ -401,7 +401,7 @@ public class ComponentUtil {
         return objectValues;
     }
 
-    private static Object getEmptyDefaultValue(AD attrDef, ComponentContext ctx) {
+    private static Object getEmptyDefaultValue(AD attrDef) {
         final Scalar type = attrDef.getType();
 
         if (type != Scalar.STRING && type != Scalar.PASSWORD) {

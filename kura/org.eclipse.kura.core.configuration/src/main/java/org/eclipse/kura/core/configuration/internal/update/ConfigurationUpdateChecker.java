@@ -81,17 +81,19 @@ public final class ConfigurationUpdateChecker {
         final String pid = request.pid();
         final ComponentConfiguration current = request.currentConfiguration();
         final Map<String, Object> requestedProperties = getUpgradedProperties(pid, request.requestedProperties());
-        final Map<String, Object> updatedProperties =
-                getUpgradedProperties(pid, mergeProperties(current, request.requestedProperties()));
+        final Map<String, Object> propertiesToStore = getUpgradedProperties(pid,
+                mergeProperties(current, request.requestedProperties()));
         final OCD ocd = requireRegisteredOCD(pid, current);
-        final Map<String, Object> propertiesToStore = mergeWithDefaults(pid, ocd, updatedProperties);
+
+        this.service.addMissingDefaults(ocd, propertiesToStore);
+        propertiesToStore.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
 
         checkFactoryPidUnchanged(pid, requestedProperties);
         this.validationPolicy.get()
                 .checkValues(
                         pid,
                         this.kinds.of(pid)
-                                .findUpdateViolations(ocd, propertiesToStore, requestedProperties, () -> current));
+                                .findUpdateViolations(ocd, propertiesToStore, requestedProperties, current));
 
         request.verified(propertiesToStore);
     }
@@ -105,7 +107,7 @@ public final class ConfigurationUpdateChecker {
     private void verifyNewInstance(final NewFactoryInstance request, final Map<String, Object> properties)
             throws KuraException {
         final Map<String, Object> propertiesToStore =
-                this.service.mergeWithFactoryDefaults(request.factoryPid(), properties);
+                this.service.withFactoryDefaults(request.factoryPid(), properties);
 
         this.validationPolicy.get()
                 .checkValues(
@@ -117,7 +119,7 @@ public final class ConfigurationUpdateChecker {
     }
 
     private OCD requireRegisteredOCD(final String pid, final ComponentConfiguration current) throws KuraException {
-        OCD ocd = this.service.getOCDForPid(pid);
+        OCD ocd = this.service.definitionOf(pid);
 
         if (ocd == null && current != null) {
             ocd = current.getDefinition();
@@ -165,19 +167,6 @@ public final class ConfigurationUpdateChecker {
         ConfigurationUpgrade.upgrade(copy, this.bundleContext.get());
 
         return copy.getConfigurationProperties();
-    }
-
-    private Map<String, Object> mergeWithDefaults(
-            final String pid, final OCD ocd, final Map<String, Object> properties) {
-        final Map<String, Object> mergedProperties = new HashMap<>();
-        this.service.mergeWithDefaults(ocd, mergedProperties);
-        mergedProperties.putAll(properties);
-
-        if (!mergedProperties.containsKey(ConfigurationService.KURA_SERVICE_PID)) {
-            mergedProperties.put(ConfigurationService.KURA_SERVICE_PID, pid);
-        }
-
-        return mergedProperties;
     }
 
     private static Map<String, Object> mergeProperties(

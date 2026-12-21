@@ -17,7 +17,6 @@ import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_P
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -50,7 +49,7 @@ public final class ConfigurationAdminGateway {
         return this.configurationAdmin.get() != null;
     }
 
-    String servicePidOf(final String pid) {
+    private String servicePidOf(final String pid) {
         final String servicePid = this.registry.servicePidOf(pid);
 
         return servicePid != null ? servicePid : pid;
@@ -75,7 +74,13 @@ public final class ConfigurationAdminGateway {
     }
 
     public Configuration[] list(final String filter) throws IOException, InvalidSyntaxException {
-        return this.configurationAdmin.get().listConfigurations(filter);
+        final Configuration[] result = this.configurationAdmin.get().listConfigurations(filter);
+
+        return result == null ? new Configuration[0] : result;
+    }
+
+    public Configuration[] listByFactoryPid(final String factoryPid) throws IOException, InvalidSyntaxException {
+        return list("(" + ConfigurationAdmin.SERVICE_FACTORYPID + "=" + factoryPid + ")");
     }
 
     public Configuration[] listByServicePid(final String servicePid) throws IOException, InvalidSyntaxException {
@@ -90,11 +95,7 @@ public final class ConfigurationAdminGateway {
         }
 
         try {
-            final Configuration[] configurations = list(null);
-
-            if (configurations != null) {
-                Arrays.stream(configurations).map(Configuration::getPid).forEach(configurationPids::add);
-            }
+            Arrays.stream(list(null)).map(Configuration::getPid).forEach(configurationPids::add);
         } catch (final IOException | InvalidSyntaxException e) {
             logger.warn("Failed to list the configurations", e);
         }
@@ -103,22 +104,13 @@ public final class ConfigurationAdminGateway {
     }
 
     public Map<String, Configuration> byKuraServicePid() throws KuraException {
-
-        Map<String, Configuration> configAdminConfigs = new HashMap<>();
-
         try {
-            final Configuration[] currentKuraServiceConfigs = list("(" + KURA_SERVICE_PID + "=*)");
-
-            if (currentKuraServiceConfigs != null) {
-                configAdminConfigs = Arrays.stream(currentKuraServiceConfigs)
-                        .filter(ConfigurationAdminGateway::isKuraServicePidString)
-                        .collect(Collectors.toMap(ConfigurationAdminGateway::getKuraServicePid, Function.identity()));
-            }
-
+            return Arrays.stream(list("(" + KURA_SERVICE_PID + "=*)"))
+                    .filter(ConfigurationAdminGateway::isKuraServicePidString)
+                    .collect(Collectors.toMap(ConfigurationAdminGateway::getKuraServicePid, Function.identity()));
         } catch (final IOException | InvalidSyntaxException e) {
             throw new KuraException(KuraErrorCode.IO_ERROR, e);
         }
-        return configAdminConfigs;
     }
 
     private static boolean isKuraServicePidString(final Configuration config) {

@@ -46,14 +46,7 @@ public final class ComponentRegistry {
     }
 
     public synchronized Set<String> trackedPids() {
-        if (this.allActivatedPids.isEmpty()) {
-            return Collections.emptySet();
-        }
         return Collections.unmodifiableSet(new HashSet<>(this.allActivatedPids));
-    }
-
-    public synchronized List<String> trackedPidsCopy() {
-        return new ArrayList<>(this.allActivatedPids);
     }
 
     public synchronized boolean hasServicePid(final String pid) {

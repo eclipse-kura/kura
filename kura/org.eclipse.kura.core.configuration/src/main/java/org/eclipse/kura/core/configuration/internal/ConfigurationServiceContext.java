@@ -15,7 +15,6 @@ package org.eclipse.kura.core.configuration.internal;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.metatype.OCD;
@@ -23,28 +22,24 @@ import org.eclipse.kura.core.configuration.metatype.Tocd;
 
 public interface ConfigurationServiceContext {
 
-    Tocd getOCDForPid(String pid);
+    Tocd definitionOf(String pid);
 
-    ComponentConfiguration getSelfConfiguringComponentConfiguration(String pid);
+    ComponentConfiguration selfConfigurationOf(String pid);
 
-    List<ComponentConfiguration> getComponentConfigurationsInternal() throws KuraException;
+    List<ComponentConfiguration> currentConfigurations() throws KuraException;
 
-    List<ComponentConfiguration> buildCurrentConfiguration(List<ComponentConfiguration> componentConfigurations)
+    List<ComponentConfiguration> snapshotContent(List<ComponentConfiguration> componentConfigurations)
             throws KuraException;
 
-    Map<String, Object> getDefaultProperties(OCD ocd);
+    Map<String, Object> defaultsOf(OCD ocd);
 
-    boolean mergeWithDefaults(OCD ocd, Map<String, Object> properties);
+    boolean addMissingDefaults(OCD ocd, Map<String, Object> properties);
 
-    Map<String, Object> mergeWithFactoryDefaults(String factoryPid, Map<String, Object> properties);
+    Map<String, Object> withFactoryDefaults(String factoryPid, Map<String, Object> properties);
 
-    void registerComponentConfiguration(String pid, String servicePid, String factoryPid);
+    void register(String pid, String servicePid, String factoryPid);
 
-    void unregisterComponentConfiguration(String pid);
+    void unregister(String pid);
 
-    void trackPasswordProperties(String pid, Map<String, Object> properties);
-
-    Set<String> getPasswordPropertiesForPid(String pid);
-
-    void createFactoryInstance(String factoryPid, String pid, Map<String, Object> properties) throws KuraException;
+    void createInstance(String factoryPid, String pid, Map<String, Object> properties) throws KuraException;
 }

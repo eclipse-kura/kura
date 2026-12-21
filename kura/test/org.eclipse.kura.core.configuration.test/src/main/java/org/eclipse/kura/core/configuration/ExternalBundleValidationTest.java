@@ -38,6 +38,7 @@ import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.testcomponent.ExternalComponent;
+import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
@@ -220,21 +221,18 @@ public class ExternalBundleValidationTest {
     }
 
     @Test
-    public void storedValueOfACompatibleTypeDoesNotBlockAnUnrelatedUpdate() throws Exception {
+    public void storedValueOfAnotherNumericTypeBlocksAnUnrelatedUpdate() throws Exception {
         givenExternalBundleComponents();
         givenIntegerValue(5);
         givenStoredValue(VALIDATED_PID, INT_ATTR, 7L);
 
         whenValueIsUpdated(VALIDATED_PID, OPTION_ATTR, "second");
 
-        thenNoExceptionOccurred();
-        thenComponentReceives(VALIDATED_PID, OPTION_ATTR, "second");
-        thenComponentReceives(VALIDATED_PID, INT_ATTR, 7);
-        thenLatestSnapshotHolds(VALIDATED_PID, INT_ATTR, 7);
+        thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
     }
 
     @Test
-    public void storedValueThatCannotBeConvertedLosslesslyBlocksAnUnrelatedUpdate() throws Exception {
+    public void storedValueOutOfTheRangeOfTheDeclaredTypeBlocksAnUnrelatedUpdate() throws Exception {
         givenExternalBundleComponents();
         givenIntegerValue(5);
         givenStoredValue(VALIDATED_PID, INT_ATTR, Long.MAX_VALUE);
@@ -242,6 +240,19 @@ public class ExternalBundleValidationTest {
         whenValueIsUpdated(VALIDATED_PID, OPTION_ATTR, "second");
 
         thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+    }
+
+    @After
+    public void restoreTheIntegerTypeOfTheStoredValue() throws Exception {
+        final ConfigurationAdmin configurationAdmin = WaitUtil.waitForService(ConfigurationAdmin.class);
+        final Configuration configuration = configurationAdmin.getConfiguration(VALIDATED_PID, "?");
+        final Dictionary<String, Object> properties = configuration.getProperties();
+
+        if (properties != null && properties.get(INT_ATTR) != null && !(properties.get(INT_ATTR) instanceof Integer)) {
+            properties.put(INT_ATTR, 5);
+            configuration.update(properties);
+            thenComponentReceives(VALIDATED_PID, INT_ATTR, 5);
+        }
     }
 
     private void givenExternalBundleComponents() throws Exception {

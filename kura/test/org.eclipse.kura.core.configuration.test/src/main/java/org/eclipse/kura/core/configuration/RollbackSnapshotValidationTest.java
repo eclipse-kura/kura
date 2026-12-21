@@ -128,18 +128,20 @@ public class RollbackSnapshotValidationTest {
     }
 
     @Test
-    public void rollbackConvertsASnapshotValueOfACompatibleType() throws Throwable {
+    public void rollbackRejectsASnapshotValueOfAnotherNumericType() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenTargetSnapshotHolding(componentConfig(VALIDATED_PID, null, INT_ATTR, 7L));
+        givenSnapshotsAreRemembered();
 
         whenRollingBackToTheTargetSnapshot();
 
-        thenNoExceptionOccurred();
-        thenComponentHolds(VALIDATED_PID, INT_ATTR, 7);
+        thenFailedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
+        thenSnapshotsAreUnchanged();
     }
 
     @Test
-    public void rollbackRejectsASnapshotValueThatCannotBeConvertedLosslessly() throws Throwable {
+    public void rollbackRejectsASnapshotValueOutOfTheRangeOfTheDeclaredType() throws Throwable {
         givenIsolatedConfigurationServiceStartedWith(5, "initial");
         givenTargetSnapshotHolding(componentConfig(VALIDATED_PID, null, INT_ATTR, Long.MAX_VALUE));
         givenSnapshotsAreRemembered();

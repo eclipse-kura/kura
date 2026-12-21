@@ -55,7 +55,6 @@ final class ConfigurableComponentKind extends ComponentKind {
                 Configuration cfg = this.configurations.get(servicePid);
                 Map<String, Object> props = CollectionsUtil.dictionaryToMap(cfg.getProperties(), ocd,
                         this.service.getPasswordPropertiesForPid(pid));
-                MetatypeValueConverter.convertToDeclaredTypesSilently(ocd, props);
 
                 cc = new ComponentConfigurationImpl(pid, ocd, props);
             }

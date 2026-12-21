@@ -73,14 +73,14 @@ public class DeploymentPackageMetatypeUpgradeTest {
     }
 
     @Test
-    public void storedValueOfACompatibleTypeIsConvertedToTheUpgradedType() throws Exception {
+    public void storedValueOfANarrowerTypeIsKeptByTheUpgrade() throws Exception {
         givenServices();
         givenPackageVersion100IsInstalled();
         givenComponentIsConfiguredWith(WIDENED_ATTR, 7);
 
         whenPackageVersion110IsInstalled();
 
-        thenStoredValueBecomes(WIDENED_ATTR, 7L);
+        thenStoredValueIs(WIDENED_ATTR, 7);
     }
 
     @Test
@@ -99,7 +99,8 @@ public class DeploymentPackageMetatypeUpgradeTest {
     }
 
     @Test
-    public void updateWithAValueOfTheUpgradedTypeIsAccepted() throws Exception {
+    public void updateWithAValueOfTheUpgradedTypeIsRejectedWhileAnotherStoredValueKeepsThePreviousType()
+            throws Exception {
         givenServices();
         givenPackageVersion100IsInstalled();
         givenComponentIsConfiguredWith(CHANGED_TYPE_ATTR, "42");
@@ -107,8 +108,23 @@ public class DeploymentPackageMetatypeUpgradeTest {
 
         whenComponentIsUpdatedWith(CHANGED_TYPE_ATTR, 42);
 
+        thenUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenRejectionNames(WIDENED_ATTR);
+        thenStoredValueIs(CHANGED_TYPE_ATTR, "42");
+    }
+
+    @Test
+    public void updateThatBringsEveryValueToTheUpgradedTypesIsAccepted() throws Exception {
+        givenServices();
+        givenPackageVersion100IsInstalled();
+        givenComponentIsConfiguredWith(CHANGED_TYPE_ATTR, "42");
+        givenPackageVersion110IsInstalled();
+
+        whenComponentIsUpdatedWith(CHANGED_TYPE_ATTR, 42, WIDENED_ATTR, 7L);
+
         thenNoExceptionOccurred();
         thenStoredValueIs(CHANGED_TYPE_ATTR, 42);
+        thenStoredValueIs(WIDENED_ATTR, 7L);
     }
 
     @After
@@ -159,8 +175,18 @@ public class DeploymentPackageMetatypeUpgradeTest {
     }
 
     private void whenComponentIsUpdatedWith(final String attribute, final Object value) {
+        whenComponentIsUpdatedWith(new HashMap<>(Collections.singletonMap(attribute, value)));
+    }
+
+    private void whenComponentIsUpdatedWith(
+            final String attribute, final Object value, final String otherAttribute, final Object otherValue) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put(attribute, value);
+        properties.put(otherAttribute, otherValue);
+        whenComponentIsUpdatedWith(properties);
+    }
+
+    private void whenComponentIsUpdatedWith(final Map<String, Object> properties) {
 
         try {
             this.configurationService.updateConfiguration(PID, properties, false);
@@ -176,10 +202,6 @@ public class DeploymentPackageMetatypeUpgradeTest {
 
     private void thenStoredValueIs(final String attribute, final Object expected) {
         assertEquals(expected, storedValue(attribute));
-    }
-
-    private void thenStoredValueBecomes(final String attribute, final Object expected) {
-        WaitUtil.waitUntil(attribute + " becomes " + expected, () -> expected.equals(storedValue(attribute)));
     }
 
     private void thenNoExceptionOccurred() {

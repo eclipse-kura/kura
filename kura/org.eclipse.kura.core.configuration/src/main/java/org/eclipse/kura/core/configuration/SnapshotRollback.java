@@ -142,8 +142,6 @@ final class SnapshotRollback {
             final Map<String, Object> properties) {
         final Map<String, Object> result = new HashMap<>(properties);
 
-        MetatypeValueConverter.convertToDeclaredTypes(pid, ocd, result);
-
         if (ocd != null) {
             this.service.mergeWithDefaults(ocd, result);
         }

@@ -47,10 +47,10 @@ public class RebootCauseFileWriter {
 
     public static void writeRebootCause(final String rebootCauseFilePath, final String cause,
             final Instant failureTime) {
-        new RebootCauseFileWriter(rebootCauseFilePath).writeRebootCause(cause, failureTime, WRITE_TIMEOUT);
+        new RebootCauseFileWriter(rebootCauseFilePath).writeRebootCauseWithin(cause, failureTime, WRITE_TIMEOUT);
     }
 
-    void writeRebootCause(final String cause, final Instant failureTime, final Duration timeout) {
+    void writeRebootCauseWithin(final String cause, final Instant failureTime, final Duration timeout) {
         final FutureTask<Void> writeTask = new FutureTask<>(() -> writeRebootCause(cause, failureTime), null);
         final Thread writeThread = new Thread(writeTask, "RebootCauseFileWriter");
         writeThread.setDaemon(true);

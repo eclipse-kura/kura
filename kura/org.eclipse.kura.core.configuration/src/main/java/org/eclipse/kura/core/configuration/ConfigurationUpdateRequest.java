@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 
-abstract class UpdateRequest {
+abstract class ConfigurationUpdateRequest {
 
     private final String pid;
     private final Map<String, Object> requestedProperties;
@@ -25,12 +25,12 @@ abstract class UpdateRequest {
     private Map<String, Object> snapshotProperties;
     private Map<String, Object> propertiesToStore;
 
-    private UpdateRequest(final String pid, final Map<String, Object> requestedProperties) {
+    private ConfigurationUpdateRequest(final String pid, final Map<String, Object> requestedProperties) {
         this.pid = pid;
         this.requestedProperties = requestedProperties;
     }
 
-    static UpdateRequest of(
+    static ConfigurationUpdateRequest of(
             final ComponentRegistry registry,
             final ComponentConfiguration request,
             final Supplier<ComponentConfiguration> currentConfiguration) {
@@ -74,7 +74,7 @@ abstract class UpdateRequest {
         }
     }
 
-    static final class ComponentUpdate extends UpdateRequest {
+    static final class ComponentUpdate extends ConfigurationUpdateRequest {
 
         private final Supplier<ComponentConfiguration> currentConfiguration;
 
@@ -91,7 +91,7 @@ abstract class UpdateRequest {
         }
     }
 
-    static final class NewFactoryInstance extends UpdateRequest {
+    static final class NewFactoryInstance extends ConfigurationUpdateRequest {
 
         private final String factoryPid;
 

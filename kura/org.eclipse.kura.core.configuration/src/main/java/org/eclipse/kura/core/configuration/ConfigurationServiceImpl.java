@@ -1350,6 +1350,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                     .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
         }
 
+        @SuppressWarnings("java:S2139")
         void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
             for (final CheckedUpdate update : checkAllUpdates(this.requests, this.previousConfigurations::get)) {
                 try {
@@ -1394,6 +1395,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             }
         }
 
+        @SuppressWarnings("java:S2139")
         private void takeSnapshotOrUndo() throws KuraException {
             try {
                 ConfigurationServiceImpl.this.snapshotStore.create(this.snapshotConfigurations.values());

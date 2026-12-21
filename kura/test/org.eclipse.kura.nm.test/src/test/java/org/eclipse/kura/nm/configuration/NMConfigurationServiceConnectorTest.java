@@ -15,26 +15,38 @@ package org.eclipse.kura.nm.configuration;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
+
+import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.internal.linux.net.dns.DnsServerService;
 import org.eclipse.kura.nm.DBusConnectionMocks;
 import org.eclipse.kura.nm.NMDbusConnector;
+import org.eclipse.kura.nm.signal.handlers.NMDeviceActivatedHandler;
 import org.freedesktop.NetworkManager;
 import org.freedesktop.dbus.connections.impl.DBusConnection;
+import org.freedesktop.dbus.exceptions.DBusException;
+import org.freedesktop.networkmanager.Device;
 import org.junit.After;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.osgi.service.component.ComponentContext;
 
 public class NMConfigurationServiceConnectorTest {
 
     private final DBusConnection dbusConnection = DBusConnectionMocks.mockConnection();
+    private final NMDbusConnector ownConnector = mock(NMDbusConnector.class);
+    private NMDbusConnector sharedConnector;
     private NMConfigurationServiceImpl service;
 
     @Test
@@ -83,6 +95,68 @@ public class NMConfigurationServiceConnectorTest {
         thenTheConnectionIsClosed();
     }
 
+    @Test
+    public void failedActivationStopsTheAutoNatRulesApplier() throws Exception {
+        givenANetworkManagerThatFails();
+        givenTheSharedConnectorIsAcquired();
+        givenAServiceWithoutConnector();
+
+        whenTheActivationFails();
+
+        thenTheAutoNatRulesApplierIsStopped();
+    }
+
+    @Test
+    public void activationListensToTheDeviceActivations() throws Exception {
+        givenAServiceWithItsOwnConnector();
+
+        whenActivated();
+
+        thenTheDeviceActivationsAreListened();
+    }
+
+    @Test
+    public void deactivationStopsListeningToTheDeviceActivations() throws Exception {
+        givenAServiceWithItsOwnConnector();
+        givenActivated();
+
+        whenDeactivated();
+
+        thenTheDeviceActivationsAreNoLongerListened();
+    }
+
+    @Test
+    public void deactivationRemovesTheHandlerFromTheSharedConnector() throws Exception {
+        givenTheSharedConnectorIsAcquired();
+        givenAServiceWithoutConnector();
+        givenActivated();
+
+        whenDeactivated();
+
+        thenTheHandlerIsRemovedFromTheConnection();
+    }
+
+    @Test
+    public void activationSucceedsWhenTheDeviceActivationsCannotBeListened() throws Exception {
+        givenAServiceWithItsOwnConnector();
+        givenDeviceActivationsThatCannotBeListened();
+
+        whenActivated();
+
+        thenTheDeviceActivationsAreListened();
+    }
+
+    @Test
+    public void applyingAConfigurationKeepsListeningToTheDeviceActivations() throws Exception {
+        givenAConfigurationCanBeApplied();
+        givenAServiceWithoutConnector();
+        givenActivated();
+
+        whenAConfigurationIsApplied();
+
+        thenTheDeviceActivationsAreStillListened();
+    }
+
     @After
     public void tearDown() {
         for (int i = 0; i < 3; i++) {
@@ -101,7 +175,7 @@ public class NMConfigurationServiceConnectorTest {
     }
 
     private void givenAServiceWithItsOwnConnector() {
-        this.service = new NMConfigurationServiceImpl(mock(NMDbusConnector.class));
+        this.service = new NMConfigurationServiceImpl(this.ownConnector);
         this.service.setExecutorService(mock(CommandExecutorService.class));
         this.service.setDnsServerService(mock(DnsServerService.class));
     }
@@ -128,6 +202,48 @@ public class NMConfigurationServiceConnectorTest {
 
     private void thenTheConnectionIsClosed() {
         verify(this.dbusConnection).disconnect();
+    }
+
+    private void givenDeviceActivationsThatCannotBeListened() throws Exception {
+        doThrow(new DBusException("failure")).when(this.ownConnector).addDeviceActivatedHandler(any());
+    }
+
+    private void givenAConfigurationCanBeApplied() throws Exception {
+        this.sharedConnector = NMDbusConnector.acquire(this.dbusConnection);
+    }
+
+    private void whenAConfigurationIsApplied() throws Exception {
+        this.sharedConnector.apply(Collections.singletonMap("net.interfaces", ""));
+    }
+
+    private void thenTheDeviceActivationsAreListened() throws Exception {
+        verify(this.ownConnector).addDeviceActivatedHandler(any(NMDeviceActivatedHandler.class));
+    }
+
+    private void thenTheDeviceActivationsAreStillListened() throws Exception {
+        verify(this.dbusConnection).addSigHandler(eq(Device.StateChanged.class), any(NMDeviceActivatedHandler.class));
+        verify(this.dbusConnection, never())
+                .removeSigHandler(eq(Device.StateChanged.class), any(NMDeviceActivatedHandler.class));
+    }
+
+    private void thenTheDeviceActivationsAreNoLongerListened() throws Exception {
+        final ArgumentCaptor<NMDeviceActivatedHandler> handler = ArgumentCaptor
+                .forClass(NMDeviceActivatedHandler.class);
+        verify(this.ownConnector).addDeviceActivatedHandler(handler.capture());
+        verify(this.ownConnector).removeDeviceActivatedHandler(handler.getValue());
+    }
+
+    private void thenTheHandlerIsRemovedFromTheConnection() throws Exception {
+        final ArgumentCaptor<NMDeviceActivatedHandler> handler = ArgumentCaptor
+                .forClass(NMDeviceActivatedHandler.class);
+        verify(this.dbusConnection).addSigHandler(eq(Device.StateChanged.class), handler.capture());
+        verify(this.dbusConnection).removeSigHandler(Device.StateChanged.class, handler.getValue());
+    }
+
+    private void thenTheAutoNatRulesApplierIsStopped() throws Exception {
+        final Object applier = TestUtil.getFieldValue(this.service, "autoNatRulesApplier");
+        final ExecutorService worker = (ExecutorService) TestUtil.getFieldValue(applier, "worker");
+        assertTrue(worker.isShutdown());
     }
 
     private void givenANetworkManagerThatFails() throws Exception {

@@ -37,30 +37,30 @@ public final class ComponentRegistry {
     private final Map<String, String> servicePidByPid = new HashMap<>();
     private final Map<String, Set<String>> passwordPropertiesByPid = new HashMap<>();
 
-    public boolean isTracked(final String pid) {
+    public synchronized boolean isTracked(final String pid) {
         return this.allActivatedPids.contains(pid);
     }
 
-    public boolean isSelfConfiguring(final String pid) {
+    public synchronized boolean isSelfConfiguring(final String pid) {
         return this.activatedSelfConfigComponents.contains(pid);
     }
 
-    public Set<String> trackedPids() {
+    public synchronized Set<String> trackedPids() {
         if (this.allActivatedPids.isEmpty()) {
             return Collections.emptySet();
         }
         return Collections.unmodifiableSet(new HashSet<>(this.allActivatedPids));
     }
 
-    public List<String> trackedPidsCopy() {
+    public synchronized List<String> trackedPidsCopy() {
         return new ArrayList<>(this.allActivatedPids);
     }
 
-    public boolean hasServicePid(final String pid) {
+    public synchronized boolean hasServicePid(final String pid) {
         return this.servicePidByPid.containsKey(pid);
     }
 
-    public void requireNewPid(final String pid) throws KuraException {
+    public synchronized void requireNewPid(final String pid) throws KuraException {
         if (pid == null) {
             throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid cannot be null");
         }
@@ -71,15 +71,15 @@ public final class ComponentRegistry {
         }
     }
 
-    public String servicePidOf(final String pid) {
+    public synchronized String servicePidOf(final String pid) {
         return this.servicePidByPid.get(pid);
     }
 
-    public String factoryPidOf(final String pid) {
+    public synchronized String factoryPidOf(final String pid) {
         return this.factoryPidByPid.get(pid);
     }
 
-    public List<String> instancesOf(final String factoryPid) {
+    public synchronized List<String> instancesOf(final String factoryPid) {
         final List<String> instances = new ArrayList<>();
 
         for (final Map.Entry<String, String> entry : this.factoryPidByPid.entrySet()) {
@@ -91,18 +91,18 @@ public final class ComponentRegistry {
         return instances;
     }
 
-    public void addServicePids(final String pid, final String servicePid, final String factoryPid) {
+    public synchronized void addServicePids(final String pid, final String servicePid, final String factoryPid) {
         this.servicePidByPid.put(pid, servicePid);
         if (factoryPid != null) {
             this.factoryPidByPid.put(pid, factoryPid);
         }
     }
 
-    public void track(final String pid) {
+    public synchronized void track(final String pid) {
         this.allActivatedPids.add(pid);
     }
 
-    public void trackSelfConfiguring(final String pid, final String servicePid) {
+    public synchronized void trackSelfConfiguring(final String pid, final String servicePid) {
         if (!this.allActivatedPids.contains(pid)) {
             this.allActivatedPids.add(pid);
         }
@@ -112,7 +112,7 @@ public final class ComponentRegistry {
         }
     }
 
-    public void untrack(final String pid) {
+    public synchronized void untrack(final String pid) {
         this.servicePidByPid.remove(pid);
         this.factoryPidByPid.remove(pid);
         this.activatedSelfConfigComponents.remove(pid);
@@ -120,24 +120,27 @@ public final class ComponentRegistry {
         this.passwordPropertiesByPid.remove(pid);
     }
 
-    public boolean isPendingDelete(final String pid) {
+    public synchronized boolean isPendingDelete(final String pid) {
         return this.pendingDeletePids.contains(pid);
     }
 
-    public void markPendingDelete(final String pid) {
+    public synchronized void markPendingDelete(final String pid) {
         this.pendingDeletePids.add(pid);
     }
 
-    public void clearPendingDelete(final String pid) {
+    public synchronized void clearPendingDelete(final String pid) {
         this.pendingDeletePids.remove(pid);
     }
 
-    public void clearPendingDeletes() {
+    public synchronized void clearPendingDeletes() {
         this.pendingDeletePids.clear();
     }
 
-    public void trackPasswordProperties(final String pid, final Map<String, Object> properties) {
-        final Set<String> names = CollectionsUtil.passwordPropertyNames(properties);
+    public synchronized void trackPasswordProperties(final String pid, final Map<String, Object> properties) {
+        trackPasswordPropertyNames(pid, CollectionsUtil.passwordPropertyNames(properties));
+    }
+
+    public synchronized void trackPasswordPropertyNames(final String pid, final Set<String> names) {
         if (names.isEmpty()) {
             this.passwordPropertiesByPid.remove(pid);
         } else {
@@ -145,7 +148,7 @@ public final class ComponentRegistry {
         }
     }
 
-    public Set<String> passwordPropertiesOf(final String pid) {
+    public synchronized Set<String> passwordPropertiesOf(final String pid) {
         final Set<String> names = this.passwordPropertiesByPid.get(pid);
         return names == null ? Collections.emptySet() : new HashSet<>(names);
     }

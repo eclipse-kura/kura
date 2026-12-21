@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Dictionary;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -55,7 +57,8 @@ public final class SnapshotRollback {
     private final MetatypeCatalog catalog;
     private final ComponentKinds kinds;
     private final ValidationPolicy policy;
-    private final Map<String, ComponentConfiguration> snapshotConfigurations;
+    private final Map<String, ComponentConfiguration> snapshotConfigurations = new LinkedHashMap<>();
+    private final Set<String> repeatedPids = new HashSet<>();
     private final Map<String, Optional<ComponentConfiguration>> selfConfigurations = new HashMap<>();
     private final Map<String, Map<String, Object>> propertiesToWrite = new LinkedHashMap<>();
     private final List<Throwable> failures = new ArrayList<>();
@@ -67,21 +70,26 @@ public final class SnapshotRollback {
             final MetatypeCatalog catalog,
             final ComponentKinds kinds,
             final ValidationPolicy policy,
-            final Map<String, ComponentConfiguration> snapshotConfigurations) {
+            final List<ComponentConfiguration> snapshotConfigurations) {
         this.service = service;
         this.configurations = configurations;
         this.registry = registry;
         this.catalog = catalog;
         this.kinds = kinds;
         this.policy = policy;
-        this.snapshotConfigurations = snapshotConfigurations;
+
+        for (final ComponentConfiguration config : snapshotConfigurations) {
+            if (this.snapshotConfigurations.put(config.getPid(), config) != null) {
+                this.repeatedPids.add(config.getPid());
+            }
+        }
     }
 
     public Collection<ComponentConfiguration> getSnapshotConfigurations() {
         final List<ComponentConfiguration> result = new ArrayList<>();
 
         for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
-            final Map<String, Object> properties = config == null ? null : this.propertiesToWrite.get(config.getPid());
+            final Map<String, Object> properties = this.propertiesToWrite.get(config.getPid());
 
             result.add(properties == null ? config : new ComponentConfigurationImpl(config.getPid(), null, properties));
         }
@@ -93,11 +101,15 @@ public final class SnapshotRollback {
         final Map<String, KuraException> violations = new LinkedHashMap<>();
 
         for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
-            if (config == null || config.getConfigurationProperties() == null) {
+            if (config.getConfigurationProperties() == null) {
                 continue;
             }
 
             try {
+                if (this.repeatedPids.contains(config.getPid())) {
+                    this.policy.checkRepeatedComponent(config.getPid());
+                }
+
                 checkSnapshotConfiguration(config.getPid(), config.getConfigurationProperties());
             } catch (final KuraException e) {
                 violations.put(config.getPid(), e);
@@ -179,7 +191,7 @@ public final class SnapshotRollback {
                 configuration.delete();
                 iterator.remove();
                 this.service.unregisterComponentConfiguration(pid);
-            } catch (final IOException e) {
+            } catch (final IOException | IllegalStateException e) {
                 logger.warn("Failed to delete configuration {}", pid, e);
                 this.failures.add(e);
             }
@@ -209,7 +221,7 @@ public final class SnapshotRollback {
                 logger.info("Rolling back to default configuration for component pid: '{}'", pid);
                 rollbackConfiguration(
                         pid, completeProperties(pid, getRegisteredOCD(pid), new HashMap<>()), stored.getValue());
-            } catch (final IOException e) {
+            } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
                 logger.warn("Failed to revert to factory configuration {}", pid, e);
                 this.failures.add(e);
             }
@@ -223,7 +235,7 @@ public final class SnapshotRollback {
             try {
                 logger.info("Processing configuration rollback for component with pid {}...", pid);
                 rollbackConfiguration(pid, entry.getValue(), storedConfigurations.get(pid));
-            } catch (final IOException e) {
+            } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
                 logger.warn("Failed to rollback configuration for pid {}", pid, e);
                 this.failures.add(e);
             }

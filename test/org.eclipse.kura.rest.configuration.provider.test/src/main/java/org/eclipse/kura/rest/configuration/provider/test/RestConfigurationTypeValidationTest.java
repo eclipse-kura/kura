@@ -18,7 +18,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Collections;
-import java.util.Dictionary;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -32,7 +31,6 @@ import org.eclipse.kura.core.testutil.requesthandler.Transport.Response;
 import org.eclipse.kura.core.testutil.service.ServiceUtil;
 import org.eclipse.kura.util.wire.test.WireTestUtil;
 import org.junit.After;
-import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -46,8 +44,6 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
 
     private static final long REST_SERVICE_REBIND_TIMEOUT_MS = 30000;
 
-    private static Dictionary<String, Object> previousRestServiceProperties;
-
     private Integer initialPoolMaxSize;
     private Set<Long> snapshotsBeforeUpdate;
 
@@ -57,12 +53,7 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
 
     @BeforeClass
     public static void bindRestServiceToRealConfigurationService() throws Exception {
-        previousRestServiceProperties = ConfigurationRestServiceBinding.bindToRealConfigurationService();
-    }
-
-    @AfterClass
-    public static void restoreRestServiceConfiguration() throws Exception {
-        ConfigurationRestServiceBinding.restore(previousRestServiceProperties);
+        ConfigurationRestServiceBinding.bindToRealConfigurationService();
     }
 
     @Before

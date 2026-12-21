@@ -51,6 +51,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
+import org.eclipse.kura.KuraIOException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
@@ -529,6 +530,81 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
         thenResponseCodeIs(400);
         thenRejectedPidsAre("foo", "bar");
         thenRejectionMessageContains("check the log");
+        thenSnapshotIsNotTaken();
+    }
+
+    @Test
+    public void shouldReportAnInternalErrorWhenTheSnapshotCannotBeWritten() throws KuraException {
+        givenMockUpdateConfigurationsRejectsBecauseOf(
+                new KuraIOException(new IOException("disk full"), "disk full"), "foo");
+
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[{\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(500);
+        thenRejectedPidsAre("foo");
+    }
+
+    @Test
+    public void shouldReportAnInternalErrorWhenTheSnapshotCannotBeEncoded() throws KuraException {
+        givenMockUpdateConfigurationsRejectsBecauseOf(
+                new KuraException(KuraErrorCode.ENCODE_ERROR, "configuration"), "foo");
+
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[{\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(500);
+        thenRejectedPidsAre("foo");
+    }
+
+    @Test
+    public void shouldReportAnInternalErrorWhenAConfigurationCannotBeStored() throws KuraException {
+        givenMockUpdateConfigurationsRejectsBecauseOf(
+                new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, new IOException("disk full"), "foo"), "foo");
+
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[{\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(500);
+        thenRejectedPidsAre("foo");
+    }
+
+    @Test
+    public void shouldReportABadRequestWhenAValueIsNotValid() throws KuraException {
+        givenMockUpdateConfigurationsRejectsBecauseOf(
+                new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "testProp", "INTEGER", "invalid"),
+                "foo");
+
+        whenRequestIsPerformed(
+                new MethodSpec("PUT"),
+                "/configurableComponents/configurations/_update",
+                "{\"configs\":[{\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(400);
+        thenRejectedPidsAre("foo");
+    }
+
+    @Test
+    public void shouldReportABadRequestWhenTheFactoryInstanceAlreadyExists() throws KuraException {
+        givenMockCreateFactoryConfigurationFindsAnInstanceWithTheSamePid();
+
+        whenRequestIsPerformed(
+                new MethodSpec("POST"),
+                "/factoryComponents",
+                "{\"configs\":[{\"factoryPid\":\"factory\",\"pid\":\"foo\","
+                        + "\"properties\":{\"testProp\":{\"type\":\"INTEGER\",\"value\":15}}}]}");
+
+        thenResponseCodeIs(400);
         thenSnapshotIsNotTaken();
     }
 
@@ -2067,6 +2143,23 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
                         "updateConfigurations",
                         Collections.singletonList("foo"),
                         Collections.singletonList(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "foo"))))
+                .when(configurationService)
+                .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
+    }
+
+    private void givenMockCreateFactoryConfigurationFindsAnInstanceWithTheSamePid() throws KuraException {
+        Mockito.doThrow(new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid foo already exists"))
+                .when(configurationService)
+                .createFactoryConfiguration(
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.any(),
+                        ArgumentMatchers.anyBoolean());
+    }
+
+    private void givenMockUpdateConfigurationsRejectsBecauseOf(final KuraException cause, final String... pids)
+            throws KuraException {
+        doThrow(new KuraConfigurationUpdateException(Arrays.asList(pids), cause))
                 .when(configurationService)
                 .updateConfigurations(ArgumentMatchers.any(), ArgumentMatchers.anyBoolean());
     }

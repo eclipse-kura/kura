@@ -16,6 +16,7 @@ package org.eclipse.kura.core.configuration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.audit.AuditContext;
@@ -99,12 +100,12 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
     }
 
     @Override
-    public List<ComponentConfiguration> getSnapshot(long sid) throws KuraException {
+    public synchronized List<ComponentConfiguration> getSnapshot(long sid) throws KuraException {
         return audit(() -> super.getSnapshot(sid), "Get snapshot: " + sid);
     }
 
     @Override
-    public long snapshot() throws KuraException {
+    public synchronized long snapshot() throws KuraException {
         postConfigurationChangedEvent("");
         return audit(super::snapshot, "Take snapshot");
     }
@@ -143,7 +144,14 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
     }
 
     private String formatConfigurationPids(final List<ComponentConfiguration> configs) {
-        return configs.stream().map(ComponentConfiguration::getPid).reduce("", (a, b) -> a + " " + b);
+        if (configs == null) {
+            return "";
+        }
+
+        return configs.stream()
+                .filter(Objects::nonNull)
+                .map(ComponentConfiguration::getPid)
+                .reduce("", (a, b) -> a + " " + b);
     }
 
     private interface FallibleSupplier<T, E extends Throwable> {

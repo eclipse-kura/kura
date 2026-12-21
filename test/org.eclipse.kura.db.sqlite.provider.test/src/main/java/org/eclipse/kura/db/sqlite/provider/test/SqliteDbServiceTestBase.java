@@ -86,13 +86,6 @@ public class SqliteDbServiceTestBase {
         createdPids.add(pid);
     }
 
-    /*
-     * The metatype of the SQLite database service requires the WAL checkpoint and defrag intervals to be at least 60
-     * seconds, and the ConfigurationService rejects any shorter value. To see the periodic tasks run within a few
-     * seconds, these tests create the service instance straight in ConfigurationAdmin, which does not validate the
-     * configuration. The ConfigurationService still tracks the instance and only adds the missing defaults. This keeps
-     * the module fast without relaxing the metatype.
-     */
     protected void givenSqliteDbServiceWithIntervalsBelowMetatypeMinimum(final Map<String, Object> properties)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
 

@@ -120,6 +120,7 @@ public class ConcurrentConfigurationConsistencyTest {
         whenInstancesAreCreatedAndDeletedWhileTheTrackedComponentsAreRead(4, 25);
 
         thenNoUnexpectedFailureOccurred();
+        thenThePairWasTrackedInEveryRead();
         thenOnlyThePairIsStoredForTheFactory();
         thenThePairIsConsistent();
     }
@@ -299,6 +300,10 @@ public class ConcurrentConfigurationConsistencyTest {
     }
 
     private void thenNoReaderSawAHalfAppliedBatch() {
+        assertTrue(String.join("\n", this.inconsistencies), this.inconsistencies.isEmpty());
+    }
+
+    private void thenThePairWasTrackedInEveryRead() {
         assertTrue(String.join("\n", this.inconsistencies), this.inconsistencies.isEmpty());
     }
 

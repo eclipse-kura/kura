@@ -22,8 +22,10 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
@@ -35,6 +37,13 @@ import org.slf4j.LoggerFactory;
 public class DefaultExceptionHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(DefaultExceptionHandler.class);
+    private static final Set<KuraErrorCode> REQUEST_FAILURES = EnumSet.of(
+            KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID,
+            KuraErrorCode.CONFIGURATION_ATTRIBUTE_UNDEFINED,
+            KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING,
+            KuraErrorCode.CONFIGURATION_UPDATE,
+            KuraErrorCode.CONFIGURATION_ERROR,
+            KuraErrorCode.INVALID_PARAMETER);
 
     private DefaultExceptionHandler() {}
 
@@ -69,17 +78,27 @@ public class DefaultExceptionHandler {
             case CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING:
                 return true;
             case CONFIGURATION_UPDATE_REJECTED:
-                return !isCausedByIOException(e);
+                return !isCausedByAnInternalFailure(e);
             default:
                 return false;
         }
     }
 
-    private static boolean isCausedByIOException(final KuraException e) {
+    private static boolean isCausedByAnInternalFailure(final KuraException e) {
         final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
         failures.add(e.getCause());
 
-        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException);
+        return failures.stream().anyMatch(DefaultExceptionHandler::isInternalFailure);
+    }
+
+    private static boolean isInternalFailure(final Throwable failure) {
+        if (failure == null) {
+            return false;
+        }
+
+        return failure.getCause() instanceof IOException
+                || !(failure instanceof KuraException)
+                || !REQUEST_FAILURES.contains(((KuraException) failure).getCode());
     }
 
     public static KuraMessage toKuraMessage(final WebApplicationException e, final Optional<Gson> gson) {

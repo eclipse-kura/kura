@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Dictionary;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -55,6 +57,7 @@ public final class ConfigurationUpdate {
     private final List<ComponentConfiguration> currentConfigurations;
     private final Map<String, ComponentConfiguration> previousConfigurations;
     private final Map<String, ComponentConfiguration> snapshotConfigurations = new LinkedHashMap<>();
+    private final Set<String> repeatedPids = new HashSet<>();
     private final List<Runnable> undoActions = new ArrayList<>();
 
     public ConfigurationUpdate(
@@ -71,7 +74,7 @@ public final class ConfigurationUpdate {
         this.configurations = configurations;
         this.snapshotStore = snapshotStore;
 
-        this.requests = requests;
+        this.requests = mergeRepeatedComponents(requests);
         this.currentConfigurations = this.service.getComponentConfigurationsInternal();
         this.previousConfigurations = ComponentUtil.toMap(this.currentConfigurations);
     }
@@ -84,6 +87,7 @@ public final class ConfigurationUpdate {
             final ConfigurationUpdateRequest update = newRequest(request);
 
             try {
+                checkNotRepeated(request.getPid());
                 this.checker.check(update);
                 updates.add(update);
             } catch (final KuraException e) {
@@ -130,12 +134,15 @@ public final class ConfigurationUpdate {
 
         for (final ComponentConfiguration request : this.requests) {
             final ConfigurationUpdateRequest update = newRequest(request);
+            final int appliedActions = this.undoActions.size();
 
             try {
+                checkNotRepeated(request.getPid());
                 this.checker.check(update);
                 apply(update);
             } catch (final KuraException e) {
                 logger.warn("Error during updateConfigurations for component {}", request.getPid(), e);
+                undoDownTo(appliedActions);
                 failedPids.add(request.getPid());
                 failures.add(e);
             }
@@ -144,11 +151,36 @@ public final class ConfigurationUpdate {
         final boolean anyUpdateApplied = failures.size() < this.requests.size();
 
         if (takeSnapshot && !this.snapshotConfigurations.isEmpty() && (failures.isEmpty() || anyUpdateApplied)) {
-            this.snapshotStore.create(this.snapshotConfigurations.values());
+            takeSnapshotReporting(failures);
         }
 
         if (!failures.isEmpty()) {
             throw new KuraPartialConfigurationUpdateException("updateConfigurations", failedPids, failures);
+        }
+    }
+
+    private List<ComponentConfiguration> mergeRepeatedComponents(final List<ComponentConfiguration> configurations) {
+        final Map<String, ComponentConfiguration> merged = new LinkedHashMap<>();
+
+        for (final ComponentConfiguration configuration : configurations) {
+            final String pid = configuration.getPid();
+            final ComponentConfiguration previous = merged.putIfAbsent(pid, configuration);
+
+            if (previous != null) {
+                final Map<String, Object> properties = new HashMap<>(previous.getConfigurationProperties());
+                properties.putAll(configuration.getConfigurationProperties());
+
+                merged.put(pid, new ComponentConfigurationImpl(pid, null, properties));
+                this.repeatedPids.add(pid);
+            }
+        }
+
+        return new ArrayList<>(merged.values());
+    }
+
+    private void checkNotRepeated(final String pid) throws KuraException {
+        if (this.repeatedPids.contains(pid)) {
+            this.checker.checkRepeatedComponent(pid);
         }
     }
 
@@ -169,14 +201,21 @@ public final class ConfigurationUpdate {
                 .forEach(config -> this.snapshotConfigurations.put(config.getPid(), config));
     }
 
+    private void takeSnapshotReporting(final List<Throwable> failures) throws KuraException {
+        try {
+            this.snapshotStore.create(this.snapshotConfigurations.values());
+        } catch (final KuraException e) {
+            failures.forEach(e::addSuppressed);
+            throw e;
+        }
+    }
+
     @SuppressWarnings("java:S2139")
     private void takeSnapshotOrUndo() throws KuraException {
         try {
             this.snapshotStore.create(this.snapshotConfigurations.values());
         } catch (final KuraException e) {
-            logger.error(
-                    "The snapshot of the configuration update could not be written, restoring the components: {}",
-                    e.getMessage());
+            logger.error("The snapshot of the configuration update could not be written, restoring the components", e);
             undo();
 
             final Set<String> pids = new LinkedHashSet<>();
@@ -203,10 +242,14 @@ public final class ConfigurationUpdate {
         try {
             final Configuration config = this.configurations.ofComponent(pid);
             final Dictionary<String, Object> previousProperties = config.getProperties();
+            final Set<String> previousPasswords = this.registry.passwordPropertiesOf(pid);
 
+            this.undoActions.add(() -> {
+                restoreStoredConfiguration(pid, previousProperties);
+                this.registry.trackPasswordPropertyNames(pid, previousPasswords);
+            });
             this.service.trackPasswordProperties(pid, update.propertiesToStore());
             config.update(CollectionsUtil.mapToDictionary(update.propertiesToStore()));
-            this.undoActions.add(() -> restoreStoredConfiguration(pid, previousProperties));
             logger.info("Updating Configuration of ConfigurableComponent {} ... Done.", pid);
         } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
@@ -230,8 +273,12 @@ public final class ConfigurationUpdate {
     }
 
     private void undo() {
-        for (int i = this.undoActions.size() - 1; i >= 0; i--) {
-            this.undoActions.get(i).run();
+        undoDownTo(0);
+    }
+
+    private void undoDownTo(final int size) {
+        for (int i = this.undoActions.size() - 1; i >= size; i--) {
+            this.undoActions.remove(i).run();
         }
     }
 
@@ -239,12 +286,12 @@ public final class ConfigurationUpdate {
         try {
             final Configuration config = this.configurations.ofComponent(pid);
 
-            if (previousProperties != null) {
-                config.update(previousProperties);
-            } else {
+            if (previousProperties == null) {
                 config.delete();
+            } else if (!CollectionsUtil.equals(previousProperties, config.getProperties())) {
+                config.update(previousProperties);
             }
-        } catch (final IOException e) {
+        } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
             logger.error("Failed to restore the configuration of component {}", pid, e);
         }
     }
@@ -256,7 +303,7 @@ public final class ConfigurationUpdate {
             if (servicePid != null) {
                 this.configurations.get(servicePid).delete();
             }
-        } catch (final IOException e) {
+        } catch (final IOException | IllegalStateException e) {
             logger.error("Failed to remove the configuration of component {}", pid, e);
         }
 

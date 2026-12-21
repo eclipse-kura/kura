@@ -47,12 +47,18 @@ public class FailureHandler {
     }
 
     private static boolean isClientError(final Exception e) {
-        return e instanceof KuraException kuraException
-                && kuraException.getCode() != KuraErrorCode.CONFIGURATION_ERROR
-                && DefaultExceptionHandler.toWebApplicationException(e)
-                                .getResponse()
-                                .getStatus()
-                        == Status.BAD_REQUEST.getStatusCode();
+        if (!(e instanceof KuraException kuraException)) {
+            return false;
+        }
+
+        final KuraErrorCode code = kuraException.getCode();
+
+        return code == KuraErrorCode.INVALID_PARAMETER
+                || code != KuraErrorCode.CONFIGURATION_ERROR
+                        && DefaultExceptionHandler.toWebApplicationException(e)
+                                        .getResponse()
+                                        .getStatus()
+                                == Status.BAD_REQUEST.getStatusCode();
     }
 
     public void checkStatus() {

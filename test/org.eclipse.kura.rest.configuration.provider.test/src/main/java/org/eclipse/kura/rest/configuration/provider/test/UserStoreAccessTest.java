@@ -23,7 +23,6 @@ import com.eclipsesource.json.Json;
 import com.eclipsesource.json.JsonObject;
 import com.eclipsesource.json.JsonValue;
 import java.util.Collections;
-import java.util.Dictionary;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -36,7 +35,6 @@ import org.eclipse.kura.core.testutil.requesthandler.Transport.MethodSpec;
 import org.eclipse.kura.core.testutil.requesthandler.Transport.Response;
 import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.util.wire.test.WireTestUtil;
-import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -61,8 +59,6 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     private static final String CONFIG_ONLY_USER = "userStoreConfigOnly";
     private static final String CONFIG_ONLY_PASSWORD = "configOnlyPassword1!";
 
-    private static Dictionary<String, Object> previousRestServiceProperties;
-
     private Object userStoreConfigBeforeRequest;
 
     public UserStoreAccessTest() {
@@ -71,12 +67,7 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
 
     @BeforeClass
     public static void bindRestServiceToRealConfigurationService() throws Exception {
-        previousRestServiceProperties = ConfigurationRestServiceBinding.bindToRealConfigurationService();
-    }
-
-    @AfterClass
-    public static void restoreRestServiceConfiguration() throws Exception {
-        ConfigurationRestServiceBinding.restore(previousRestServiceProperties);
+        ConfigurationRestServiceBinding.bindToRealConfigurationService();
     }
 
     @Before

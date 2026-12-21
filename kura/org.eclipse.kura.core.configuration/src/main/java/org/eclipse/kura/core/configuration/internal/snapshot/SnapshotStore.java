@@ -139,7 +139,7 @@ public final class SnapshotStore {
                 }
             });
         } catch (IOException e) {
-            throw new KuraIOException(e);
+            throw new KuraIOException(e, e.getMessage());
         }
         logger.info("Writing snapshot - Saving {}... Done.", fSnapshot.getAbsolutePath());
     }
@@ -157,7 +157,7 @@ public final class SnapshotStore {
         } catch (FileNotFoundException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         } catch (IOException e) {
-            throw new KuraIOException(e);
+            throw new KuraIOException(e, e.getMessage());
         }
     }
 

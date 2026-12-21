@@ -348,6 +348,7 @@ final class IsolatedConfigurationService {
         });
         doAnswer(invocation -> {
                     if (this.failingUpdateServicePids.contains(servicePid)) {
+                        stored.put(servicePid, copy(invocation.getArgument(0)));
                         throw new IOException("Simulated ConfigurationAdmin update failure for " + servicePid);
                     }
 

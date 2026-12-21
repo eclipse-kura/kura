@@ -29,10 +29,8 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
-import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -561,19 +559,14 @@ public class ConfigurationRestService {
     }
 
     private static WebApplicationException toWebApplicationException(final KuraConfigurationUpdateException e) {
-        return new WebApplicationException(Response.status(getRejectionStatus(e))
+        final int status = DefaultExceptionHandler.toWebApplicationException(e)
+                .getResponse()
+                .getStatus();
+
+        return new WebApplicationException(Response.status(status)
                 .type(MediaType.APPLICATION_JSON)
                 .entity(new ConfigurationUpdateFailure(e.getMessage(), e.getFailedPids()))
                 .build());
-    }
-
-    private static Status getRejectionStatus(final KuraConfigurationUpdateException e) {
-        final List<Throwable> failures = new ArrayList<>(Arrays.asList(e.getSuppressed()));
-        failures.add(e.getCause());
-
-        return failures.stream().anyMatch(failure -> failure != null && failure.getCause() instanceof IOException)
-                ? Status.INTERNAL_SERVER_ERROR
-                : Status.BAD_REQUEST;
     }
 
     /**

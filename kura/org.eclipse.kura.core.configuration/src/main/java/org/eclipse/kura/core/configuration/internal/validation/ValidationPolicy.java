@@ -37,6 +37,13 @@ public enum ValidationPolicy {
         }
 
         @Override
+        public void checkRepeatedComponent(final String pid) throws KuraException {
+            logger.error("Configuration of component {} rejected: the component appears more than once", pid);
+            throw new KuraException(
+                    KuraErrorCode.INVALID_PARAMETER, "the component " + pid + " appears more than once");
+        }
+
+        @Override
         public void checkUntrackedComponent(final String pid) throws KuraException {
             logger.error("Configuration of component {} rejected: the component is not tracked", pid);
             throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
@@ -66,6 +73,11 @@ public enum ValidationPolicy {
                         pid,
                         violation.getMessage());
             }
+        }
+
+        @Override
+        public void checkRepeatedComponent(final String pid) {
+            logger.warn("Component {} appears more than once, its last values are used (validation is disabled)", pid);
         }
 
         @Override
@@ -100,6 +112,8 @@ public enum ValidationPolicy {
     }
 
     public abstract void checkValues(String pid, List<KuraException> violations) throws KuraException;
+
+    public abstract void checkRepeatedComponent(String pid) throws KuraException;
 
     public abstract void checkUntrackedComponent(String pid) throws KuraException;
 

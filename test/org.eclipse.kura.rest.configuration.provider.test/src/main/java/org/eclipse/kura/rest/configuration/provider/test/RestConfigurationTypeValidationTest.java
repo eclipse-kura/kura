@@ -19,7 +19,6 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.Collections;
 import java.util.Dictionary;
-import java.util.Hashtable;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -45,11 +44,6 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
     private static final String H2_DB_SERVICE_PID = "org.eclipse.kura.db.H2DbService";
     private static final String POOL_MAX_SIZE_PROPERTY = "db.connection.pool.max.size";
 
-    private static final String REST_SERVICE_PID =
-            "org.eclipse.kura.internal.rest.configuration.ConfigurationRestService";
-    private static final String CONFIGURATION_SERVICE_TARGET = "ConfigurationService.target";
-    private static final String REAL_CONFIGURATION_SERVICE_FILTER =
-            "(service.pid=org.eclipse.kura.configuration.ConfigurationService)";
     private static final long REST_SERVICE_REBIND_TIMEOUT_MS = 30000;
 
     private static Dictionary<String, Object> previousRestServiceProperties;
@@ -63,23 +57,12 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
 
     @BeforeClass
     public static void bindRestServiceToRealConfigurationService() throws Exception {
-        final Configuration config = getRestServiceConfiguration();
-        previousRestServiceProperties = config.getProperties();
-
-        final Dictionary<String, Object> properties = new Hashtable<>();
-        properties.put(CONFIGURATION_SERVICE_TARGET, REAL_CONFIGURATION_SERVICE_FILTER);
-        config.update(properties);
+        previousRestServiceProperties = ConfigurationRestServiceBinding.bindToRealConfigurationService();
     }
 
     @AfterClass
     public static void restoreRestServiceConfiguration() throws Exception {
-        final Configuration config = getRestServiceConfiguration();
-
-        if (previousRestServiceProperties == null) {
-            config.delete();
-        } else {
-            config.update(previousRestServiceProperties);
-        }
+        ConfigurationRestServiceBinding.restore(previousRestServiceProperties);
     }
 
     @Before
@@ -197,13 +180,5 @@ public class RestConfigurationTypeValidationTest extends AbstractRequestHandlerT
                         ConfigurationService.class,
                         Optional.of("(service.pid=org.eclipse.kura.configuration.ConfigurationService)"))
                 .get(30, TimeUnit.SECONDS);
-    }
-
-    private static Configuration getRestServiceConfiguration() throws Exception {
-        final ConfigurationAdmin configurationAdmin = WireTestUtil.trackService(
-                        ConfigurationAdmin.class, Optional.empty())
-                .get(30, TimeUnit.SECONDS);
-
-        return configurationAdmin.getConfiguration(REST_SERVICE_PID, "?");
     }
 }

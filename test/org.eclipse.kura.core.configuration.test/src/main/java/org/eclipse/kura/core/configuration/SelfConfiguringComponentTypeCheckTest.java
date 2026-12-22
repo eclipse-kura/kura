@@ -127,13 +127,58 @@ public class SelfConfiguringComponentTypeCheckTest {
     }
 
     @Test
-    public void configurationWithAValueOfTheWrongTypeIsNotReportedWithValidationDisabled() throws Throwable {
+    public void configurationWithAScalarOfTheWrongTypeIsKeptWithValidationDisabled() throws Throwable {
         givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
         givenValidationDisabled();
 
         whenTheComponentConfigurationIsRequested();
 
+        thenTheConfigurationIsReported();
+        thenTheReportedValueIs(INT_ATTR, "5");
+        thenTheReportedValueIs(STRING_ATTR, "value");
+    }
+
+    @Test
+    public void configurationWithAnArrayOfTheWrongTypeIsKeptWithValidationDisabled() throws Throwable {
+        givenSelfConfiguringComponentReturning(
+                definition(), properties(INT_ATTR, 5, STRING_ATTR, new Integer[] {1, 2}));
+        givenValidationDisabled();
+
+        whenTheComponentConfigurationIsRequested();
+
+        thenTheConfigurationIsReported();
+        thenTheReportedValueIs(INT_ATTR, 5);
+    }
+
+    @Test
+    public void configurationWithAValueOfAnUnsupportedClassIsNotReportedWithValidationDisabled() throws Throwable {
+        givenSelfConfiguringComponentReturning(
+                definition(), properties(INT_ATTR, new StringBuilder("5"), STRING_ATTR, "value"));
+        givenValidationDisabled();
+
+        whenTheComponentConfigurationIsRequested();
+
         thenNoConfigurationIsReported();
+    }
+
+    @Test
+    public void snapshotHoldsAValueOfTheWrongTypeWithValidationDisabled() throws Throwable {
+        givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
+        givenValidationDisabled();
+
+        whenASnapshotIsTaken();
+
+        thenTheSnapshotValueIs(INT_ATTR, "5");
+        thenTheSnapshotValueIs(STRING_ATTR, "value");
+    }
+
+    @Test
+    public void snapshotLeavesOutAConfigurationWithAValueOfTheWrongType() throws Throwable {
+        givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
+
+        whenASnapshotIsTaken();
+
+        thenTheSnapshotDoesNotHoldTheComponent();
     }
 
     @After
@@ -174,6 +219,10 @@ public class SelfConfiguringComponentTypeCheckTest {
         this.componentConfiguration = this.isolated.getService().getComponentConfiguration(PID);
     }
 
+    private void whenASnapshotIsTaken() throws Exception {
+        this.isolated.getService().snapshot();
+    }
+
     private void thenTheConfigurationIsReported() {
         assertNotNull(this.componentConfiguration);
     }
@@ -186,6 +235,14 @@ public class SelfConfiguringComponentTypeCheckTest {
         assertEquals(
                 expected,
                 this.componentConfiguration.getConfigurationProperties().get(id));
+    }
+
+    private void thenTheSnapshotValueIs(final String id, final Object expected) throws Exception {
+        assertEquals(expected, this.isolated.latestSnapshotEntry(PID).get(id));
+    }
+
+    private void thenTheSnapshotDoesNotHoldTheComponent() throws Exception {
+        assertNull(this.isolated.latestSnapshotEntry(PID));
     }
 
     private static Tocd definition() {

@@ -20,6 +20,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.AD;
+import org.eclipse.kura.configuration.metatype.Scalar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +58,18 @@ public enum ValidationPolicy {
         @Override
         public void checkComponentWithoutDefinition(final String pid) throws KuraException {
             throw newComponentRejection(pid, "no definition is available to validate it");
+        }
+
+        @Override
+        public boolean keepsMistypedValue(
+                final String pid, final String attributeId, final String valueType, final Scalar attributeType) {
+            logger.error(
+                    "Type: {} for property named: {} does not match the AD type: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
+                    valueType,
+                    attributeId,
+                    attributeType,
+                    pid);
+            return false;
         }
 
         @Override
@@ -105,6 +118,18 @@ public enum ValidationPolicy {
         }
 
         @Override
+        public boolean keepsMistypedValue(
+                final String pid, final String attributeId, final String valueType, final Scalar attributeType) {
+            logger.warn(
+                    "Type: {} for property named: {} does not match the AD type: {} for returned Configuration of SelfConfiguringComponent with pid: {}, it is kept (validation is disabled)",
+                    valueType,
+                    attributeId,
+                    attributeType,
+                    pid);
+            return true;
+        }
+
+        @Override
         public void reportStoredMismatch(final String pid, final List<KuraException> violations) {
             for (final KuraException violation : violations) {
                 logger.warn(STORED_MISMATCH_MESSAGE, pid, violation.getMessage());
@@ -132,6 +157,8 @@ public enum ValidationPolicy {
     public abstract void checkUntrackedComponent(String pid) throws KuraException;
 
     public abstract void checkComponentWithoutDefinition(String pid) throws KuraException;
+
+    public abstract boolean keepsMistypedValue(String pid, String attributeId, String valueType, Scalar attributeType);
 
     public abstract void reportStoredMismatch(String pid, List<KuraException> violations);
 

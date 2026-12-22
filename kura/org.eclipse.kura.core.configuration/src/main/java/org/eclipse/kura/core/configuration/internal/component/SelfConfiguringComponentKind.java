@@ -159,7 +159,7 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
         return hasMatchingADs(pid, ocd, cc.getConfigurationProperties());
     }
 
-    private static boolean hasMatchingADs(String pid, OCD ocd, Map<String, Object> props) {
+    private boolean hasMatchingADs(String pid, OCD ocd, Map<String, Object> props) {
         if (ocd.getAD() == null) {
             return true;
         }
@@ -181,23 +181,15 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
         return true;
     }
 
-    private static boolean isMatchingADType(String pid, String adId, Scalar adType, Object value) {
+    private boolean isMatchingADType(String pid, String adId, Scalar adType, Object value) {
         final Class<?> valueClass = value.getClass();
         final String propType =
                 valueClass.isArray() ? valueClass.getComponentType().getSimpleName() : valueClass.getSimpleName();
 
         try {
             logger.debug("pid: {}, property name: {}, type: {}", pid, adId, propType);
-            if (Scalar.fromValue(propType) != adType) {
-                logger.error(
-                        "Type: {} for property named: {} does not match the AD type: {} for returned Configuration of SelfConfiguringComponent with pid: {}",
-                        propType,
-                        adId,
-                        adType,
-                        pid);
-                return false;
-            }
-            return true;
+            return Scalar.fromValue(propType) == adType
+                    || this.service.validationPolicy().keepsMistypedValue(pid, adId, propType, adType);
         } catch (IllegalArgumentException e) {
             logger.error(
                     "Invalid class: {} for property named: {} for returned Configuration of SelfConfiguringComponent with pid: {}",

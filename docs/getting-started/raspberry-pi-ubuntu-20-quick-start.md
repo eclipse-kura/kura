@@ -38,7 +38,7 @@ following steps:
     ```
 
     !!! tip
-        **Optional**: Since version 5.3.0 Kura also supports [Eclipse Temurin&trade;](https://adoptium.net/en-GB/) as an alternative JVM. To install it you need to perform these additional steps:
+        **Optional**: Kura also runs on [Eclipse Temurin&trade;](https://adoptium.net/en-GB/) 21 as an alternative JVM. To install it you need to perform these additional steps:
 
         <details><summary>Debian Bookworm and earlier</summary>
 
@@ -53,7 +53,7 @@ following steps:
         ```
         ```bash
         sudo apt-get update
-        sudo apt-get install temurin-17-jdk
+        sudo apt-get install temurin-21-jdk
         ```
 
         </details>
@@ -74,7 +74,7 @@ following steps:
 
         ```bash
         sudo apt-get update
-        sudo apt-get install temurin-17-jdk
+        sudo apt-get install temurin-21-jdk
         ```
 
         </details>

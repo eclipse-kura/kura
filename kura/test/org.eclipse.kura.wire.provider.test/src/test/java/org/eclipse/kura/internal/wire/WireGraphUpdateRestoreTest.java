@@ -15,6 +15,7 @@ package org.eclipse.kura.internal.wire;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -91,14 +92,28 @@ public class WireGraphUpdateRestoreTest {
     @Test
     public void failedCreationRestoresTheDeletedComponents() throws Exception {
         givenTheCurrentGraph();
-        givenTheCreationOfTheNewComponentFails();
+        givenTheCreationOfTheNewComponentFailsWith(
+                new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "port", "500", "out of range"));
 
         whenTheGraphIsUpdated();
 
-        thenTheUpdateFailsWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenTheUpdateFailsWith(KuraErrorCode.BAD_REQUEST);
+        thenTheFailureReports(NEW_PID);
+        thenTheFailureReports("port");
         thenTheConfigurationsAreNotUpdated();
         thenComponentIsRestored(RECEIVER_FACTORY_PID, RECEIVER_PID, "receiver");
         thenComponentIsRestored(WIRE_ASSET_FACTORY_PID, ASSET_PID, "asset");
+        thenTheGraphIsUnchanged();
+    }
+
+    @Test
+    public void creationFailureThatIsNotARejectionIsReportedUnchanged() throws Exception {
+        givenTheCurrentGraph();
+        givenTheCreationOfTheNewComponentFailsWith(new KuraException(KuraErrorCode.CONFIGURATION_ERROR, "storage"));
+
+        whenTheGraphIsUpdated();
+
+        thenTheUpdateFailsWith(KuraErrorCode.CONFIGURATION_ERROR);
         thenTheGraphIsUnchanged();
     }
 
@@ -153,8 +168,8 @@ public class WireGraphUpdateRestoreTest {
                 .updateConfigurations(anyList(), eq(true));
     }
 
-    private void givenTheCreationOfTheNewComponentFails() throws KuraException {
-        doThrow(new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID))
+    private void givenTheCreationOfTheNewComponentFailsWith(final KuraException failure) throws KuraException {
+        doThrow(failure)
                 .when(this.configurationService)
                 .createFactoryConfiguration(eq(NEW_FACTORY_PID), eq(NEW_PID), anyMap(), anyBoolean());
     }
@@ -177,6 +192,10 @@ public class WireGraphUpdateRestoreTest {
     private void thenTheUpdateFailsWith(final KuraErrorCode code) {
         assertNotNull(this.occurredException);
         assertEquals(code, this.occurredException.getCode());
+    }
+
+    private void thenTheFailureReports(final String text) {
+        assertTrue(this.occurredException.getMessage(), this.occurredException.getMessage().contains(text));
     }
 
     private void thenTheCreatedComponentIsDeleted(final String pid) throws KuraException {

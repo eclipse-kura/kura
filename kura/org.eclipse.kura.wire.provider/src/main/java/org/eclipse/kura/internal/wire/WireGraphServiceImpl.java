@@ -399,10 +399,28 @@ public class WireGraphServiceImpl implements ConfigurableComponent, WireGraphSer
             configurationProps.put(Constants.EMITTER_PORT_COUNT_PROP_NAME.value(),
                     wireComponentProps.get(OUTPUT_PORT_COUNT));
 
-            this.configurationService.createFactoryConfiguration(factoryPid, configToCreate.getPid(),
-                    configurationProps, false);
+            createComponent(factoryPid, configToCreate.getPid(), configurationProps);
             createdPids.add(configToCreate.getPid());
         }
+    }
+
+    private void createComponent(final String factoryPid, final String pid, final Map<String, Object> properties)
+            throws KuraException {
+        try {
+            this.configurationService.createFactoryConfiguration(factoryPid, pid, properties, false);
+        } catch (final KuraException e) {
+            if (isInvalidConfiguration(e)) {
+                throw new KuraException(KuraErrorCode.BAD_REQUEST, e,
+                        "The component " + pid + " was rejected: " + e.getMessage());
+            }
+            throw e;
+        }
+    }
+
+    private static boolean isInvalidConfiguration(final KuraException e) {
+        return e.getCode() == KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID
+                || e.getCode() == KuraErrorCode.CONFIGURATION_ATTRIBUTE_UNDEFINED
+                || e.getCode() == KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING;
     }
 
     private void deleteComponents(final Set<String> pids, final List<ComponentConfiguration> deletedComponents)

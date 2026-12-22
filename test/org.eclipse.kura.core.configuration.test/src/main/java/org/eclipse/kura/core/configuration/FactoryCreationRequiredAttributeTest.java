@@ -208,10 +208,9 @@ public class FactoryCreationRequiredAttributeTest {
     }
 
     private void thenInstanceReceives(final String pid, final String key, final Object value) {
-        WaitUtil.waitUntil(pid + " did not receive " + key + "=" + value, () -> {
-            final Map<String, Object> properties = ExternalComponent.getProperties(pid);
-            return properties != null && value.equals(properties.get(key));
-        });
+        WaitUtil.waitUntil(
+                pid + " did not receive " + key + "=" + value,
+                () -> value.equals(ExternalComponent.getProperty(pid, key)));
     }
 
     private static Map<String, Object> properties(final Object... keysAndValues) {

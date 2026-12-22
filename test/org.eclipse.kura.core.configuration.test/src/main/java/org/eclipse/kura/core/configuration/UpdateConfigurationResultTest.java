@@ -306,10 +306,7 @@ public class UpdateConfigurationResultTest {
     private void givenActivatedServiceWithInitialSnapshot() throws Throwable {
         this.isolated = new IsolatedConfigurationService(
                 FrameworkUtil.getBundle(UpdateConfigurationResultTest.class).getBundleContext());
-        this.isolated.activate();
-        this.isolated.getService().registerComponentConfiguration(VALIDATED_PID, VALIDATED_PID, null);
-        this.isolated.getService().registerComponentConfiguration(REQUIRED_PID, REQUIRED_PID, null);
-        this.isolated.getService().snapshot();
+        this.isolated.activateTracking(VALIDATED_PID, REQUIRED_PID);
         this.snapshotsBefore = new TreeSet<>(this.isolated.getService().getSnapshots());
     }
 
@@ -406,14 +403,10 @@ public class UpdateConfigurationResultTest {
 
     private void thenLatestSnapshotHolds(final String pid, final String key, final Object expectedValue)
             throws KuraException {
-        final Long latestId = ((TreeSet<Long>) this.isolated.getService().getSnapshots()).last();
-        final List<ComponentConfiguration> snapshot = this.isolated.getService().getSnapshot(latestId);
-        final ComponentConfiguration config = snapshot.stream()
-                .filter(c -> pid.equals(c.getPid()))
-                .findFirst()
-                .orElse(null);
-        assertNotNull("Component " + pid + " missing from snapshot", config);
-        assertEquals(expectedValue, config.getConfigurationProperties().get(key));
+        final Map<String, Object> entry = this.isolated.latestSnapshotEntry(pid);
+
+        assertNotNull("Component " + pid + " missing from the snapshot", entry);
+        assertEquals(expectedValue, entry.get(key));
     }
 
     private void thenComponentPropertyEquals(final String pid, final String key, final Object expectedValue)

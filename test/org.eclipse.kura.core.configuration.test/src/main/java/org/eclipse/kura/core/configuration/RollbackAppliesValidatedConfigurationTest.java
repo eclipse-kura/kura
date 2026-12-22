@@ -28,15 +28,14 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.Constants;
@@ -178,13 +177,7 @@ public class RollbackAppliesValidatedConfigurationTest {
         this.isolated = new IsolatedConfigurationService(
                 FrameworkUtil.getBundle(RollbackAppliesValidatedConfigurationTest.class)
                         .getBundleContext());
-        this.isolated.activate();
-
-        for (final String pid : pids) {
-            this.isolated.getService().registerComponentConfiguration(pid, pid, null);
-        }
-
-        this.isolated.getService().snapshot();
+        this.isolated.activateTracking(pids);
     }
 
     private void givenConfigurationValidationDisabled() {
@@ -261,28 +254,18 @@ public class RollbackAppliesValidatedConfigurationTest {
         final List<Dictionary<String, Object>> writes = this.isolated.getUpdates(pid);
 
         assertEquals(writes.toString(), 1, writes.size());
-        assertEquals(expected, toMap(writes.get(0)));
+        assertEquals(expected, CollectionsUtil.dictionaryToMap(writes.get(0), null));
     }
 
     private void thenLatestSnapshotIsNewerThanTheTarget() throws Throwable {
-        assertTrue(latestSnapshotId() > this.targetSnapshot);
+        assertTrue(this.isolated.latestSnapshotId() > this.targetSnapshot);
     }
 
     private void thenLatestSnapshotHoldsTheStoredConfigurationOf(final String pid, final String servicePid)
             throws Throwable {
         assertNotNull("No configuration stored for " + pid, servicePid);
 
-        final Map<String, Object> entry = this.isolated.getService().getSnapshot(latestSnapshotId()).stream()
-                .filter(config -> pid.equals(config.getPid()))
-                .findFirst()
-                .map(config -> (Map<String, Object>) new HashMap<>(config.getConfigurationProperties()))
-                .orElse(null);
-
-        assertEquals(this.isolated.getStoredPropertiesOf(servicePid), entry);
-    }
-
-    private long latestSnapshotId() throws Throwable {
-        return ((TreeSet<Long>) this.isolated.getService().getSnapshots()).last();
+        assertEquals(this.isolated.getStoredPropertiesOf(servicePid), this.isolated.latestSnapshotEntry(pid));
     }
 
     private int countStoredUpdates() {
@@ -293,16 +276,6 @@ public class RollbackAppliesValidatedConfigurationTest {
         }
 
         return count;
-    }
-
-    private static Map<String, Object> toMap(final Dictionary<String, Object> dictionary) {
-        final Map<String, Object> result = new HashMap<>();
-
-        for (final String key : Collections.list(dictionary.keys())) {
-            result.put(key, dictionary.get(key));
-        }
-
-        return result;
     }
 
     private static Map<String, Object> validatedProperties(final Object value) {

@@ -20,6 +20,7 @@ import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.REQUIRE
 import static org.eclipse.kura.core.configuration.ExternalMetatypeBundle.VALIDATED_PID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -311,19 +312,12 @@ public class RollbackSnapshotValidationTest {
                 "expected no updates for " + pid, this.isolated.getUpdates(pid).isEmpty());
     }
 
-    private void thenLatestSnapshotHolds(final String pid, final String attribute, final Object value)
+    private void thenLatestSnapshotHolds(final String pid, final String key, final Object expectedValue)
             throws KuraException {
-        final long latestId = Collections.max(this.isolated.getService().getSnapshots());
+        final Map<String, Object> entry = this.isolated.latestSnapshotEntry(pid);
 
-        for (final ComponentConfiguration configuration :
-                this.isolated.getService().getSnapshot(latestId)) {
-            if (pid.equals(configuration.getPid())) {
-                assertEquals(value, configuration.getConfigurationProperties().get(attribute));
-                return;
-            }
-        }
-
-        throw new AssertionError("snapshot " + latestId + " does not contain " + pid);
+        assertNotNull("Component " + pid + " missing from the snapshot", entry);
+        assertEquals(expectedValue, entry.get(key));
     }
 
     private void thenComponentHolds(final String pid, final String attribute, final Object value) {

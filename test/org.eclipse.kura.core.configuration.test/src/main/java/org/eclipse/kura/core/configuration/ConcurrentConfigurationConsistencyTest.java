@@ -318,8 +318,8 @@ public class ConcurrentConfigurationConsistencyTest {
 
     private void thenEverySnapshotHoldsAConsistentPair() throws Throwable {
         for (final long id : this.isolated.getService().getSnapshots()) {
-            final Map<String, Object> left = snapshotEntry(id, LEFT);
-            final Map<String, Object> right = snapshotEntry(id, RIGHT);
+            final Map<String, Object> left = this.isolated.snapshotEntry(id, LEFT);
+            final Map<String, Object> right = this.isolated.snapshotEntry(id, RIGHT);
 
             assertEquals("snapshot " + id + " holds only one of the pair", left == null, right == null);
 
@@ -330,14 +330,12 @@ public class ConcurrentConfigurationConsistencyTest {
     }
 
     private void thenLatestSnapshotHoldsTheCurrentPair() throws Throwable {
-        final long latest = latestSnapshotId();
-
         assertEquals(
                 currentProperties(LEFT).get(INT_ATTR),
-                snapshotEntry(latest, LEFT).get(INT_ATTR));
+                this.isolated.latestSnapshotEntry(LEFT).get(INT_ATTR));
         assertEquals(
                 currentProperties(RIGHT).get(INT_ATTR),
-                snapshotEntry(latest, RIGHT).get(INT_ATTR));
+                this.isolated.latestSnapshotEntry(RIGHT).get(INT_ATTR));
     }
 
     private void thenEverySnapshotRequestWroteItsOwnSnapshot() throws Throwable {
@@ -350,7 +348,7 @@ public class ConcurrentConfigurationConsistencyTest {
         String previous = counter(0);
 
         for (final long id : new TreeSet<>(this.isolated.getService().getSnapshots())) {
-            final Map<String, Object> entry = snapshotEntry(id, COUNTER);
+            final Map<String, Object> entry = this.isolated.snapshotEntry(id, COUNTER);
 
             if (entry == null) {
                 continue;
@@ -367,7 +365,7 @@ public class ConcurrentConfigurationConsistencyTest {
 
     private void thenLatestSnapshotHoldsTheCounter(final int expected) throws Throwable {
         assertEquals(
-                counter(expected), snapshotEntry(latestSnapshotId(), COUNTER).get(REQUIRED_ATTR));
+                counter(expected), this.isolated.latestSnapshotEntry(COUNTER).get(REQUIRED_ATTR));
         assertEquals(counter(expected), currentProperties(COUNTER).get(REQUIRED_ATTR));
     }
 
@@ -498,18 +496,6 @@ public class ConcurrentConfigurationConsistencyTest {
         final ComponentConfiguration config = this.isolated.getService().getComponentConfiguration(pid);
 
         return config == null ? null : config.getConfigurationProperties();
-    }
-
-    private Map<String, Object> snapshotEntry(final long id, final String pid) throws Throwable {
-        return this.isolated.getService().getSnapshot(id).stream()
-                .filter(config -> pid.equals(config.getPid()))
-                .findFirst()
-                .map(config -> (Map<String, Object>) new HashMap<>(config.getConfigurationProperties()))
-                .orElse(null);
-    }
-
-    private long latestSnapshotId() throws Throwable {
-        return new TreeSet<>(this.isolated.getService().getSnapshots()).last();
     }
 
     private static ComponentConfiguration pairUpdate(final String pid, final int value) {

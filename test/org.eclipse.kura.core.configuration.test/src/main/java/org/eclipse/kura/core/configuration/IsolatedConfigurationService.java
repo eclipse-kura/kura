@@ -44,6 +44,7 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraIOException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.marshalling.Marshaller;
@@ -115,14 +116,8 @@ final class IsolatedConfigurationService {
                 configurations);
     }
 
-    void trackComponent(final String pid) throws Throwable {
-        TestUtil.invokePrivate(
-                this.service,
-                "registerComponentConfiguration",
-                new Class<?>[] {String.class, String.class, String.class},
-                pid,
-                pid,
-                null);
+    void trackComponent(final String pid) {
+        this.service.registerComponentConfiguration(pid, pid, null);
     }
 
     void activate() throws Exception {
@@ -130,6 +125,34 @@ final class IsolatedConfigurationService {
         when(componentContext.getBundleContext()).thenReturn(this.bundleContext);
 
         this.service.activate(componentContext);
+    }
+
+    void activateTracking(final String... pids) throws Exception {
+        activate();
+
+        for (final String pid : pids) {
+            trackComponent(pid);
+        }
+
+        this.service.snapshot();
+    }
+
+    long latestSnapshotId() throws KuraException {
+        return Collections.max(this.service.getSnapshots());
+    }
+
+    Map<String, Object> latestSnapshotEntry(final String pid) throws KuraException {
+        return snapshotEntry(latestSnapshotId(), pid);
+    }
+
+    Map<String, Object> snapshotEntry(final long id, final String pid) throws KuraException {
+        for (final ComponentConfiguration configuration : this.service.getSnapshot(id)) {
+            if (pid.equals(configuration.getPid())) {
+                return new HashMap<>(configuration.getConfigurationProperties());
+            }
+        }
+
+        return null;
     }
 
     void reactivate() throws Exception {
@@ -237,19 +260,8 @@ final class IsolatedConfigurationService {
 
     Map<String, Object> getStoredPropertiesOf(final String servicePid) {
         final Configuration configuration = this.configurations.get(servicePid);
-        final Dictionary<String, Object> properties = configuration == null ? null : configuration.getProperties();
 
-        if (properties == null) {
-            return null;
-        }
-
-        final Map<String, Object> result = new HashMap<>();
-
-        for (final String key : Collections.list(properties.keys())) {
-            result.put(key, properties.get(key));
-        }
-
-        return result;
+        return configuration == null ? null : CollectionsUtil.dictionaryToMap(configuration.getProperties(), null);
     }
 
     void clearFailures() {

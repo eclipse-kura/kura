@@ -34,8 +34,8 @@ import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotRollback;
+import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotStore;
 import org.eclipse.kura.core.configuration.internal.validation.MetatypeCatalog;
-import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
@@ -364,7 +364,7 @@ public class PasswordTypePreservationTest {
                 (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
                 (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),
                 (ComponentKinds) TestUtil.getFieldValue(this.configurationService, "kinds"),
-                ValidationPolicy.STRICT,
+                (SnapshotStore) TestUtil.getFieldValue(this.configurationService, "snapshotStore"),
                 Collections.emptyList());
     }
 

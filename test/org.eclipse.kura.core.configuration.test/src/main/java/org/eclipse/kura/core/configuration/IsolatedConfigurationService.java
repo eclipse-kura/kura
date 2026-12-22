@@ -219,6 +219,10 @@ final class IsolatedConfigurationService {
         return configuration != null && configuration.getProperties() != null;
     }
 
+    boolean isKnown(final String servicePid) {
+        return this.configurations.containsKey(servicePid);
+    }
+
     void failDeletesFor(final String servicePid) {
         this.failingDeleteServicePids.add(servicePid);
     }

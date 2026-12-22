@@ -476,12 +476,17 @@ public interface ConfigurationService {
      * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
      * unchanged. A factory instance whose factory is not installed is restored.
      * <br>
+     * If the configuration of a component or the new snapshot cannot be stored, the components that were already
+     * rolled back get their previous configuration again, and the rollback is rejected.
+     * <br>
      * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), these
-     * problems are logged as warnings and the rollback proceeds.
+     * problems are logged as warnings and the rollback proceeds. If the configuration of a component cannot be stored,
+     * the others are rolled back and a {@link org.eclipse.kura.KuraPartialSuccessException} is thrown.
      *
      * @return the ID of the snapshot it rolled back to
      * @throws KuraException
      *             if fewer than two snapshots are available or if the target snapshot fails validation
+     *             or cannot be stored
      */
     public long rollback() throws KuraException;
 
@@ -494,8 +499,12 @@ public interface ConfigurationService {
      * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
      * unchanged. A factory instance whose factory is not installed is restored.
      * <br>
+     * If the configuration of a component or the new snapshot cannot be stored, the components that were already
+     * rolled back get their previous configuration again, and the rollback is rejected.
+     * <br>
      * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), these
-     * problems are logged as warnings and the rollback proceeds.
+     * problems are logged as warnings and the rollback proceeds. If the configuration of a component cannot be stored,
+     * the others are rolled back and a {@link org.eclipse.kura.KuraPartialSuccessException} is thrown.
      *
      * @param id
      *            ID of the snapshot we need to rollback to
@@ -503,6 +512,7 @@ public interface ConfigurationService {
      *             with code {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_NOT_FOUND} if the snapshot
      *             does not exist, {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
      *             snapshot cannot be read or parsed, or if the target snapshot fails validation
+     *             or cannot be stored
      */
     public void rollback(long id) throws KuraException;
 }

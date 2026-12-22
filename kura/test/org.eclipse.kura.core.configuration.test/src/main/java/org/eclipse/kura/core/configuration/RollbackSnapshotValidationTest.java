@@ -239,8 +239,8 @@ public class RollbackSnapshotValidationTest {
         this.isolated.saveSnapshot(Arrays.asList(componentConfig(VALIDATED_PID, null, INT_ATTR, intValue),
                 componentConfig(REQUIRED_PID, null, OPTIONAL_ATTR, optionalValue)));
         this.isolated.activate();
-        this.isolated.track(VALIDATED_PID);
-        this.isolated.track(REQUIRED_PID);
+        this.isolated.trackComponent(VALIDATED_PID);
+        this.isolated.trackComponent(REQUIRED_PID);
     }
 
     private void givenConfigurationValidation(final boolean enabled) {
@@ -310,18 +310,12 @@ public class RollbackSnapshotValidationTest {
         assertTrue("expected no updates for " + pid, this.isolated.getUpdates(pid).isEmpty());
     }
 
-    private void thenLatestSnapshotHolds(final String pid, final String attribute, final Object value)
+    private void thenLatestSnapshotHolds(final String pid, final String key, final Object expectedValue)
             throws KuraException {
-        final long latestId = Collections.max(this.isolated.getService().getSnapshots());
+        final Map<String, Object> entry = this.isolated.latestSnapshotEntry(pid);
 
-        for (final ComponentConfiguration configuration : this.isolated.getService().getSnapshot(latestId)) {
-            if (pid.equals(configuration.getPid())) {
-                assertEquals(value, configuration.getConfigurationProperties().get(attribute));
-                return;
-            }
-        }
-
-        throw new AssertionError("snapshot " + latestId + " does not contain " + pid);
+        assertNotNull("Component " + pid + " missing from the snapshot", entry);
+        assertEquals(expectedValue, entry.get(key));
     }
 
     private void thenComponentHolds(final String pid, final String attribute, final Object value) {

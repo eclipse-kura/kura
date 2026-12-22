@@ -28,7 +28,6 @@ import static org.junit.Assert.fail;
 
 import java.util.Collections;
 import java.util.Dictionary;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -341,19 +340,19 @@ public class ExternalBundleValidationTest {
 
     private void thenComponentReceives(final String pid, final String attribute, final Object value) {
         WaitUtil.waitUntil(pid + " did not receive " + attribute + "=" + value,
-                () -> value.equals(receivedValue(pid, attribute)));
+                () -> value.equals(ExternalComponent.getProperty(pid, attribute)));
     }
 
     private void thenConfigurationHolds(final String pid, final String attribute, final Object value)
             throws KuraException {
         assertEquals(value, currentValue(pid, attribute));
-        assertEquals(value, receivedValue(pid, attribute));
+        assertEquals(value, ExternalComponent.getProperty(pid, attribute));
     }
 
     private void thenConfigurationDoesNotHold(final String pid, final String attribute, final Object value)
             throws KuraException {
         assertNotEquals(value, currentValue(pid, attribute));
-        assertNotEquals(value, receivedValue(pid, attribute));
+        assertNotEquals(value, ExternalComponent.getProperty(pid, attribute));
     }
 
     private void thenLatestSnapshotHolds(final String pid, final String attribute, final Object value)
@@ -384,12 +383,6 @@ public class ExternalBundleValidationTest {
 
         fail("snapshot " + latestId + " does not contain " + pid);
         return null;
-    }
-
-    private static Object receivedValue(final String pid, final String attribute) {
-        final Map<String, Object> properties = ExternalComponent.getProperties(pid);
-
-        return properties == null ? null : properties.get(attribute);
     }
 
     private boolean isTracked(final String pid) {

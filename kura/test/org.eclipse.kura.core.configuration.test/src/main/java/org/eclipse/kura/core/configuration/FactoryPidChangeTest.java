@@ -221,7 +221,8 @@ public class FactoryPidChangeTest {
     }
 
     private void thenInstanceReceives(final String pid, final Object value) {
-        WaitUtil.waitUntil(pid + " did not receive " + value, () -> value.equals(receivedValue(pid)));
+        WaitUtil.waitUntil(
+                pid + " did not receive " + value, () -> value.equals(ExternalComponent.getProperty(pid, INT_ATTR)));
     }
 
     private void thenNoSnapshotIsTaken() throws KuraException {
@@ -248,11 +249,5 @@ public class FactoryPidChangeTest {
         properties.put(INT_ATTR, NEW_VALUE);
         properties.put(REQUIRED_ATTR, "x");
         return properties;
-    }
-
-    private static Object receivedValue(final String pid) {
-        final Map<String, Object> properties = ExternalComponent.getProperties(pid);
-
-        return properties == null ? null : properties.get(INT_ATTR);
     }
 }

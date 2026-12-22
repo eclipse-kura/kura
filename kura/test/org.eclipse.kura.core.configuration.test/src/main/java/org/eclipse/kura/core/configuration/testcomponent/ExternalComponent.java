@@ -28,6 +28,12 @@ public class ExternalComponent implements ConfigurableComponent {
         return PROPERTIES.get(kuraServicePid);
     }
 
+    public static Object getProperty(final String kuraServicePid, final String attribute) {
+        final Map<String, Object> properties = getProperties(kuraServicePid);
+
+        return properties == null ? null : properties.get(attribute);
+    }
+
     protected void activate(final Map<String, Object> properties) {
         updated(properties);
     }

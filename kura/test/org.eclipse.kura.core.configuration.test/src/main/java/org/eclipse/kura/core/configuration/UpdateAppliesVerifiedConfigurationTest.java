@@ -38,6 +38,7 @@ import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
+import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.FrameworkUtil;
@@ -211,10 +212,7 @@ public class UpdateAppliesVerifiedConfigurationTest {
         this.isolated =
                 new IsolatedConfigurationService(FrameworkUtil.getBundle(UpdateAppliesVerifiedConfigurationTest.class)
                         .getBundleContext());
-        this.isolated.activate();
-        this.isolated.getService().registerComponentConfiguration(VALIDATED_PID, VALIDATED_PID, null);
-        this.isolated.getService().registerComponentConfiguration(REQUIRED_PID, REQUIRED_PID, null);
-        this.isolated.getService().snapshot();
+        this.isolated.activateTracking(VALIDATED_PID, REQUIRED_PID);
     }
 
     private void givenConfigurationValidationDisabled() {
@@ -246,12 +244,12 @@ public class UpdateAppliesVerifiedConfigurationTest {
                 .createFactoryConfiguration(FACTORY_PID, pid, Collections.singletonMap(INT_ATTR, value), false);
     }
 
-    private void whenComponentIsUpdated(final String pid, final Map<String, Object> properties) {
+    private void whenComponentIsUpdated(final String pid, final Map<String, Object> properties) throws Throwable {
         whenConfigurationsAreUpdated(true, configuration(pid, properties));
     }
 
     private void whenConfigurationsAreUpdated(
-            final boolean takeSnapshot, final ComponentConfiguration... configurations) {
+            final boolean takeSnapshot, final ComponentConfiguration... configurations) throws Throwable {
         this.caught = null;
 
         try {
@@ -260,7 +258,7 @@ public class UpdateAppliesVerifiedConfigurationTest {
             this.caught = t;
         }
 
-        this.snapshotOfTheUpdate = latestSnapshotId();
+        this.snapshotOfTheUpdate = this.isolated.latestSnapshotId();
     }
 
     private void whenSnapshotIsTaken() throws Throwable {
@@ -301,7 +299,7 @@ public class UpdateAppliesVerifiedConfigurationTest {
         final List<Dictionary<String, Object>> writes = this.isolated.getUpdates(pid);
 
         assertEquals(writes.toString(), 1, writes.size());
-        assertEquals(expected, toMap(writes.get(0)));
+        assertEquals(expected, CollectionsUtil.dictionaryToMap(writes.get(0), null));
     }
 
     private void thenStoredPropertiesWereReadTimes(final String servicePid, final int expected) {
@@ -313,18 +311,21 @@ public class UpdateAppliesVerifiedConfigurationTest {
     }
 
     private void thenSnapshotOfTheUpdateHoldsTheStoredConfigurationOf(final String pid) throws Throwable {
-        assertEquals(this.isolated.getStoredPropertiesOf(pid), snapshotEntry(this.snapshotOfTheUpdate, pid));
+        assertEquals(
+                this.isolated.getStoredPropertiesOf(pid), this.isolated.snapshotEntry(this.snapshotOfTheUpdate, pid));
     }
 
     private void thenSnapshotOfTheUpdateHoldsTheStoredConfigurationOfInstance(final String pid) throws Throwable {
         final String servicePid = this.isolated.findServicePid(pid);
 
         assertNotNull("No configuration stored for " + pid, servicePid);
-        assertEquals(this.isolated.getStoredPropertiesOf(servicePid), snapshotEntry(this.snapshotOfTheUpdate, pid));
+        assertEquals(
+                this.isolated.getStoredPropertiesOf(servicePid),
+                this.isolated.snapshotEntry(this.snapshotOfTheUpdate, pid));
     }
 
     private void thenSnapshotOfTheUpdateDoesNotContain(final String pid) throws Throwable {
-        assertNull(snapshotEntry(this.snapshotOfTheUpdate, pid));
+        assertNull(this.isolated.snapshotEntry(this.snapshotOfTheUpdate, pid));
     }
 
     private void thenTheTwoLatestSnapshotsHoldTheSameConfigurationOf(final String... pids) throws Throwable {
@@ -335,37 +336,10 @@ public class UpdateAppliesVerifiedConfigurationTest {
         assertEquals(this.snapshotOfTheUpdate, previous);
 
         for (final String pid : pids) {
-            assertNotNull("Component " + pid + " missing from the snapshot", snapshotEntry(previous, pid));
-            assertEquals(pid, snapshotEntry(previous, pid), snapshotEntry(latest, pid));
+            assertNotNull(
+                    "Component " + pid + " missing from the snapshot", this.isolated.snapshotEntry(previous, pid));
+            assertEquals(pid, this.isolated.snapshotEntry(previous, pid), this.isolated.snapshotEntry(latest, pid));
         }
-    }
-
-    private Map<String, Object> snapshotEntry(final long id, final String pid) throws Throwable {
-        final List<ComponentConfiguration> snapshot = this.isolated.getService().getSnapshot(id);
-
-        return snapshot.stream()
-                .filter(config -> pid.equals(config.getPid()))
-                .findFirst()
-                .map(config -> new HashMap<>(config.getConfigurationProperties()))
-                .orElse(null);
-    }
-
-    private long latestSnapshotId() {
-        try {
-            return ((TreeSet<Long>) this.isolated.getService().getSnapshots()).last();
-        } catch (final Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    private static Map<String, Object> toMap(final Dictionary<String, Object> dictionary) {
-        final Map<String, Object> result = new HashMap<>();
-
-        for (final String key : Collections.list(dictionary.keys())) {
-            result.put(key, dictionary.get(key));
-        }
-
-        return result;
     }
 
     private static Map<String, Object> createdInstanceProperties(final String pid, final int value) {

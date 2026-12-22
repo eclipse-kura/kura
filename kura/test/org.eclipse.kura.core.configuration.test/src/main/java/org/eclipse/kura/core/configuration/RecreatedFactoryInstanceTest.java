@@ -113,11 +113,8 @@ public class RecreatedFactoryInstanceTest {
     }
 
     private void thenTheInstanceReceives(final int value) {
-        WaitUtil.waitUntil(PID + " did not receive " + value, () -> {
-            final Object received = ExternalComponent.getProperties(PID) == null
-                    ? null
-                    : ExternalComponent.getProperties(PID).get(INT_ATTR);
-            return Integer.valueOf(value).equals(received);
-        });
+        WaitUtil.waitUntil(
+                PID + " did not receive " + value,
+                () -> Integer.valueOf(value).equals(ExternalComponent.getProperty(PID, INT_ATTR)));
     }
 }

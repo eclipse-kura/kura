@@ -272,7 +272,10 @@ public class SqliteDbServiceImpl
                     this.executor.get().shutdown();
                     try {
                         if (!this.executor.get().awaitTermination(120, TimeUnit.SECONDS)) {
-                            logger.warn("The SQLite database executor did not terminate within {} {}", 120, TimeUnit.SECONDS);
+                            logger.warn(
+                                    "The SQLite database executor did not terminate within {} {}",
+                                    120,
+                                    TimeUnit.SECONDS);
                         }
                     } catch (final InterruptedException e) {
                         logger.warn("Interrupted while waiting for executor shutdown");

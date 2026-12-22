@@ -117,7 +117,10 @@ public class LinuxUdevNative {
             this.executor.shutdownNow();
             try {
                 if (!this.executor.awaitTermination(THREAD_TERMINATION_TOUT, TimeUnit.SECONDS)) {
-                    logger.warn("The LinuxUdevNative executor did not terminate within {} {}", THREAD_TERMINATION_TOUT, TimeUnit.SECONDS);
+                    logger.warn(
+                            "The LinuxUdevNative executor did not terminate within {} {}",
+                            THREAD_TERMINATION_TOUT,
+                            TimeUnit.SECONDS);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

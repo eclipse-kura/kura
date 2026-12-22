@@ -64,7 +64,10 @@ public class ConnectionListenerManager {
         this.dispatchThread.shutdown();
         try {
             if (!this.dispatchThread.awaitTermination(1, TimeUnit.MINUTES)) {
-                logger.warn("The connection listener dispatch executor did not terminate within {} {}", 1, TimeUnit.MINUTES);
+                logger.warn(
+                        "The connection listener dispatch executor did not terminate within {} {}",
+                        1,
+                        TimeUnit.MINUTES);
             }
         } catch (InterruptedException e) {
             logger.warn("Interrupted while waiting for executor shutdown", e);

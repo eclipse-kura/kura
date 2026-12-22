@@ -561,7 +561,9 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             this.internetCheckerExecutor.shutdown();
             try {
                 if (!this.internetCheckerExecutor.awaitTermination(5000, TimeUnit.MILLISECONDS)) {
-                    logger.warn("The internet checker executor did not terminate within {} {}", 5000,
+                    logger.warn(
+                            "The internet checker executor did not terminate within {} {}",
+                            5000,
                             TimeUnit.MILLISECONDS);
                 }
             } catch (InterruptedException e) {

@@ -15,6 +15,7 @@ package org.eclipse.kura.core.configuration.internal.update;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -63,7 +64,23 @@ public final class ConfigurationUpdateChecker {
         this.validationPolicy = validationPolicy;
     }
 
+    Optional<String> findUnavailability(final ConfigurationUpdateRequest request) {
+        return switch (request) {
+            case NewFactoryInstance newInstance
+            when newInstance.factoryPid() == null -> Optional.of(ValidationPolicy.COMPONENT_NOT_AVAILABLE);
+            case ComponentUpdate update
+            when findRegisteredOCD(update) == null -> Optional.of("no metatype is registered for it");
+            default -> Optional.empty();
+        };
+    }
+
     void check(final ConfigurationUpdateRequest request) throws KuraException {
+        final Optional<String> unavailability = findUnavailability(request);
+
+        if (unavailability.isPresent()) {
+            throw ValidationPolicy.newComponentRejection(request.pid(), unavailability.get());
+        }
+
         switch (request) {
             case ComponentUpdate update -> checkComponentUpdate(update);
             case NewFactoryInstance newInstance -> checkNewFactoryInstance(newInstance);
@@ -83,9 +100,8 @@ public final class ConfigurationUpdateChecker {
         final String pid = request.pid();
         final ComponentConfiguration current = request.currentConfiguration();
         final Map<String, Object> requestedProperties = getUpgradedProperties(pid, request.requestedProperties());
-        final Map<String, Object> propertiesToStore =
-                getUpgradedProperties(pid, mergeProperties(current, request.requestedProperties()));
-        final OCD ocd = requireRegisteredOCD(pid, current);
+        final Map<String, Object> propertiesToStore = getUpgradedProperties(pid, request.mergedProperties());
+        final OCD ocd = findRegisteredOCD(request);
 
         this.service.addMissingDefaults(ocd, propertiesToStore);
         propertiesToStore.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
@@ -101,7 +117,6 @@ public final class ConfigurationUpdateChecker {
     }
 
     private void checkNewFactoryInstance(final NewFactoryInstance request) throws KuraException {
-        requireFactoryPid(request);
         this.registry.requireNewPid(request.pid());
         verifyNewInstance(request, getUpgradedProperties(request.pid(), request.requestedProperties()));
     }
@@ -121,24 +136,15 @@ public final class ConfigurationUpdateChecker {
         request.verified(propertiesToStore);
     }
 
-    private OCD requireRegisteredOCD(final String pid, final ComponentConfiguration current) throws KuraException {
-        OCD ocd = this.service.definitionOf(pid);
+    private OCD findRegisteredOCD(final ComponentUpdate request) {
+        final OCD ocd = this.service.definitionOf(request.pid());
+        final ComponentConfiguration current = request.currentConfiguration();
 
         if (ocd == null && current != null) {
-            ocd = current.getDefinition();
-        }
-
-        if (ocd == null) {
-            throw ValidationPolicy.newComponentRejection(pid, "no metatype is registered for it");
+            return current.getDefinition();
         }
 
         return ocd;
-    }
-
-    private static void requireFactoryPid(final NewFactoryInstance request) throws KuraException {
-        if (request.factoryPid() == null) {
-            throw ValidationPolicy.newComponentRejection(request.pid(), ValidationPolicy.COMPONENT_NOT_AVAILABLE);
-        }
     }
 
     private void checkFactoryPidUnchanged(final String pid, final Map<String, Object> requestedProperties)
@@ -168,18 +174,5 @@ public final class ConfigurationUpdateChecker {
         ConfigurationUpgrade.upgrade(copy, this.bundleContext.get());
 
         return copy.getConfigurationProperties();
-    }
-
-    private static Map<String, Object> mergeProperties(
-            final ComponentConfiguration current, final Map<String, Object> properties) {
-        final Map<String, Object> merged = new HashMap<>();
-
-        if (current != null && current.getConfigurationProperties() != null) {
-            merged.putAll(current.getConfigurationProperties());
-        }
-
-        merged.putAll(properties);
-
-        return merged;
     }
 }

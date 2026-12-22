@@ -133,14 +133,14 @@ public class RuntimeSelfConfiguringComponentTest {
     }
 
     @Test
-    public void changeOfAComponentWithoutADefinitionIsRejectedWithValidationDisabled() throws Throwable {
+    public void changeOfAComponentWithoutADefinitionIsIgnoredWithValidationDisabled() throws Throwable {
         givenServiceTracking();
         givenValidationDisabled();
         givenComponentAddedAtRuntime(null);
 
         whenTheComponentIsUpdatedWith(7);
 
-        thenTheUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenNoExceptionOccurred();
         thenNothingIsStored();
     }
 

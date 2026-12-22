@@ -254,6 +254,12 @@ public interface ConfigurationService {
      * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
      * differ from its current configuration are validated.
      * <br>
+     * When strict configuration validation is disabled, the update of a component that is not tracked or has no
+     * registered ObjectClassDefinition is logged and ignored without an exception: the values of a component without
+     * an ObjectClassDefinition are only written to the requested snapshot. A factory instance that cannot be stored is
+     * logged and not created, and any other failure to update the component is reported with a
+     * {@link KuraPartialConfigurationUpdateException}.
+     * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
      * <br>
@@ -264,9 +270,11 @@ public interface ConfigurationService {
      *            Properties to be used as the new Configuration for the specified Component.
      * @throws KuraException
      *             if {@code pid} or {@code properties} is {@code null} ({@code INVALID_PARAMETER}),
-     *             if the component is not tracked and the properties have no {@code service.factoryPid}, or if it
-     *             has no registered ObjectClassDefinition ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
-     *             the validation of the ObjectClassDefinition
+     *             with strict validation enabled, if the component is not tracked and the properties have no
+     *             {@code service.factoryPid}, or if it has no registered ObjectClassDefinition
+     *             ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
+     *             the validation of the ObjectClassDefinition; with strict validation disabled, if the component
+     *             cannot be updated ({@link KuraPartialConfigurationUpdateException})
      */
     public void updateConfiguration(String pid, Map<String, Object> properties) throws KuraException;
 
@@ -281,6 +289,12 @@ public interface ConfigurationService {
      * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
      * differ from its current configuration are validated.
      * <br>
+     * When strict configuration validation is disabled, the update of a component that is not tracked or has no
+     * registered ObjectClassDefinition is logged and ignored without an exception: the values of a component without
+     * an ObjectClassDefinition are only written to the requested snapshot. A factory instance that cannot be stored is
+     * logged and not created, and any other failure to update the component is reported with a
+     * {@link KuraPartialConfigurationUpdateException}.
+     * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
      * <br>
@@ -293,9 +307,11 @@ public interface ConfigurationService {
      *            defines whether or not this configuration update should trigger a snapshot.
      * @throws KuraException
      *             if {@code pid} or {@code properties} is {@code null} ({@code INVALID_PARAMETER}),
-     *             if the component is not tracked and the properties have no {@code service.factoryPid}, or if it
-     *             has no registered ObjectClassDefinition ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
-     *             the validation of the ObjectClassDefinition.
+     *             with strict validation enabled, if the component is not tracked and the properties have no
+     *             {@code service.factoryPid}, or if it has no registered ObjectClassDefinition
+     *             ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
+     *             the validation of the ObjectClassDefinition; with strict validation disabled, if the component
+     *             cannot be updated ({@link KuraPartialConfigurationUpdateException}).
      *
      * @since 1.0.8
      */

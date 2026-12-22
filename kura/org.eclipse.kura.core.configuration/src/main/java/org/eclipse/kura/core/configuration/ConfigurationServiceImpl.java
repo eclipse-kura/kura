@@ -21,6 +21,7 @@ import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ComponentReference;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationUndo;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKind;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurableComponentKind;
@@ -496,10 +497,29 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final NewFactoryInstance request = new NewFactoryInstance(pid, factoryPid, encryptedProperties);
 
         this.checker.checkNewInstance(request);
+
+        final boolean pendingDelete = this.registry.isPendingDelete(pid);
         createFactoryInstance(factoryPid, pid, request.propertiesToStore());
 
         if (takeSnapshot) {
+            takeSnapshotOfNewInstance(pid, pendingDelete);
+        }
+    }
+
+    @SuppressWarnings("java:S2139")
+    private void takeSnapshotOfNewInstance(final String pid, final boolean pendingDelete) throws KuraException {
+        try {
             snapshot();
+        } catch (final KuraException e) {
+            if (!isConfigurationValidationEnabled()) {
+                throw e;
+            }
+
+            logger.error("The snapshot with the new component {} could not be written, removing the component", pid, e);
+            final ConfigurationUndo undo = new ConfigurationUndo(this.context, this.registry, this.configurations);
+            undo.afterCreation(pid, pendingDelete);
+            undo.undoAll();
+            throw new KuraConfigurationUpdateException(Collections.singleton(pid), e);
         }
     }
 
@@ -607,18 +627,31 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     @Override
     public synchronized long rollback() throws KuraException {
+        final long id = findPreviousSnapshotId();
+
+        rollback(id);
+        return id;
+    }
+
+    private long findPreviousSnapshotId() throws KuraException {
         // get the second-last most recent snapshot
-        // and rollback to that one.
         Set<Long> ids = getSnapshots();
         if (ids.size() < 2) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_NOT_FOUND, null, "No Snapshot Available");
         }
 
-        // rollback to the second last snapshot
         Long[] snapshots = ids.toArray(new Long[] {});
-        Long id = snapshots[ids.size() - 2];
+        return snapshots[ids.size() - 2];
+    }
 
-        rollback(id);
+    synchronized Long checkRollbackIfStrict(final Long requestedId) throws KuraException {
+        if (!isConfigurationValidationEnabled()) {
+            return requestedId;
+        }
+
+        final Long id = requestedId != null ? requestedId : Long.valueOf(findPreviousSnapshotId());
+
+        newRollback(id).checkSnapshot();
         return id;
     }
 
@@ -626,14 +659,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     public synchronized void rollback(long id) throws KuraException {
         logger.info("Rolling back to snapshot {}...", id);
 
-        final SnapshotRollback rollback = new SnapshotRollback(
-                this.context,
-                this.configurations,
-                this.registry,
-                this.catalog,
-                this.kinds,
-                this.snapshotStore,
-                loadEncryptedSnapshotFileContent(id).getConfigurations());
+        final SnapshotRollback rollback = newRollback(id);
         final boolean takeSnapshot = !this.snapshotStore.isLatest(id);
 
         rollback.checkSnapshot();
@@ -813,7 +839,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     Map<String, Object> getDefaultProperties(OCD ocd) {
-        return this.catalog.getDefaultProperties(ocd);
+        return isConfigurationValidationEnabled()
+                ? this.catalog.getDefaultProperties(ocd)
+                : this.catalog.getNonEmptyDefaultProperties(ocd);
     }
 
     void decryptConfigurationProperties(Map<String, Object> configProperties) {
@@ -1126,6 +1154,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         } catch (Exception e) {
             throw new KuraException(KuraErrorCode.ENCODE_ERROR, e, "configuration");
         }
+    }
+
+    private SnapshotRollback newRollback(final long id) throws KuraException {
+        return new SnapshotRollback(
+                this.context,
+                this.configurations,
+                this.registry,
+                this.catalog,
+                this.kinds,
+                this.snapshotStore,
+                loadEncryptedSnapshotFileContent(id).getConfigurations());
     }
 
     private ConfigurationUpdate newUpdate(final List<ComponentConfiguration> requests) throws KuraException {

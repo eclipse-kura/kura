@@ -107,7 +107,7 @@ final class IsolatedConfigurationService {
         when(this.systemService.isConfigurationValidationEnabled()).thenReturn(enabled);
     }
 
-    long saveSnapshot(final List<ComponentConfiguration> configurations) throws Throwable {
+    long saveSnapshot(final Collection<ComponentConfiguration> configurations) throws Throwable {
         return (Long) TestUtil.invokePrivate(TestUtil.getFieldValue(this.service, "snapshotStore"), "create",
                 new Class<?>[] { Collection.class }, configurations);
     }

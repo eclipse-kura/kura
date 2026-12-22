@@ -45,6 +45,7 @@ public class RuntimeSelfConfiguringComponentTest {
 
     private static final String PID = "org.eclipse.kura.core.configuration.test.selfconfiguring.runtime.Component";
     private static final String INT_ATTR = "int.attr";
+    private static final String UNSET_ATTR = "unset.attr";
 
     private final BundleContext bundleContext =
             FrameworkUtil.getBundle(RuntimeSelfConfiguringComponentTest.class).getBundleContext();
@@ -97,6 +98,40 @@ public class RuntimeSelfConfiguringComponentTest {
 
         thenNoExceptionOccurred();
         thenTheStoredValueIs(20);
+    }
+
+    @Test
+    public void requiredAttributeSetToNullIsRejected() throws Throwable {
+        givenServiceTracking();
+        givenComponentAddedAtRuntime(definition());
+
+        whenTheAttributeIsSetToNull(INT_ATTR);
+
+        thenTheUpdateIsRejectedWith(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING);
+        thenNothingIsStored();
+    }
+
+    @Test
+    public void requiredAttributeAlreadyWithoutAValueCanBeSetToNull() throws Throwable {
+        givenServiceTracking();
+        givenComponentAddedAtRuntime(definitionWithARequiredAttributeWithoutAValue());
+
+        whenTheAttributeIsSetToNull(UNSET_ATTR);
+
+        thenNoExceptionOccurred();
+        thenTheStoredValueIs(5);
+    }
+
+    @Test
+    public void requiredAttributeSetToNullIsAppliedWithValidationDisabled() throws Throwable {
+        givenServiceTracking();
+        givenValidationDisabled();
+        givenComponentAddedAtRuntime(definition());
+
+        whenTheAttributeIsSetToNull(INT_ATTR);
+
+        thenNoExceptionOccurred();
+        thenNoValueIsStored();
     }
 
     @Test
@@ -253,6 +288,14 @@ public class RuntimeSelfConfiguringComponentTest {
         }
     }
 
+    private void whenTheAttributeIsSetToNull(final String key) {
+        try {
+            this.isolated.getService().updateConfiguration(PID, Collections.singletonMap(key, null), false);
+        } catch (final Exception e) {
+            this.occurredException = e;
+        }
+    }
+
     private void whenASnapshotIsTaken() throws KuraException {
         this.snapshotId = this.isolated.getService().snapshot();
     }
@@ -294,6 +337,13 @@ public class RuntimeSelfConfiguringComponentTest {
         assertEquals(value, updates.get(updates.size() - 1).get(INT_ATTR));
     }
 
+    private void thenNoValueIsStored() {
+        final List<Dictionary<String, Object>> updates = this.isolated.getUpdates(PID);
+
+        assertFalse(updates.isEmpty());
+        assertNull(updates.get(updates.size() - 1).get(INT_ATTR));
+    }
+
     private void thenNothingIsStored() {
         assertTrue(this.isolated.getUpdates(PID).isEmpty());
     }
@@ -310,6 +360,19 @@ public class RuntimeSelfConfiguringComponentTest {
         return this.isolated.getService().getSnapshot(this.snapshotId).stream()
                 .map(ComponentConfiguration::getPid)
                 .collect(Collectors.toList());
+    }
+
+    private static Tocd definitionWithARequiredAttributeWithoutAValue() {
+        final Tad attribute = new Tad();
+        attribute.setId(UNSET_ATTR);
+        attribute.setName(UNSET_ATTR);
+        attribute.setType(Tscalar.STRING);
+        attribute.setCardinality(0);
+        attribute.setRequired(true);
+
+        final Tocd ocd = definition();
+        ocd.addAD(attribute);
+        return ocd;
     }
 
     private static Tocd definition() {

@@ -90,6 +90,7 @@ public class UpdateConfigurationResultTest {
         whenUpdateConfigurationIsCalled(UNTRACKED_PID, Collections.singletonMap("key", "value"));
 
         thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenTheFailureReports(UNTRACKED_PID + ": the component is not installed or not active");
         thenNoSnapshotWasWritten();
     }
 
@@ -101,6 +102,7 @@ public class UpdateConfigurationResultTest {
         whenUpdateConfigurationIsCalled(NO_OCD_PID, Collections.singletonMap("key", "value"));
 
         thenKuraExceptionWasThrownWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenTheFailureReports(NO_OCD_PID + ": no metatype is registered for it");
         thenNoSnapshotWasWritten();
     }
 
@@ -368,6 +370,10 @@ public class UpdateConfigurationResultTest {
                 "Expected KuraException, got " + this.caught.getClass().getName(),
                 this.caught instanceof KuraException);
         assertEquals(expectedCode, ((KuraException) this.caught).getCode());
+    }
+
+    private void thenTheFailureReports(final String reason) {
+        assertTrue(this.caught.getMessage(), this.caught.getMessage().contains(reason));
     }
 
     private void thenPartialSuccessExceptionWasThrownWith(final KuraErrorCode expectedCauseCode) {

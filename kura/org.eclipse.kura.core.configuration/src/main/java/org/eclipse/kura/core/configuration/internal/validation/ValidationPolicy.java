@@ -45,14 +45,12 @@ public enum ValidationPolicy {
 
         @Override
         public void checkUntrackedComponent(final String pid) throws KuraException {
-            logger.error("Configuration of component {} rejected: the component is not tracked", pid);
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
+            throw newComponentRejection(pid, COMPONENT_NOT_AVAILABLE);
         }
 
         @Override
         public void checkComponentWithoutDefinition(final String pid) throws KuraException {
-            logger.error("Configuration of component {} rejected: no definition is available to validate it", pid);
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
+            throw newComponentRejection(pid, "no definition is available to validate it");
         }
 
         @Override
@@ -83,8 +81,9 @@ public enum ValidationPolicy {
         @Override
         public void checkUntrackedComponent(final String pid) {
             logger.warn(
-                    "Configuration of component {} restored although the component is not tracked (validation is disabled)",
-                    pid);
+                    "Configuration of component {} restored although {} (validation is disabled)",
+                    pid,
+                    COMPONENT_NOT_AVAILABLE);
         }
 
         @Override
@@ -101,6 +100,8 @@ public enum ValidationPolicy {
             }
         }
     };
+
+    public static final String COMPONENT_NOT_AVAILABLE = "the component is not installed or not active";
 
     private static final Logger logger = LoggerFactory.getLogger(ValidationPolicy.class);
     private static final String STORED_MISMATCH_MESSAGE =
@@ -120,6 +121,11 @@ public enum ValidationPolicy {
     public abstract void checkComponentWithoutDefinition(String pid) throws KuraException;
 
     public abstract void reportStoredMismatch(String pid, List<KuraException> violations);
+
+    public static KuraException newComponentRejection(final String pid, final String reason) {
+        logger.error("Configuration of component {} rejected: {}", pid, reason);
+        return new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid + ": " + reason);
+    }
 
     public static KuraConfigurationUpdateException newUpdateRejection(final Map<String, KuraException> failures) {
         logger.error(

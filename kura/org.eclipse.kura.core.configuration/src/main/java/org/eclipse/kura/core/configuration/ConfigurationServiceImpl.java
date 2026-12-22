@@ -402,8 +402,14 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         configs.add(cci);
         encryptUpdateInputs(configs);
 
+        final ConfigurationUpdate update = newUpdate(configs);
+
         try {
-            newUpdate(configs).applyAllOrNothing(takeSnapshot);
+            if (isConfigurationValidationEnabled()) {
+                update.applyAllOrNothing(takeSnapshot);
+            } else {
+                update.applySingleOrSkip(takeSnapshot);
+            }
         } catch (KuraConfigurationUpdateException e) {
             throw getSingleCause(e);
         }

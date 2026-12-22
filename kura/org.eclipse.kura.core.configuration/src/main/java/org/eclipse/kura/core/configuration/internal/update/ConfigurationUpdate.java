@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -128,6 +129,25 @@ public final class ConfigurationUpdate {
         }
     }
 
+    public void applySingleOrSkip(final boolean takeSnapshot) throws KuraException {
+        final ConfigurationUpdateRequest update = newRequest(this.requests.get(0));
+        final Optional<String> unavailability = this.checker.findUnavailability(update);
+
+        if (takeSnapshot) {
+            prepareSnapshotContent();
+        }
+
+        if (unavailability.isPresent()) {
+            skip(update, unavailability.get());
+        } else {
+            checkAndApplySingle(update);
+        }
+
+        if (takeSnapshot && !this.snapshotConfigurations.isEmpty()) {
+            takeSnapshotOrUndo();
+        }
+    }
+
     public void applyEach(final boolean takeSnapshot) throws KuraException {
         final List<String> failedPids = new ArrayList<>();
         final List<Throwable> failures = new ArrayList<>();
@@ -160,6 +180,32 @@ public final class ConfigurationUpdate {
 
         if (!failures.isEmpty()) {
             throw new KuraPartialConfigurationUpdateException("updateConfigurations", failedPids, failures);
+        }
+    }
+
+    private void skip(final ConfigurationUpdateRequest update, final String reason) {
+        logger.warn("Update of component {} ignored (validation is disabled): {}", update.pid(), reason);
+
+        if (update instanceof ComponentUpdate && ((ComponentUpdate) update).currentConfiguration() != null) {
+            this.snapshotConfigurations.put(update.pid(), new ComponentConfigurationImpl(update.pid(), null,
+                    ((ComponentUpdate) update).mergedProperties()));
+        }
+    }
+
+    private void checkAndApplySingle(final ConfigurationUpdateRequest update)
+            throws KuraPartialConfigurationUpdateException {
+        try {
+            this.checker.check(update);
+            apply(update);
+        } catch (final KuraException e) {
+            undo();
+
+            if (update instanceof ComponentUpdate) {
+                throw new KuraPartialConfigurationUpdateException("updateConfigurations",
+                        Collections.singletonList(update.pid()), Collections.singletonList(e));
+            }
+
+            logger.warn("Creation of component {} ignored (validation is disabled)", update.pid(), e);
         }
     }
 

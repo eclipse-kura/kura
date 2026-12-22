@@ -106,7 +106,7 @@ public class FactoryPidChangeTest {
 
         whenInstanceIsUpdatedThroughUpdateConfiguration("factoryPidChangeSingleDisabled", REQUIRED_FACTORY_PID);
 
-        thenUpdateIsRejectedWith(KuraErrorCode.INVALID_PARAMETER);
+        thenThePartialUpdateReports(KuraErrorCode.INVALID_PARAMETER);
         thenInstanceBelongsTo("factoryPidChangeSingleDisabled", FACTORY_PID);
         thenInstanceReceives("factoryPidChangeSingleDisabled", INITIAL_VALUE);
         thenLatestSnapshotRecords("factoryPidChangeSingleDisabled", FACTORY_PID);

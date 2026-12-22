@@ -232,7 +232,7 @@ public class DownloadImpl implements ProgressListener {
                             "Failed to verify checksum with algorithm: " + hashAlgorithm);
                 }
             } catch (Exception e) {
-                dpFile.delete();
+                deletePartiallyDownloadedFile(dpFile);
                 throw e;
             }
         }

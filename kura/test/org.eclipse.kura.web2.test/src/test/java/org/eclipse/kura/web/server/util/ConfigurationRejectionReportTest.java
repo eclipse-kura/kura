@@ -65,6 +65,48 @@ public class ConfigurationRejectionReportTest {
     }
 
     @Test
+    public void componentThatIsNotInstalledIsReportedAsARejection() {
+        givenFailure(new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, "test.pid: the component is not installed"));
+
+        whenTheFailureIsHandled();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenTheReportedMessageContains("test.pid: the component is not installed");
+    }
+
+    @Test
+    public void updateThatCannotBeStoredIsReportedAsAnInternalError() {
+        givenFailure(new KuraException(
+                KuraErrorCode.CONFIGURATION_UPDATE, new IllegalStateException("storage"), "test.pid"));
+
+        whenTheFailureIsHandled();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.INTERNAL_ERROR);
+    }
+
+    @Test
+    public void rejectedWireComponentIsReportedWithItsNameAndTheReason() {
+        givenFailure(new KuraException(
+                KuraErrorCode.BAD_REQUEST,
+                new KuraException(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID, "port", "500", "out of range"),
+                "The component timer was rejected: port is out of range"));
+
+        whenTheFailureIsHandled();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenTheReportedMessageContains("The component timer was rejected: port is out of range");
+    }
+
+    @Test
+    public void badRequestThatIsNotCausedByARejectionIsReportedAsAnInternalError() {
+        givenFailure(new KuraException(KuraErrorCode.BAD_REQUEST, "wrong request"));
+
+        whenTheFailureIsHandled();
+
+        thenTheReportedCodeIs(GwtKuraErrorCode.INTERNAL_ERROR);
+    }
+
+    @Test
     public void rejectedCreationIsReportedWithTheReason() {
         givenFailure(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, "xml"));
 
@@ -100,10 +142,20 @@ public class ConfigurationRejectionReportTest {
     }
 
     @Test
+    public void partiallyAppliedSnapshotIsReportedWithTheComponentsThatWereNotUpdated() {
+        givenUploadResponse(
+                GwtSafeHtmlUtils.htmlEscape(FileUploadErrors.snapshotPartiallyApplied("first.pid, second.pid")));
+
+        thenTheParsedReasonIs(null);
+        thenTheParsedNotUpdatedComponentsAre("first.pid, second.pid");
+    }
+
+    @Test
     public void responseWithoutSnapshotFailureIsNotParsed() {
         givenUploadResponse("");
 
         thenTheParsedReasonIs(null);
+        thenTheParsedNotUpdatedComponentsAre(null);
     }
 
     private void givenRejectedUpdate(final String... pids) {
@@ -147,5 +199,9 @@ public class ConfigurationRejectionReportTest {
 
     private void thenTheParsedReasonIs(final String reason) {
         assertEquals(reason, FileUploadErrors.parseSnapshotNotApplied(this.uploadResponse));
+    }
+
+    private void thenTheParsedNotUpdatedComponentsAre(final String pids) {
+        assertEquals(pids, FileUploadErrors.parseSnapshotPartiallyApplied(this.uploadResponse));
     }
 }

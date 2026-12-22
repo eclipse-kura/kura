@@ -146,6 +146,12 @@ public class FailureHandler {
             return true;
         }
 
+        final String notUpdatedComponents = FileUploadErrors.parseSnapshotPartiallyApplied(uploadResponse);
+        if (notUpdatedComponents != null) {
+            showErrorMessage(MSGS.warning(), MSGS.snapshotPartiallyApplied(notUpdatedComponents), null);
+            return true;
+        }
+
         long maxSizeBytes = FileUploadErrors.parseSizeLimitExceeded(uploadResponse);
         if (maxSizeBytes < 0) {
             return false;

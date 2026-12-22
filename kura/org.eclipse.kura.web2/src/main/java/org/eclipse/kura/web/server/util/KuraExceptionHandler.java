@@ -57,6 +57,14 @@ public class KuraExceptionHandler {
 
         final KuraErrorCode code = ((KuraException) t).getCode();
 
+        if (code == KuraErrorCode.CONFIGURATION_UPDATE) {
+            return t.getCause() == null;
+        }
+
+        if (code == KuraErrorCode.BAD_REQUEST) {
+            return isConfigurationRejection(t.getCause());
+        }
+
         return code == KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID
                 || code == KuraErrorCode.CONFIGURATION_ATTRIBUTE_UNDEFINED
                 || code == KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING;

@@ -126,8 +126,7 @@ public final class ConfigurationUpdateChecker {
         }
 
         if (ocd == null) {
-            logger.error("Configuration of component {} rejected: no metatype is registered for it", pid);
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, pid);
+            throw ValidationPolicy.newComponentRejection(pid, "no metatype is registered for it");
         }
 
         return ocd;
@@ -135,8 +134,7 @@ public final class ConfigurationUpdateChecker {
 
     private static void requireFactoryPid(final NewFactoryInstance request) throws KuraException {
         if (request.factoryPid() == null) {
-            logger.error("Configuration of component {} rejected: the component is not tracked", request.pid());
-            throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, request.pid());
+            throw ValidationPolicy.newComponentRejection(request.pid(), ValidationPolicy.COMPONENT_NOT_AVAILABLE);
         }
     }
 

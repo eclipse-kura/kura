@@ -190,6 +190,7 @@ public class RollbackSnapshotValidationTest {
         whenRollingBackToTheTargetSnapshot();
 
         thenFailedWith(KuraErrorCode.CONFIGURATION_UPDATE);
+        thenTheCauseReports(NOT_INSTALLED_PID + ": the component is not installed or not active");
         thenComponentNeverReceives(VALIDATED_PID, INT_ATTR, 9);
         thenComponentHolds(VALIDATED_PID, INT_ATTR, 5);
         thenComponentWasNeverUpdated(NOT_INSTALLED_PID);
@@ -284,6 +285,11 @@ public class RollbackSnapshotValidationTest {
                 "expected KuraConfigurationUpdateException but got " + this.occurredException,
                 this.occurredException instanceof KuraConfigurationUpdateException);
         assertEquals(expected, ((KuraException) this.occurredException.getCause()).getCode());
+    }
+
+    private void thenTheCauseReports(final String reason) {
+        final String message = this.occurredException.getCause().getMessage();
+        assertTrue(message, message.contains(reason));
     }
 
     private void thenRejectedComponentsAre(final String... pids) {

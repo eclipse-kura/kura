@@ -18,9 +18,12 @@ import java.util.Map;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.metatype.OCD;
+import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 
 public interface ConfigurationServiceContext {
+
+    ValidationPolicy validationPolicy();
 
     Tocd definitionOf(String pid);
 

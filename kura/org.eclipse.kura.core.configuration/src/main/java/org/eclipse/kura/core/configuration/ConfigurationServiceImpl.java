@@ -632,17 +632,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 this.registry,
                 this.catalog,
                 this.kinds,
-                validationPolicy(),
+                this.snapshotStore,
                 loadEncryptedSnapshotFileContent(id).getConfigurations());
+        final boolean takeSnapshot = !this.snapshotStore.isLatest(id);
 
         rollback.checkSnapshot();
-        rollback.apply();
 
-        this.registry.clearPendingDeletes();
-        rollback.throwIfFailed();
-
-        if (!this.snapshotStore.isLatest(id)) {
-            this.snapshotStore.create(rollback.getSnapshotConfigurations());
+        if (isConfigurationValidationEnabled()) {
+            rollback.applyAllOrNothing(takeSnapshot);
+        } else {
+            rollback.applyEach(takeSnapshot);
         }
     }
 
@@ -1168,6 +1167,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     private final class ServiceContext implements ConfigurationServiceContext {
+
+        @Override
+        public ValidationPolicy validationPolicy() {
+            return ConfigurationServiceImpl.this.validationPolicy();
+        }
 
         @Override
         public Tocd definitionOf(final String pid) {

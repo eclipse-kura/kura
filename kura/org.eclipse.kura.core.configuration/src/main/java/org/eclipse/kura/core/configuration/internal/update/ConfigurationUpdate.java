@@ -16,6 +16,7 @@ package org.eclipse.kura.core.configuration.internal.update;
 import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationUndo;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotStore;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
@@ -23,7 +24,6 @@ import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -60,7 +60,7 @@ public final class ConfigurationUpdate {
     private final Map<String, ComponentConfiguration> previousConfigurations;
     private final Map<String, ComponentConfiguration> snapshotConfigurations = new LinkedHashMap<>();
     private final Set<String> repeatedPids = new HashSet<>();
-    private final List<Runnable> undoActions = new ArrayList<>();
+    private final ConfigurationUndo undo;
 
     public ConfigurationUpdate(
             final ConfigurationServiceContext service,
@@ -75,6 +75,7 @@ public final class ConfigurationUpdate {
         this.registry = registry;
         this.configurations = configurations;
         this.snapshotStore = snapshotStore;
+        this.undo = new ConfigurationUndo(service, registry, configurations);
         this.requests = mergeRepeatedComponents(requests);
         this.currentConfigurations = this.service.currentConfigurations();
         this.previousConfigurations = ComponentUtil.toMap(this.currentConfigurations);
@@ -119,7 +120,7 @@ public final class ConfigurationUpdate {
                         "Configuration of component {} could not be stored, restoring the components already updated: {}",
                         update.pid(),
                         e.getMessage());
-                undo();
+                this.undo.undoAll();
                 throw ValidationPolicy.newUpdateRejection(Collections.singletonMap(update.pid(), e));
             }
         }
@@ -158,7 +159,7 @@ public final class ConfigurationUpdate {
 
         for (final ComponentConfiguration request : this.requests) {
             final ConfigurationUpdateRequest update = newRequest(request);
-            final int appliedActions = this.undoActions.size();
+            final int appliedActions = this.undo.size();
 
             try {
                 checkNotRepeated(request.getPid());
@@ -166,7 +167,7 @@ public final class ConfigurationUpdate {
                 apply(update);
             } catch (final KuraException e) {
                 logger.warn("Error during updateConfigurations for component {}", request.getPid(), e);
-                undoDownTo(appliedActions);
+                this.undo.undoDownTo(appliedActions);
                 failedPids.add(request.getPid());
                 failures.add(e);
             }
@@ -198,7 +199,7 @@ public final class ConfigurationUpdate {
             this.checker.check(update);
             apply(update);
         } catch (final KuraException e) {
-            undo();
+            this.undo.undoAll();
 
             if (update instanceof ComponentUpdate) {
                 throw new KuraPartialConfigurationUpdateException("updateConfigurations",
@@ -265,7 +266,7 @@ public final class ConfigurationUpdate {
             this.snapshotStore.create(this.snapshotConfigurations.values());
         } catch (final KuraException e) {
             logger.error("The snapshot of the configuration update could not be written, restoring the components", e);
-            undo();
+            this.undo.undoAll();
 
             final Set<String> pids = new LinkedHashSet<>();
             this.requests.forEach(request -> pids.add(request.getPid()));
@@ -291,13 +292,8 @@ public final class ConfigurationUpdate {
 
         try {
             final Configuration config = this.configurations.ofComponent(pid);
-            final Dictionary<String, Object> previousProperties = config.getProperties();
-            final Set<String> previousPasswords = this.registry.passwordPropertiesOf(pid);
 
-            this.undoActions.add(() -> {
-                restoreStoredConfiguration(pid, previousProperties);
-                this.registry.trackPasswordPropertyNames(pid, previousPasswords);
-            });
+            this.undo.beforeUpdate(pid, config.getPid(), config.getProperties());
             this.registry.trackPasswordProperties(pid, update.propertiesToStore());
             config.update(CollectionsUtil.mapToDictionary(update.propertiesToStore()));
             logger.info("Updating Configuration of ConfigurableComponent {} ... Done.", pid);
@@ -313,50 +309,6 @@ public final class ConfigurationUpdate {
         this.registry.requireNewPid(pid);
         logger.info("Creating configuration with pid: {} and factory pid: {}", pid, update.factoryPid());
         this.service.createInstance(update.factoryPid(), pid, update.propertiesToStore());
-        this.undoActions.add(() -> {
-            removeCreatedFactoryConfiguration(pid);
-
-            if (pendingDelete) {
-                this.registry.markPendingDelete(pid);
-            }
-        });
-    }
-
-    private void undo() {
-        undoDownTo(0);
-    }
-
-    private void undoDownTo(final int size) {
-        for (int i = this.undoActions.size() - 1; i >= size; i--) {
-            this.undoActions.remove(i).run();
-        }
-    }
-
-    private void restoreStoredConfiguration(final String pid, final Dictionary<String, Object> previousProperties) {
-        try {
-            final Configuration config = this.configurations.ofComponent(pid);
-
-            if (previousProperties == null) {
-                config.delete();
-            } else if (!CollectionsUtil.equals(previousProperties, config.getProperties())) {
-                config.update(previousProperties);
-            }
-        } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
-            logger.error("Failed to restore the configuration of component {}", pid, e);
-        }
-    }
-
-    private void removeCreatedFactoryConfiguration(final String pid) {
-        final String servicePid = this.registry.servicePidOf(pid);
-
-        try {
-            if (servicePid != null) {
-                this.configurations.get(servicePid).delete();
-            }
-        } catch (final IOException | IllegalStateException e) {
-            logger.error("Failed to remove the configuration of component {}", pid, e);
-        }
-
-        this.service.unregister(pid);
+        this.undo.afterCreation(pid, pendingDelete);
     }
 }

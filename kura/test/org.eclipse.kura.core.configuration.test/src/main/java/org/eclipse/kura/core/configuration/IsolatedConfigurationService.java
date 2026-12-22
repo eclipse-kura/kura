@@ -216,6 +216,10 @@ final class IsolatedConfigurationService {
         this.service.registerComponentConfiguration(pid, pid, null);
     }
 
+    boolean isKnown(final String servicePid) {
+        return this.configurations.containsKey(servicePid);
+    }
+
     void failDeletesFor(final String servicePid) {
         this.failingDeleteServicePids.add(servicePid);
     }

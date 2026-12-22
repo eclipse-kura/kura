@@ -48,10 +48,11 @@ public class RollbackEdgeCaseTest {
     private Exception occurredException;
 
     @Test
-    public void failureResettingAComponentMissingFromTheSnapshotIsReportedAsPartialSuccess() throws Throwable {
+    public void failureResettingAComponentMissingFromTheSnapshotIsReportedAsPartialSuccessWhenValidationIsDisabled() throws Throwable {
         givenServiceTrackingComponentsHolding(KEPT_PID, RESET_PID);
         givenTargetSnapshotHolding(componentConfig(KEPT_PID, null, 7));
         givenUpdatesFailFor(RESET_PID);
+        givenConfigurationValidationDisabled();
 
         whenRolledBack();
 
@@ -91,10 +92,11 @@ public class RollbackEdgeCaseTest {
     }
 
     @Test
-    public void componentRefusedByConfigurationAdminIsReportedAndTheOthersAreRolledBack() throws Throwable {
+    public void componentRefusedByConfigurationAdminIsReportedAndTheOthersAreRolledBackWhenValidationIsDisabled() throws Throwable {
         givenServiceTrackingComponentsHolding(RESET_PID, KEPT_PID);
         givenTargetSnapshotHolding(componentConfig(RESET_PID, null, 6), componentConfig(KEPT_PID, null, 7));
         givenConfigurationAdminRefusesThePropertiesOf(RESET_PID);
+        givenConfigurationValidationDisabled();
 
         whenRolledBack();
 
@@ -103,11 +105,12 @@ public class RollbackEdgeCaseTest {
     }
 
     @Test
-    public void failureDeletingAFactoryInstanceMissingFromTheSnapshotIsReportedAsPartialSuccess() throws Throwable {
+    public void failureDeletingAFactoryInstanceMissingFromTheSnapshotIsReportedAsPartialSuccessWhenValidationIsDisabled() throws Throwable {
         givenServiceTrackingComponentsHolding(KEPT_PID);
         givenFactoryInstance(FACTORY_PID, INSTANCE_PID);
         givenTargetSnapshotHolding(componentConfig(KEPT_PID, null, 7));
         givenDeletesFailFor(INSTANCE_PID);
+        givenConfigurationValidationDisabled();
 
         whenRolledBack();
 

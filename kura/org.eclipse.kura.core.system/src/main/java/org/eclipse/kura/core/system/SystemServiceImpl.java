@@ -31,6 +31,7 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.net.StandardProtocolFamily;
+import java.net.URI;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -100,16 +101,13 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     private static final String LINUX_2_6_34_12_WR4_3_0_0_STANDARD = "2.6.34.12-WR4.3.0.0_standard";
     private static final String LINUX_2_6_34_9_WR4_2_0_0_STANDARD = "2.6.34.9-WR4.2.0.0_standard";
     private static final String CLOUDBEES_SECURITY_SETTINGS_PATH = "/private/eurotech/settings-security.xml";
-    private static final String LOG4J_CONFIGURATION = "log4j.configuration";
-    private static final String DPA_CONFIGURATION = "dpa.configuration";
-    private static final String KURA_PATH = "/opt/eclipse/kura";
     private static final String OS_WINDOWS = "windows";
 
     private static final int INTERNET_CHECK_TIME_INTERVAL = 30000;
 
     private static boolean onCloudbees = false;
 
-    private Properties kuraProperties;
+    private volatile Properties kuraProperties;
     private ComponentContext componentContext;
 
     private CommandExecutorService executorService;
@@ -157,28 +155,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
         // load the defaults from the kura.properties files
         Properties kuraDefaults = new Properties();
-        boolean updateTriggered = false;
         try {
-            // special cases for older versions to fix relative path bug in v2.0.4 and earlier
-            if (System.getProperty(KURA_CONFIG) != null
-                    && System.getProperty(KURA_CONFIG).trim().equals("file:kura/kura.properties")) {
-                System.setProperty(KURA_CONFIG, "file:/opt/eclipse/kura/framework/kura.properties");
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.properties location");
-            }
-            if (System.getProperty(DPA_CONFIGURATION) != null
-                    && System.getProperty(DPA_CONFIGURATION).trim().equals("kura/dpa.properties")) {
-                System.setProperty(DPA_CONFIGURATION, "/opt/eclipse/kura/packages/dpa.properties");
-                updateTriggered = true;
-                logger.warn("Overridding invalid dpa.properties location");
-            }
-            if (System.getProperty(LOG4J_CONFIGURATION) != null
-                    && System.getProperty(LOG4J_CONFIGURATION).trim().equals("file:kura/log4j.properties")) {
-                System.setProperty(LOG4J_CONFIGURATION, "file:/opt/eclipse/kura/user/log4j.properties");
-                updateTriggered = true;
-                logger.warn("Overridding invalid log4j.properties location");
-            }
-
             // load the default kura.properties
             // look for kura.properties as resource in the classpath
             // if not found, look for such file in the kura.home directory
@@ -194,18 +171,12 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             } else if (kuraConfig != null) {
                 loadKuraDefaults(kuraDefaults, kuraConfig);
             } else if (kuraFrameworkConfig != null) {
-                File kuraPropsFile = new File(kuraFrameworkConfig + File.separator + KURA_PROPS_FILE);
-                if (kuraPropsFile.exists()) {
-                    try (final FileReader fr = new FileReader(kuraPropsFile)) {
-                        kuraDefaults.load(fr);
-                    }
-                    logger.info("Loaded File kura.properties: {}", kuraPropsFile);
-                } else {
-                    logger.warn("File does not exist: {}", kuraPropsFile);
-                }
-
+                loadKuraDefaults(
+                        kuraDefaults,
+                        new File(kuraFrameworkConfig, KURA_PROPS_FILE).toURI().toString());
             } else {
                 logger.error("Could not locate kura.properties file");
+                throw new ComponentException("Could not locate kura.properties file");
             }
 
             // Try to reload kuraHome with the value set in kura.properties file.
@@ -252,38 +223,6 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
             // Override defaults with values from kura_custom.properties
             kuraDefaults.putAll(kuraCustomProps);
-
-            // more path overrides based on earlier Kura problem with relative paths
-            if (kuraDefaults.getProperty(KEY_KURA_HOME_DIR) != null
-                    && kuraDefaults.getProperty(KEY_KURA_HOME_DIR).trim().equals("kura")) {
-                kuraDefaults.setProperty(KEY_KURA_HOME_DIR, KURA_PATH);
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.home location");
-            }
-            if (kuraDefaults.getProperty(KEY_KURA_PLUGINS_DIR) != null
-                    && kuraDefaults.getProperty(KEY_KURA_PLUGINS_DIR).trim().equals("kura/plugins")) {
-                kuraDefaults.setProperty(KEY_KURA_PLUGINS_DIR, "/opt/eclipse/kura/plugins");
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.plugins location");
-            }
-            if (kuraDefaults.getProperty(KEY_KURA_PACKAGES_DIR) != null
-                    && kuraDefaults.getProperty(KEY_KURA_PACKAGES_DIR).trim().equals("kura/packages")) {
-                kuraDefaults.setProperty(KEY_KURA_PACKAGES_DIR, "/opt/eclipse/kura/data/packages");
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.packages location");
-            }
-
-            if (updateTriggered) {
-                File directory; // Desired current working directory
-
-                directory = new File(KURA_PATH).getAbsoluteFile();
-                if (directory.exists() || directory.mkdirs()) {
-                    String oldDir = System.getProperty("user.dir");
-                    if (System.setProperty("user.dir", directory.getAbsolutePath()) != null) {
-                        logger.warn("Changed working directory to /opt/eclipse/kura from {}", oldDir);
-                    }
-                }
-            }
 
             // build the m_kuraProperties instance with the defaults
             this.kuraProperties = new Properties(kuraDefaults);
@@ -464,39 +403,20 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
             this.kuraProperties = new ReadOnlyProperties(kuraDefaults, this.kuraProperties);
 
-            if (getKuraHome() == null) {
-                logger.error("Did not initialize kura.home");
-            } else {
-                logger.info("Kura home directory is {}", getKuraHome());
-                createDirIfNotExists(getKuraHome());
-            }
-            if (getKuraFrameworkConfigDirectory() == null) {
-                logger.error("Did not initialize kura.framework.config");
-            } else {
-                logger.info("Kura framework configuration directory is {}", getKuraFrameworkConfigDirectory());
-                createDirIfNotExists(getKuraFrameworkConfigDirectory());
-            }
-            if (getKuraUserConfigDirectory() == null) {
-                logger.error("Did not initialize kura.user.config");
-            } else {
-                logger.info("Kura user configuration directory is {}", getKuraUserConfigDirectory());
-                createDirIfNotExists(getKuraUserConfigDirectory());
-            }
-            if (getKuraSnapshotsDirectory() == null) {
-                logger.error("Did not initialize kura.snapshots");
-            } else {
-                logger.info("Kura snapshots directory is {}", getKuraSnapshotsDirectory());
-                createDirIfNotExists(getKuraSnapshotsDirectory());
-            }
-            if (getKuraTemporaryConfigDirectory() == null) {
-                logger.error("Did not initialize kura.tmp");
-            } else {
-                logger.info("Kura tmp directory is {}", getKuraTemporaryConfigDirectory());
-                createDirIfNotExists(getKuraTemporaryConfigDirectory());
+            try {
+                createDirIfNotExists(KEY_KURA_HOME_DIR, getKuraHome());
+                createDirIfNotExists(KEY_KURA_FRAMEWORK_CONFIG_DIR, getKuraFrameworkConfigDirectory());
+                createDirIfNotExists(KEY_KURA_USER_CONFIG_DIR, getKuraUserConfigDirectory());
+                createDirIfNotExists(KEY_KURA_SNAPSHOTS_DIR, getKuraSnapshotsDirectory());
+                createDirIfNotExists(KEY_KURA_TMP_DIR, getKuraTemporaryConfigDirectory());
+            } catch (ComponentException e) {
+                this.kuraProperties = null;
+                throw e;
             }
 
             logger.info("Kura version {} is starting", getKuraVersion());
         } catch (IOException e) {
+            logger.error("Error loading default properties", e);
             throw new ComponentException("Error loading default properties", e);
         }
 
@@ -512,7 +432,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     private void loadKuraCustom(Properties kuraCustomProps, String kuraCustomConfig) {
         try {
-            final URL kuraConfigUrl = new URL(kuraCustomConfig);
+            final URL kuraConfigUrl = URI.create(kuraCustomConfig).toURL();
             try (InputStream in = kuraConfigUrl.openStream()) {
                 kuraCustomProps.load(in);
             }
@@ -523,15 +443,13 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     }
 
     private void loadKuraDefaults(Properties kuraDefaults, String kuraConfig) {
-        try {
-            final URL kuraConfigUrl = new URL(kuraConfig);
-            try (InputStream in = kuraConfigUrl.openStream()) {
-                kuraDefaults.load(in);
-            }
-            logger.info("Loaded URL kura.properties: {}", kuraConfig);
-        } catch (Exception e) {
-            logger.warn("Could not open kuraConfig URL", e);
+        try (InputStream in = URI.create(kuraConfig).toURL().openStream()) {
+            kuraDefaults.load(in);
+        } catch (IOException | IllegalArgumentException e) {
+            logger.error("Could not load kura.properties from {}", kuraConfig, e);
+            throw new ComponentException("Could not load kura.properties from " + kuraConfig, e);
         }
+        logger.info("Loaded URL kura.properties: {}", kuraConfig);
     }
 
     protected String readResource(String resource) throws IOException {
@@ -550,9 +468,6 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     @Deactivate
     protected void deactivate(ComponentContext componentContext) {
-        this.componentContext = null;
-        this.kuraProperties = null;
-
         if (this.currentTask != null) {
             this.currentTask.cancel(true);
         }
@@ -566,6 +481,9 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
                 this.internetCheckerExecutor.shutdownNow();
             }
         }
+
+        this.componentContext = null;
+        this.kuraProperties = null;
     }
 
     @Modified
@@ -590,7 +508,15 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
      */
     @Override
     public Properties getProperties() {
-        return this.kuraProperties;
+        return activeProperties();
+    }
+
+    private Properties activeProperties() {
+        final Properties properties = this.kuraProperties;
+        if (properties == null) {
+            throw new IllegalStateException("SystemService is not active");
+        }
+        return properties;
     }
 
     @Override
@@ -1375,16 +1301,16 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     //
     // ----------------------------------------------------------------
 
-    private static void createDirIfNotExists(String fileName) {
-        // Make sure the configuration directory exists - create it if not
-        File file = new File(fileName);
+    private static void createDirIfNotExists(String key, String directory) {
+        if (directory == null) {
+            logger.error("Did not initialize {}", key);
+            throw new ComponentException("Did not initialize " + key);
+        }
+        logger.info("Kura directory {} is {}", key, directory);
+        File file = new File(directory);
         if (!file.exists() && !file.mkdirs()) {
-            logger.error("Failed to create the temporary configuration directory: {}", fileName);
-            if (Boolean.getBoolean("org.eclipse.kura.core.dontExitOnFailure")) {
-                throw new RuntimeException(
-                        String.format("Failed to create the temporary configuration directory: %s", fileName));
-            }
-            System.exit(-1);
+            logger.error("Failed to create the {} directory: {}", key, directory);
+            throw new ComponentException("Failed to create the " + key + " directory: " + directory);
         }
     }
 
@@ -1406,7 +1332,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     @Override
     public String getNetVirtualDevicesConfig() {
         String status = NetInterfaceStatus.netIPv4StatusDisabled.name();
-        String virtualDefaultConfig = this.kuraProperties.getProperty(KEY_KURA_NET_VIRTUAL_DEVICES_CONFIG);
+        String virtualDefaultConfig = activeProperties().getProperty(KEY_KURA_NET_VIRTUAL_DEVICES_CONFIG);
         if (virtualDefaultConfig != null && virtualDefaultConfig.equalsIgnoreCase("unmanaged")) {
             status = NetInterfaceStatus.netIPv4StatusUnmanaged.name();
         }
@@ -1471,13 +1397,14 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     }
 
     protected Optional<String> getProperty(final String key) {
-        final String prop = this.kuraProperties.getProperty(key);
+        final Properties properties = activeProperties();
+        final String prop = properties.getProperty(key);
 
         if (prop != null) {
             return Optional.of(prop);
         }
 
-        final String externalProvider = this.kuraProperties.getProperty(key + PROPERTY_PROVIDER_SUFFIX);
+        final String externalProvider = properties.getProperty(key + PROPERTY_PROVIDER_SUFFIX);
 
         if (externalProvider != null) {
             final String result = processCommandOutput(runSystemCommand(externalProvider, true, this.executorService));

@@ -91,7 +91,7 @@ node {
                 // Allure 3 configuration: a single-file report, to archive and open it as one file
                 writeJSON file: 'target/allure/allurerc.json', json: [
                     name: reportName,
-                    plugins: [awesome: [options: [singleFile: true, reportName: reportName]]]
+                    plugins: [awesome: [options: [singleFile: true, reportName: reportName, groupBy: ["testClass"]]]]
                 ]
 
                 withMaven(jdk: 'temurin-jdk21-latest', maven: 'apache-maven-3.9.9', publisherStrategy: 'EXPLICIT') {

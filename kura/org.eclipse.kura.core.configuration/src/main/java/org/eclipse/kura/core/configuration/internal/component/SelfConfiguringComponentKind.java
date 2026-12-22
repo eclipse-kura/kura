@@ -123,7 +123,10 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
             final Map<String, Object> mergedProperties,
             final Map<String, Object> requestedProperties,
             final ComponentConfiguration current) {
-        return MetatypeValidator.findValueViolations(ocd, getChangedProperties(current, mergedProperties));
+        return MetatypeValidator.findUpdateViolations(
+                ocd,
+                getChangedProperties(current, mergedProperties),
+                getChangedProperties(current, requestedProperties));
     }
 
     private ComponentConfiguration readDefaults(Object obj, String pid) {

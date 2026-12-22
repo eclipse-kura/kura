@@ -108,6 +108,8 @@ import org.osgi.framework.Filter;
  * configuration is kept. Meta Type default values that do not pass the validation of their attribute are ignored.
  * A Meta Type default declared as an empty string is a value like any other: it is stored and validated, as an
  * empty array for a multi-valued {@code String} attribute, while an attribute of another type has no default value.
+ * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), an empty default is
+ * not added to the configurations.
  *
  * @noimplement This interface is not intended to be implemented by clients.
  */
@@ -146,6 +148,9 @@ public interface ConfigurationService {
      * If no ObjectClassDefinition is registered for the factory, such as for a {@link SelfConfiguringComponent}
      * factory or a factory that is not installed yet, the configuration is created without validation; its values are
      * validated by the next update of the component.
+     * <br>
+     * If the requested snapshot cannot be stored, the created configuration is removed, unless strict configuration
+     * validation is disabled ({@code kura.configuration.validation=false}).
      *
      * @param factoryPid
      *            the ID of the factory.
@@ -166,8 +171,8 @@ public interface ConfigurationService {
      * @throws KuraException
      *             if pid is null, it already exists, the properties do not pass the validation of the
      *             ObjectClassDefinition of the factory, a required attribute without usable default value is missing
-     *             ({@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING}) or creation
-     *             fails.
+     *             ({@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING}), creation
+     *             fails or the requested snapshot cannot be stored.
      *
      * @since 1.0.8
      */

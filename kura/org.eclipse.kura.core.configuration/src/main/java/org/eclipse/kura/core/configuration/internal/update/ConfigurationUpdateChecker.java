@@ -123,6 +123,7 @@ public final class ConfigurationUpdateChecker {
 
     private void verifyNewInstance(final NewFactoryInstance request, final Map<String, Object> properties)
             throws KuraException {
+        final OCD ocd = this.catalog.get(request.factoryPid());
         final Map<String, Object> propertiesToStore =
                 this.service.withFactoryDefaults(request.factoryPid(), properties);
 
@@ -131,7 +132,7 @@ public final class ConfigurationUpdateChecker {
                 .checkValues(
                         request.pid(),
                         MetatypeValidator.findNewInstanceViolations(
-                                this.catalog.get(request.factoryPid()), propertiesToStore));
+                                ocd, this.catalog.completeWithDefaults(ocd, propertiesToStore)));
 
         request.verified(propertiesToStore);
     }

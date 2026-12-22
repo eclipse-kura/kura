@@ -108,6 +108,25 @@ public final class MetatypeCatalog {
         return defaults;
     }
 
+    public Map<String, Object> getNonEmptyDefaultProperties(final OCD ocd) {
+        final Map<String, Object> defaults = getDefaultProperties(ocd);
+
+        if (ocd != null && ocd.getAD() != null) {
+            ocd.getAD().stream()
+                    .filter(ad -> "".equals(ad.getDefault()))
+                    .map(AD::getId)
+                    .forEach(defaults::remove);
+        }
+
+        return defaults;
+    }
+
+    public Map<String, Object> completeWithDefaults(final OCD ocd, final Map<String, Object> properties) {
+        final Map<String, Object> result = getDefaultProperties(ocd);
+        result.putAll(properties);
+        return result;
+    }
+
     private static String getMetatypeRevision(final Bundle provider) {
         return provider == null ? null : provider.getBundleId() + ":" + provider.getLastModified();
     }

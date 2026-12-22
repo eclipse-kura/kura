@@ -43,7 +43,6 @@ import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class ConcurrentConfigurationConsistencyTest {
@@ -133,9 +132,7 @@ public class ConcurrentConfigurationConsistencyTest {
     }
 
     private void givenActivatedService() throws Throwable {
-        this.isolated =
-                new IsolatedConfigurationService(FrameworkUtil.getBundle(ConcurrentConfigurationConsistencyTest.class)
-                        .getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.setMaxSnapshotCount(100_000);
         this.isolated.activate();
     }
@@ -166,7 +163,6 @@ public class ConcurrentConfigurationConsistencyTest {
         for (final int value : values) {
             this.pairSnapshots.add(
                     this.isolated.saveSnapshot(Arrays.asList(pairInstance(LEFT, value), pairInstance(RIGHT, value))));
-            Thread.sleep(2);
         }
 
         this.snapshotsBefore = this.isolated.getService().getSnapshots().size();

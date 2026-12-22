@@ -87,14 +87,14 @@ public class InvalidMetatypeDefaultTest {
     }
 
     private void givenIntegerAttribute(final String id, final String defaultValue) {
-        final Tad attribute = attribute(id, Tscalar.INTEGER, defaultValue);
+        final Tad attribute = TestAttributes.required(id, Tscalar.INTEGER, 0, defaultValue);
         attribute.setMin("1");
         attribute.setMax("10");
         this.ocd.addAD(attribute);
     }
 
     private void givenStringAttributeWithOptions(final String id, final String defaultValue, final String... options) {
-        final Tad attribute = attribute(id, Tscalar.STRING, defaultValue);
+        final Tad attribute = TestAttributes.required(id, Tscalar.STRING, 0, defaultValue);
 
         for (final String value : options) {
             final Toption option = new Toption();
@@ -131,16 +131,5 @@ public class InvalidMetatypeDefaultTest {
 
     private void thenDefaultIs(final String id, final Object value) {
         assertEquals(value, this.defaults.get(id));
-    }
-
-    private static Tad attribute(final String id, final Tscalar type, final String defaultValue) {
-        final Tad attribute = new Tad();
-        attribute.setId(id);
-        attribute.setName(id);
-        attribute.setType(type);
-        attribute.setCardinality(0);
-        attribute.setRequired(true);
-        attribute.setDefault(defaultValue);
-        return attribute;
     }
 }

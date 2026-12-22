@@ -26,7 +26,6 @@ import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class ConfigurationServiceReactivationTest {
@@ -57,9 +56,7 @@ public class ConfigurationServiceReactivationTest {
     }
 
     private void givenIsolatedConfigurationService() throws Throwable {
-        this.isolated =
-                new IsolatedConfigurationService(FrameworkUtil.getBundle(ConfigurationServiceReactivationTest.class)
-                        .getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
     }
 
     private void givenSnapshotConfiguration(final String pid, final String factoryPid, final int value)

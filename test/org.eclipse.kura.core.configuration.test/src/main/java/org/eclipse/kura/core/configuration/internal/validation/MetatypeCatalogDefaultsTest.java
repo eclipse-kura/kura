@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.core.configuration.metatype.Tad;
+import org.eclipse.kura.core.configuration.TestAttributes;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.junit.Test;
@@ -35,10 +35,10 @@ public class MetatypeCatalogDefaultsTest {
     private Map<String, Object> result;
 
     @Test
-    public void defaultsHoldTheEmptyOnes() {
+    public void defaultsHoldTheEmptyOnesWithTheStrictPolicy() {
         givenDefinitionWithAnEmptyDefault();
 
-        whenTheDefaultsAreRead();
+        whenTheDefaultsAreReadWithTheStrictPolicy();
 
         thenTheResultHolds(2);
         thenTheResultIs(TEXT_ATTR, "x");
@@ -46,18 +46,18 @@ public class MetatypeCatalogDefaultsTest {
     }
 
     @Test
-    public void nonEmptyDefaultsLeaveOutTheEmptyOnes() {
+    public void defaultsLeaveOutTheEmptyOnesWithTheLenientPolicy() {
         givenDefinitionWithAnEmptyDefault();
 
-        whenTheNonEmptyDefaultsAreRead();
+        whenTheDefaultsAreReadWithTheLenientPolicy();
 
         thenTheResultHolds(1);
         thenTheResultIs(TEXT_ATTR, "x");
     }
 
     @Test
-    public void nonEmptyDefaultsWithoutADefinitionAreEmpty() {
-        whenTheNonEmptyDefaultsAreRead();
+    public void defaultsWithoutADefinitionAreEmpty() {
+        whenTheDefaultsAreReadWithTheLenientPolicy();
 
         thenTheResultHolds(0);
     }
@@ -85,16 +85,16 @@ public class MetatypeCatalogDefaultsTest {
     private void givenDefinitionWithAnEmptyDefault() {
         this.definition = new Tocd();
         this.definition.setId("org.eclipse.kura.test.catalog.Defaults");
-        this.definition.addAD(attribute(TEXT_ATTR, "x"));
-        this.definition.addAD(attribute(EMPTY_ATTR, ""));
+        this.definition.addAD(TestAttributes.required(TEXT_ATTR, Tscalar.STRING, 0, "x"));
+        this.definition.addAD(TestAttributes.required(EMPTY_ATTR, Tscalar.STRING, 0, ""));
     }
 
-    private void whenTheDefaultsAreRead() {
-        this.result = this.catalog.getDefaultProperties(this.definition);
+    private void whenTheDefaultsAreReadWithTheStrictPolicy() {
+        this.result = this.catalog.getDefaultProperties(this.definition, ValidationPolicy.STRICT);
     }
 
-    private void whenTheNonEmptyDefaultsAreRead() {
-        this.result = this.catalog.getNonEmptyDefaultProperties(this.definition);
+    private void whenTheDefaultsAreReadWithTheLenientPolicy() {
+        this.result = this.catalog.getDefaultProperties(this.definition, ValidationPolicy.LENIENT);
     }
 
     private void whenPropertiesAreCompleted(final Map<String, Object> properties) {
@@ -122,16 +122,5 @@ public class MetatypeCatalogDefaultsTest {
         assertEquals(
                 new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, key).getMessage(),
                 violation.getMessage());
-    }
-
-    private static Tad attribute(final String id, final String defaultValue) {
-        final Tad attribute = new Tad();
-        attribute.setId(id);
-        attribute.setName(id);
-        attribute.setType(Tscalar.STRING);
-        attribute.setCardinality(0);
-        attribute.setRequired(true);
-        attribute.setDefault(defaultValue);
-        return attribute;
     }
 }

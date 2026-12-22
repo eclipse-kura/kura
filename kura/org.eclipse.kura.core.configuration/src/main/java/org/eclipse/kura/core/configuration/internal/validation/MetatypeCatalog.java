@@ -77,14 +77,14 @@ public final class MetatypeCatalog {
         return Collections.unmodifiableSet(new HashSet<>(this.factoryProviders.keySet()));
     }
 
-    public Map<String, Object> getDefaultProperties(final OCD ocd) {
+    public Map<String, Object> getDefaultProperties(final OCD ocd, final ValidationPolicy policy) {
         final Map<String, Object> defaults = ComponentUtil.getDefaultProperties(ocd, this.componentContext.get());
 
-        if (ocd == null || ocd.getAD() == null) {
-            return defaults;
-        }
+        for (final AD ad : MetatypeValidator.getAttributeDefinitions(ocd)) {
+            if (!policy.usesDefaultOf(ad)) {
+                defaults.remove(ad.getId());
+            }
 
-        for (final AD ad : ocd.getAD()) {
             final Object defaultValue = defaults.get(ad.getId());
 
             if (defaultValue == null) {
@@ -108,21 +108,8 @@ public final class MetatypeCatalog {
         return defaults;
     }
 
-    public Map<String, Object> getNonEmptyDefaultProperties(final OCD ocd) {
-        final Map<String, Object> defaults = getDefaultProperties(ocd);
-
-        if (ocd != null && ocd.getAD() != null) {
-            ocd.getAD().stream()
-                    .filter(ad -> "".equals(ad.getDefault()))
-                    .map(AD::getId)
-                    .forEach(defaults::remove);
-        }
-
-        return defaults;
-    }
-
     public Map<String, Object> completeWithDefaults(final OCD ocd, final Map<String, Object> properties) {
-        final Map<String, Object> result = getDefaultProperties(ocd);
+        final Map<String, Object> result = getDefaultProperties(ocd, ValidationPolicy.STRICT);
         result.putAll(properties);
         return result;
     }

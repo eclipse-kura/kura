@@ -42,7 +42,6 @@ import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class StartupWithoutValidationTest {
@@ -237,8 +236,7 @@ public class StartupWithoutValidationTest {
     }
 
     private void givenIsolatedConfigurationService() throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(StartupWithoutValidationTest.class).getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
     }
 
     private void givenConfigurationValidation(final boolean enabled) {
@@ -276,7 +274,6 @@ public class StartupWithoutValidationTest {
         properties.put(ConfigurationService.KURA_SERVICE_PID, pid);
         properties.put(attribute, value);
 
-        Thread.sleep(2);
         this.isolated.saveSnapshot(Collections.singletonList(new ComponentConfigurationImpl(pid, null, properties)));
     }
 

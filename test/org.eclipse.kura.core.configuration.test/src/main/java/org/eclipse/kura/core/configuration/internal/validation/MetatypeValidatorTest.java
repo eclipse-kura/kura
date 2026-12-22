@@ -899,8 +899,7 @@ public class MetatypeValidatorTest {
     }
 
     private void whenPropertiesAreValidated() {
-        this.occurredException =
-                firstOrNull(MetatypeValidator.findUpdateViolations(ocd(), this.properties, this.properties));
+        this.occurredException = firstOrNull(MetatypeValidator.findUpdateViolations(ocd(), this.properties));
     }
 
     private void whenCreationPropertiesAreChecked() {

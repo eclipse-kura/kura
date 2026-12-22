@@ -160,7 +160,7 @@ public class SelfConfiguringComponentTypeCheckTest {
         this.registration =
                 this.bundleContext.registerService(SelfConfiguringComponent.class, component, serviceProperties);
 
-        this.isolated = new IsolatedConfigurationService(this.bundleContext);
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
         this.isolated.getService().registerSelfConfiguringComponent(PID, PID);

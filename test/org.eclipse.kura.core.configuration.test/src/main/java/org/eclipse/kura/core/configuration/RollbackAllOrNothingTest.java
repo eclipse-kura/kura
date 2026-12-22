@@ -34,7 +34,6 @@ import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.Password;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class RollbackAllOrNothingTest {
@@ -280,8 +279,7 @@ public class RollbackAllOrNothingTest {
     }
 
     private void givenServiceTracking(final String... pids) throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(RollbackAllOrNothingTest.class).getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
 

@@ -18,7 +18,7 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.junit.Test;
 
-public class CloudConfigurationPutFlagTest extends AbstractCloudConfigurationPutTest {
+public class CloudConfigurationPutFlagTest extends AbstractCloudConfigurationHandlerTest {
 
     private static final String UNTRACKED_PID = "org.eclipse.kura.test.put.untracked";
 

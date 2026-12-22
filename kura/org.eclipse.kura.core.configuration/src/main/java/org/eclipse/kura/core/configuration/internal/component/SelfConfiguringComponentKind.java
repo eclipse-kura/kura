@@ -16,7 +16,6 @@ package org.eclipse.kura.core.configuration.internal.component;
 import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_PID;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
@@ -29,7 +28,6 @@ import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.configuration.metatype.Scalar;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
-import org.eclipse.kura.core.configuration.internal.validation.MetatypeValidator;
 import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.util.service.ServiceUtil;
@@ -48,15 +46,11 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
 
     private final ConfigurationServiceContext service;
     private final Supplier<BundleContext> bundleContext;
-    private final Supplier<ValidationPolicy> validationPolicy;
 
     public SelfConfiguringComponentKind(
-            final ConfigurationServiceContext service,
-            final Supplier<BundleContext> bundleContext,
-            final Supplier<ValidationPolicy> validationPolicy) {
+            final ConfigurationServiceContext service, final Supplier<BundleContext> bundleContext) {
         this.service = service;
         this.bundleContext = bundleContext;
-        this.validationPolicy = validationPolicy;
     }
 
     @Override
@@ -117,18 +111,6 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
         return getChangedProperties(current.get(), properties);
     }
 
-    @Override
-    public List<KuraException> findUpdateViolations(
-            final OCD ocd,
-            final Map<String, Object> mergedProperties,
-            final Map<String, Object> requestedProperties,
-            final ComponentConfiguration current) {
-        return MetatypeValidator.findUpdateViolations(
-                ocd,
-                getChangedProperties(current, mergedProperties),
-                getChangedProperties(current, requestedProperties));
-    }
-
     private ComponentConfiguration readDefaults(Object obj, String pid) {
         ComponentConfiguration cc = null;
         if (obj instanceof SelfConfiguringComponent selfConfigComp) {
@@ -166,7 +148,7 @@ public final class SelfConfiguringComponentKind extends ComponentKind {
 
         final OCD ocd = cc.getDefinition();
         if (ocd == null) {
-            if (this.validationPolicy.get() == ValidationPolicy.LENIENT) {
+            if (this.service.validationPolicy() == ValidationPolicy.LENIENT) {
                 return true;
             }
             logger.error(

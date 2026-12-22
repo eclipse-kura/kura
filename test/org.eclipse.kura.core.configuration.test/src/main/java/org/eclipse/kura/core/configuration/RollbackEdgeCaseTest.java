@@ -31,7 +31,6 @@ import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class RollbackEdgeCaseTest {
@@ -169,8 +168,7 @@ public class RollbackEdgeCaseTest {
     }
 
     private void givenServiceTrackingComponentsHolding(final String... pids) throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(RollbackEdgeCaseTest.class).getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
 

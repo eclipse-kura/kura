@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Dictionary;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
@@ -74,7 +75,12 @@ public final class ConfigurationUndo {
         });
     }
 
-    public void afterCreation(final String pid, final boolean pendingDelete) {
+    public void createInstance(final String factoryPid, final String pid, final Map<String, Object> properties)
+            throws KuraException {
+        final boolean pendingDelete = this.registry.isPendingDelete(pid);
+
+        this.service.createInstance(factoryPid, pid, properties);
+
         final String servicePid = this.registry.servicePidOf(pid);
 
         this.actions.add(() -> {

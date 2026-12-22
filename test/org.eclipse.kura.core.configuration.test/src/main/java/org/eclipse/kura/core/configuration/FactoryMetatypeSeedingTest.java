@@ -34,7 +34,6 @@ import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.Version;
 import org.osgi.service.cm.ConfigurationAdmin;
 
@@ -92,8 +91,7 @@ public class FactoryMetatypeSeedingTest {
     }
 
     private void givenIsolatedConfigurationService() throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(FactoryMetatypeSeedingTest.class).getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
     }
 
     private void givenSnapshotInstance(final String pid, final int value) {

@@ -127,7 +127,7 @@ public class LibGpiodV1Pin extends LibGpiodPin implements KuraGPIOPin {
     }
 
     protected void monitorEvents() {
-        if (!this.isMonitoring.get()) {
+        if (!isMonitoring()) {
             return;
         }
         try {
@@ -139,7 +139,7 @@ public class LibGpiodV1Pin extends LibGpiodPin implements KuraGPIOPin {
 
         TimeSpec timeout = LibGpiodV1NativeWrapper.getInstance().createTimeSpec(DEFAULT_TIMEOUT_SEC);
 
-        while (this.isMonitoring.get()) {
+        while (isMonitoring()) {
             manageEvents(timeout);
         }
     }
@@ -168,20 +168,10 @@ public class LibGpiodV1Pin extends LibGpiodPin implements KuraGPIOPin {
 
     private void notifyPinStatusChange(LineEvent event) {
         boolean newValue = event.event_type == LibGpiodV1Native.GPIOD_LINE_EVENT_RISING_EDGE;
-        synchronized (this.listeners) {
-            this.listeners.forEach(listener -> {
-                if (this.trigger.equals(KuraGPIOTrigger.BOTH_EDGES)) {
-                    listener.pinStatusChange(newValue);
-                    return;
-                }
-                if (this.trigger.equals(KuraGPIOTrigger.RAISING_EDGE) && newValue) {
-                    listener.pinStatusChange(newValue);
-                    return;
-                }
-                if (this.trigger.equals(KuraGPIOTrigger.FALLING_EDGE) && !newValue) {
-                    listener.pinStatusChange(newValue);
-                }
-            });
+        if (this.trigger.equals(KuraGPIOTrigger.BOTH_EDGES)
+                || this.trigger.equals(KuraGPIOTrigger.RAISING_EDGE) && newValue
+                || this.trigger.equals(KuraGPIOTrigger.FALLING_EDGE) && !newValue) {
+            notifyListeners(newValue);
         }
     }
     

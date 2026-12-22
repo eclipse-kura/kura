@@ -309,10 +309,10 @@ public class LibGpiodV2Pin extends LibGpiodPin implements KuraGPIOPin {
     }
 
     protected void monitorEvents() {
-        if (!this.isMonitoring.get() || !this.isOpen.get()) {
+        if (!isMonitoring() || !this.isOpen.get()) {
             return;
         }
-        while (this.isMonitoring.get() && this.isOpen.get() && !Thread.currentThread().isInterrupted()) {
+        while (isMonitoring() && this.isOpen.get() && !Thread.currentThread().isInterrupted()) {
             manageEvents();
         }
     }
@@ -334,9 +334,7 @@ public class LibGpiodV2Pin extends LibGpiodPin implements KuraGPIOPin {
                             int eventType = LibGpiodV2NativeWrapper.getInstance()
                                     .gpiod_edge_event_get_event_type(event);
                             boolean newValue = eventType == LibGpiodV2Native.GPIOD_EDGE_EVENT_TYPE_RISING_EDGE;
-                            synchronized (this.listeners) {
-                                this.listeners.forEach(l -> l.pinStatusChange(newValue));
-                            }
+                            notifyListeners(newValue);
                         }
                     }
                 }

@@ -1834,7 +1834,9 @@ public class ConfigurationRestServiceTest extends AbstractRequestHandlerTest {
 
     @Parameterized.Parameters
     public static Collection<Transport> transports() {
-        return Arrays.asList(new RestTransport("configuration/v2"), new MqttTransport("CONF-V2"));
+        return Arrays.asList(
+                new RestTransport("configuration/v2").withReadinessProbePath("/configurableComponents"),
+                new MqttTransport("CONF-V2"));
     }
 
     @BeforeClass

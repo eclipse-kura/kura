@@ -17,24 +17,16 @@ import org.eclipse.kura.core.configuration.internal.validation.MetatypeValidator
 import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.internal.validation.MetatypeCatalog;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
-import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
-import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.configuration.ComponentConfiguration;
-import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.internal.update.ConfigurationUpdateRequest.ComponentUpdate;
 import org.eclipse.kura.core.configuration.internal.update.ConfigurationUpdateRequest.NewFactoryInstance;
-import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
-import org.osgi.framework.BundleContext;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,15 +39,13 @@ public final class ConfigurationUpdateChecker {
     private final ComponentRegistry registry;
     private final MetatypeCatalog catalog;
     private final ComponentKinds kinds;
-    private final Supplier<BundleContext> bundleContext;
 
     public ConfigurationUpdateChecker(final ConfigurationServiceContext service, final ComponentRegistry registry,
-            final MetatypeCatalog catalog, final ComponentKinds kinds, final Supplier<BundleContext> bundleContext) {
+            final MetatypeCatalog catalog, final ComponentKinds kinds) {
         this.service = service;
         this.registry = registry;
         this.catalog = catalog;
         this.kinds = kinds;
-        this.bundleContext = bundleContext;
     }
 
     Optional<String> findUnavailability(final ConfigurationUpdateRequest request) {
@@ -65,7 +55,7 @@ public final class ConfigurationUpdateChecker {
                     : Optional.empty();
         }
 
-        return findRegisteredOCD((ComponentUpdate) request) == null
+        return request.definition() == null
                 ? Optional.of("no metatype is registered for it")
                 : Optional.empty();
     }
@@ -78,71 +68,35 @@ public final class ConfigurationUpdateChecker {
         }
 
         if (request instanceof NewFactoryInstance) {
-            checkNewFactoryInstance((NewFactoryInstance) request);
+            checkNewInstance((NewFactoryInstance) request);
         } else {
             checkComponentUpdate((ComponentUpdate) request);
         }
     }
 
     public void checkNewInstance(final NewFactoryInstance request) throws KuraException {
+        final OCD ocd = request.definition();
+
         this.registry.requireNewPid(request.pid());
-        verifyNewInstance(request, request.requestedProperties());
-    }
-
-    private void checkComponentUpdate(final ComponentUpdate request) throws KuraException {
-        final String pid = request.pid();
-        final Map<String, Object> requestedProperties = getUpgradedProperties(pid, request.requestedProperties());
-        final Map<String, Object> propertiesToStore = getUpgradedProperties(pid, request.mergedProperties());
-        final OCD ocd = findRegisteredOCD(request);
-
-        this.service.addMissingDefaults(ocd, propertiesToStore);
-        propertiesToStore.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
-
-        checkFactoryPidUnchanged(pid, requestedProperties);
-
-        final Map<String, Object> checkedProperties =
-                this.kinds.of(pid).propertiesToValidate(request::currentConfiguration, propertiesToStore);
-        this.service.validationPolicy()
-                .checkValues(pid, MetatypeValidator.findUpdateViolations(ocd, checkedProperties));
-
-        request.verified(propertiesToStore);
-    }
-
-    private void checkNewFactoryInstance(final NewFactoryInstance request) throws KuraException {
-        this.registry.requireNewPid(request.pid());
-        verifyNewInstance(request, getUpgradedProperties(request.pid(), request.requestedProperties()));
-    }
-
-    private void verifyNewInstance(final NewFactoryInstance request, final Map<String, Object> properties)
-            throws KuraException {
-        final OCD ocd = this.catalog.get(request.factoryPid());
-        final Map<String, Object> propertiesToStore =
-                this.service.withFactoryDefaults(request.factoryPid(), properties);
-
         this.service.validationPolicy()
                 .checkValues(
                         request.pid(),
                         MetatypeValidator.findNewInstanceViolations(
-                                ocd, this.catalog.completeWithDefaults(ocd, propertiesToStore)));
-
-        request.verified(propertiesToStore);
+                                ocd, this.catalog.completeWithDefaults(ocd, request.propertiesToStore())));
     }
 
-    private OCD findRegisteredOCD(final ComponentUpdate request) {
-        final OCD ocd = this.service.definitionOf(request.pid());
-        final ComponentConfiguration current = request.currentConfiguration();
+    private void checkComponentUpdate(final ComponentUpdate request) throws KuraException {
+        final String pid = request.pid();
 
-        if (ocd == null && current != null) {
-            return current.getDefinition();
-        }
+        checkFactoryPidUnchanged(pid, request.requestedFactoryPid());
 
-        return ocd;
+        final Map<String, Object> checkedProperties =
+                this.kinds.of(pid).propertiesToValidate(request::currentConfiguration, request.propertiesToStore());
+        this.service.validationPolicy()
+                .checkValues(pid, MetatypeValidator.findUpdateViolations(request.definition(), checkedProperties));
     }
 
-    private void checkFactoryPidUnchanged(final String pid, final Map<String, Object> requestedProperties)
-            throws KuraException {
-        final String requestedFactoryPid = ConfigurationAdminGateway.getFactoryPid(requestedProperties);
-
+    private void checkFactoryPidUnchanged(final String pid, final String requestedFactoryPid) throws KuraException {
         if (requestedFactoryPid == null) {
             return;
         }
@@ -158,13 +112,5 @@ public final class ConfigurationUpdateChecker {
             logger.error("Configuration of component {} rejected: {}", pid, violation.getMessage());
             throw violation;
         }
-    }
-
-    private Map<String, Object> getUpgradedProperties(final String pid, final Map<String, Object> properties) {
-        final ComponentConfiguration copy = new ComponentConfigurationImpl(pid, null, new HashMap<>(properties));
-
-        ConfigurationUpgrade.upgrade(copy, this.bundleContext.get());
-
-        return copy.getConfigurationProperties();
     }
 }

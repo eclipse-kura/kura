@@ -22,6 +22,7 @@ import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ComponentReference;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationUndo;
+import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKind;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurableComponentKind;
@@ -119,8 +120,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             new SelfConfiguringComponentKind(this.context, () -> this.bundleContext);
     private final ComponentKinds kinds =
             new ComponentKinds(this.registry, this.configurableComponents, this.selfConfiguringComponents);
-    private final ConfigurationUpdateChecker checker = new ConfigurationUpdateChecker(this.context, this.registry,
-            this.catalog, this.kinds, () -> this.bundleContext);
+    private final PropertiesBuilder propertiesBuilder = new PropertiesBuilder(this.context, () -> this.bundleContext);
+    private final ConfigurationUpdateChecker checker =
+            new ConfigurationUpdateChecker(this.context, this.registry, this.catalog, this.kinds);
     private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost(), () -> this.cryptoService);
 
     // ----------------------------------------------------------------
@@ -494,7 +496,9 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Map<String, Object> encryptedProperties =
                 ComponentUtil.encryptConfigurationProperties(properties, this.cryptoService, true);
 
-        final NewFactoryInstance request = new NewFactoryInstance(pid, factoryPid, encryptedProperties);
+        final OCD ocd = this.catalog.get(factoryPid);
+        final NewFactoryInstance request = new NewFactoryInstance(pid, ocd, factoryPid,
+                this.propertiesBuilder.forNewInstance(pid, ocd, encryptedProperties));
 
         this.checker.checkNewInstance(request);
 
@@ -521,20 +525,17 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
     }
 
-    void createFactoryInstance(
-            final String factoryPid, final String pid, final Map<String, Object> mergedProperties)
+    void createFactoryInstance(final String factoryPid, final String pid, final Map<String, Object> properties)
             throws KuraException {
-        mergedProperties.put(ConfigurationService.KURA_SERVICE_PID, pid);
-
         try {
             logger.info("Creating new configuration for factory pid {} and pid {}", factoryPid, pid);
             String servicePid = this.configurations.createFactoryConfiguration(factoryPid).getPid();
 
             logger.info("Updating newly created configuration for pid {}", pid);
 
-            this.registry.trackPasswordProperties(pid, mergedProperties);
+            this.registry.trackPasswordProperties(pid, properties);
 
-            storeNewFactoryInstance(servicePid, pid, factoryPid, CollectionsUtil.mapToDictionary(mergedProperties));
+            storeNewFactoryInstance(servicePid, pid, factoryPid, CollectionsUtil.mapToDictionary(properties));
 
             registerComponentConfiguration(pid, servicePid, factoryPid);
 
@@ -801,18 +802,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         this.registry.untrack(pid);
     }
 
-    Map<String, Object> mergeWithFactoryDefaults(final String factoryPid, final Map<String, Object> properties) {
-        final Map<String, Object> mergedProperties = new HashMap<>();
-
-        if (properties != null) {
-            mergedProperties.putAll(properties);
-        }
-
-        mergeWithDefaults(this.catalog.get(factoryPid), mergedProperties);
-
-        return mergedProperties;
-    }
-
     boolean mergeWithDefaults(OCD ocd, Map<String, Object> properties) {
         boolean changed = false;
         Set<String> keys = properties.keySet();
@@ -921,17 +910,13 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         if (config != null) {
             // get the properties from ConfigurationAdmin if any are present
             final Dictionary<String, Object> storedProperties = config.getProperties();
-            Map<String, Object> props = new HashMap<>();
-            if (storedProperties != null) {
-                props.putAll(CollectionsUtil.dictionaryToMap(storedProperties, ocd));
-            }
-
-            props.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
+            final Map<String, Object> existing = storedProperties == null
+                    ? null
+                    : CollectionsUtil.dictionaryToMap(storedProperties, ocd);
 
             // merge the current properties, if any, with the defaults from metatype
-            mergeWithDefaults(ocd, props);
-
-            final Dictionary<String, Object> seededProperties = CollectionsUtil.mapToDictionary(props);
+            final Dictionary<String, Object> seededProperties = CollectionsUtil
+                    .mapToDictionary(this.propertiesBuilder.forNewDefinition(pid, ocd, existing));
 
             if (CollectionsUtil.equals(seededProperties, storedProperties)) {
                 return;
@@ -971,7 +956,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     private void loadSnapshotConfiguration(final ComponentConfiguration config) {
         final String pid = config.getPid();
-        final Map<String, Object> props = new HashMap<>(config.getConfigurationProperties());
+        final Map<String, Object> props = config.getConfigurationProperties();
         final String factoryPid = ConfigurationAdminGateway.getFactoryPid(props);
 
         if (factoryPid == null) {
@@ -982,21 +967,21 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
             try {
                 this.registry.requireNewPid(pid);
-                createFactoryInstance(factoryPid, pid, mergeWithFactoryDefaults(factoryPid, props));
+                createFactoryInstance(factoryPid, pid,
+                        this.propertiesBuilder.forNewInstance(pid, this.catalog.get(factoryPid), props));
             } catch (KuraException e) {
                 logger.warn("Error creating configuration with pid: {} and factory pid: {}", pid, factoryPid, e);
             }
         }
     }
 
-    private void loadConfiguration(final String pid, final Map<String, Object> props) {
+    private void loadConfiguration(final String pid, final Map<String, Object> snapshotProperties) {
         try {
             logger.debug("Pushing config to config admin: {}", pid);
 
             Configuration cfg = this.configurations.get(pid);
 
-            // set kura.service.pid if missing
-            props.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
+            final Map<String, Object> props = this.propertiesBuilder.forStartUp(pid, snapshotProperties);
 
             this.registry.trackPasswordProperties(pid, props);
 
@@ -1014,7 +999,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
     synchronized void validateConfigurations(final List<ComponentConfiguration> configs) throws KuraException {
         requireNonNullInputs(configs);
-        newUpdate(configs).checkAll();
+        newUpdate(configs).validate();
     }
 
     synchronized void validateConfigurationsIfStrict(final List<ComponentConfiguration> configs) throws KuraException {
@@ -1151,17 +1136,24 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private SnapshotRollback newRollback(final long id) throws KuraException {
         return new SnapshotRollback(
                 this.context,
+                this.propertiesBuilder,
                 this.configurations,
                 this.registry,
-                this.catalog,
                 this.kinds,
                 this.snapshotStore,
                 loadEncryptedSnapshotFileContent(id).getConfigurations());
     }
 
-    private ConfigurationUpdate newUpdate(final List<ComponentConfiguration> requests) throws KuraException {
+    private ConfigurationUpdate newUpdate(final List<ComponentConfiguration> requestedConfigurations)
+            throws KuraException {
         return new ConfigurationUpdate(
-                this.context, this.checker, this.registry, this.configurations, this.snapshotStore, requests);
+                this.context,
+                this.propertiesBuilder,
+                this.checker,
+                this.registry,
+                this.configurations,
+                this.snapshotStore,
+                requestedConfigurations);
     }
 
     private final class SnapshotHost implements SnapshotStore.Host {
@@ -1210,6 +1202,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         @Override
+        public Tocd factoryDefinitionOf(final String factoryPid) {
+            return ConfigurationServiceImpl.this.catalog.get(factoryPid);
+        }
+
+        @Override
         public ComponentConfiguration selfConfigurationOf(final String pid) {
             return ConfigurationServiceImpl.this.selfConfiguringComponents.read(pid);
         }
@@ -1233,12 +1230,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         @Override
         public void addMissingDefaults(final OCD ocd, final Map<String, Object> properties) {
             ConfigurationServiceImpl.this.mergeWithDefaults(ocd, properties);
-        }
-
-        @Override
-        public Map<String, Object> withFactoryDefaults(
-                final String factoryPid, final Map<String, Object> properties) {
-            return ConfigurationServiceImpl.this.mergeWithFactoryDefaults(factoryPid, properties);
         }
 
         @Override

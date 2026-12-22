@@ -27,6 +27,8 @@ public interface ConfigurationServiceContext {
 
     Tocd definitionOf(String pid);
 
+    Tocd factoryDefinitionOf(String factoryPid);
+
     ComponentConfiguration selfConfigurationOf(String pid);
 
     List<ComponentConfiguration> currentConfigurations() throws KuraException;
@@ -37,8 +39,6 @@ public interface ConfigurationServiceContext {
     Map<String, Object> defaultsOf(OCD ocd);
 
     void addMissingDefaults(OCD ocd, Map<String, Object> properties);
-
-    Map<String, Object> withFactoryDefaults(String factoryPid, Map<String, Object> properties);
 
     void register(String pid, String servicePid, String factoryPid);
 

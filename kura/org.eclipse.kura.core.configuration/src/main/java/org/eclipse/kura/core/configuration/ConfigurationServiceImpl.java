@@ -116,11 +116,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final ComponentKind configurableComponents =
             new ConfigurableComponentKind(this.context, this.registry, this.configurations);
     private final ComponentKind selfConfiguringComponents =
-            new SelfConfiguringComponentKind(this.context, () -> this.bundleContext, this::validationPolicy);
+            new SelfConfiguringComponentKind(this.context, () -> this.bundleContext);
     private final ComponentKinds kinds =
             new ComponentKinds(this.registry, this.configurableComponents, this.selfConfiguringComponents);
     private final ConfigurationUpdateChecker checker = new ConfigurationUpdateChecker(this.context, this.registry,
-            this.catalog, this.kinds, () -> this.bundleContext, this::validationPolicy);
+            this.catalog, this.kinds, () -> this.bundleContext);
     private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost(), () -> this.cryptoService);
 
     // ----------------------------------------------------------------
@@ -498,16 +498,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         this.checker.checkNewInstance(request);
 
-        final boolean pendingDelete = this.registry.isPendingDelete(pid);
-        createFactoryInstance(factoryPid, pid, request.propertiesToStore());
+        final ConfigurationUndo undo = new ConfigurationUndo(this.context, this.registry, this.configurations);
+        undo.createInstance(factoryPid, pid, request.propertiesToStore());
 
         if (takeSnapshot) {
-            takeSnapshotOfNewInstance(pid, pendingDelete);
+            takeSnapshotOfNewInstance(pid, undo);
         }
     }
 
     @SuppressWarnings("java:S2139")
-    private void takeSnapshotOfNewInstance(final String pid, final boolean pendingDelete) throws KuraException {
+    private void takeSnapshotOfNewInstance(final String pid, final ConfigurationUndo undo) throws KuraException {
         try {
             snapshot();
         } catch (final KuraException e) {
@@ -516,8 +516,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             }
 
             logger.error("The snapshot with the new component {} could not be written, removing the component", pid, e);
-            final ConfigurationUndo undo = new ConfigurationUndo(this.context, this.registry, this.configurations);
-            undo.afterCreation(pid, pendingDelete);
             undo.undoAll();
             throw new KuraConfigurationUpdateException(Collections.singleton(pid), e);
         }
@@ -649,7 +647,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             return requestedId;
         }
 
-        final Long id = requestedId != null ? requestedId : Long.valueOf(findPreviousSnapshotId());
+        final long id = requestedId != null ? requestedId : findPreviousSnapshotId();
 
         newRollback(id).checkSnapshot();
         return id;
@@ -839,9 +837,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     Map<String, Object> getDefaultProperties(OCD ocd) {
-        return isConfigurationValidationEnabled()
-                ? this.catalog.getDefaultProperties(ocd)
-                : this.catalog.getNonEmptyDefaultProperties(ocd);
+        return this.catalog.getDefaultProperties(ocd, validationPolicy());
     }
 
     void decryptConfigurationProperties(Map<String, Object> configProperties) {
@@ -956,10 +952,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 logger.error("Error seeding updated configuration for pid: {}", pid, e);
             }
         }
-    }
-
-    ComponentConfiguration getSelfConfiguringComponentConfiguration(String pid) {
-        return this.selfConfiguringComponents.read(pid);
     }
 
     String getSnapshotsDirectory() {
@@ -1219,7 +1211,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         @Override
         public ComponentConfiguration selfConfigurationOf(final String pid) {
-            return ConfigurationServiceImpl.this.getSelfConfiguringComponentConfiguration(pid);
+            return ConfigurationServiceImpl.this.selfConfiguringComponents.read(pid);
         }
 
         @Override
@@ -1239,8 +1231,8 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         }
 
         @Override
-        public boolean addMissingDefaults(final OCD ocd, final Map<String, Object> properties) {
-            return ConfigurationServiceImpl.this.mergeWithDefaults(ocd, properties);
+        public void addMissingDefaults(final OCD ocd, final Map<String, Object> properties) {
+            ConfigurationServiceImpl.this.mergeWithDefaults(ocd, properties);
         }
 
         @Override

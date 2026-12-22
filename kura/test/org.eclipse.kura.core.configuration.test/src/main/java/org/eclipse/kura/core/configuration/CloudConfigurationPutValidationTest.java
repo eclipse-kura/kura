@@ -27,7 +27,7 @@ import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.Test;
 
-public class CloudConfigurationPutValidationTest extends AbstractCloudConfigurationPutTest {
+public class CloudConfigurationPutValidationTest extends AbstractCloudConfigurationHandlerTest {
 
     private static final String PID = "org.eclipse.kura.test.put.pid";
     private static final String OTHER_PID = "org.eclipse.kura.test.put.other";

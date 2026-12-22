@@ -27,7 +27,6 @@ import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 
 public class FactoryCreationSnapshotFailureTest {
 
@@ -111,9 +110,7 @@ public class FactoryCreationSnapshotFailureTest {
     }
 
     private void givenActivatedService() throws Throwable {
-        this.isolated =
-                new IsolatedConfigurationService(FrameworkUtil.getBundle(FactoryCreationSnapshotFailureTest.class)
-                        .getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.activateTracking();
         this.initialSnapshots = new HashSet<>(this.isolated.getService().getSnapshots());
     }

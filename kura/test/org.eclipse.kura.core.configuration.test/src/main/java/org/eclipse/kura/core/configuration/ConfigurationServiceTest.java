@@ -819,7 +819,6 @@ public class ConfigurationServiceTest {
         }
     }
 
-
     private void givenInputConfigurationsWithExampleProperties(String... pids) {
         this.inputConfigurations = new ArrayList<ComponentConfiguration>();
 

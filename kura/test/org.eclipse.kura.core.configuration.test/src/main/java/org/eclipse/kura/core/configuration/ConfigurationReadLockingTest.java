@@ -140,7 +140,7 @@ public class ConfigurationReadLockingTest {
         properties.put(ConfigurationService.KURA_SERVICE_PID, SELF_CONFIGURING_PID);
         properties.put(Constants.SERVICE_PID, SELF_CONFIGURING_PID);
 
-        this.isolated = new IsolatedConfigurationService(this.bundleContext);
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.activate();
         service().registerComponentConfiguration(VALIDATED_PID, VALIDATED_PID, null);
         this.registration =

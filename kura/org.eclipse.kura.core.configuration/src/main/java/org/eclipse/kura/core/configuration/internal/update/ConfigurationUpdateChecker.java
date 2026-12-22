@@ -48,17 +48,14 @@ public final class ConfigurationUpdateChecker {
     private final MetatypeCatalog catalog;
     private final ComponentKinds kinds;
     private final Supplier<BundleContext> bundleContext;
-    private final Supplier<ValidationPolicy> validationPolicy;
 
     public ConfigurationUpdateChecker(final ConfigurationServiceContext service, final ComponentRegistry registry,
-            final MetatypeCatalog catalog, final ComponentKinds kinds, final Supplier<BundleContext> bundleContext,
-            final Supplier<ValidationPolicy> validationPolicy) {
+            final MetatypeCatalog catalog, final ComponentKinds kinds, final Supplier<BundleContext> bundleContext) {
         this.service = service;
         this.registry = registry;
         this.catalog = catalog;
         this.kinds = kinds;
         this.bundleContext = bundleContext;
-        this.validationPolicy = validationPolicy;
     }
 
     Optional<String> findUnavailability(final ConfigurationUpdateRequest request) {
@@ -87,10 +84,6 @@ public final class ConfigurationUpdateChecker {
         }
     }
 
-    void checkRepeatedComponent(final String pid) throws KuraException {
-        this.validationPolicy.get().checkRepeatedComponent(pid);
-    }
-
     public void checkNewInstance(final NewFactoryInstance request) throws KuraException {
         this.registry.requireNewPid(request.pid());
         verifyNewInstance(request, request.requestedProperties());
@@ -98,7 +91,6 @@ public final class ConfigurationUpdateChecker {
 
     private void checkComponentUpdate(final ComponentUpdate request) throws KuraException {
         final String pid = request.pid();
-        final ComponentConfiguration current = request.currentConfiguration();
         final Map<String, Object> requestedProperties = getUpgradedProperties(pid, request.requestedProperties());
         final Map<String, Object> propertiesToStore = getUpgradedProperties(pid, request.mergedProperties());
         final OCD ocd = findRegisteredOCD(request);
@@ -107,11 +99,11 @@ public final class ConfigurationUpdateChecker {
         propertiesToStore.putIfAbsent(ConfigurationService.KURA_SERVICE_PID, pid);
 
         checkFactoryPidUnchanged(pid, requestedProperties);
-        this.validationPolicy.get()
-                .checkValues(
-                        pid,
-                        this.kinds.of(pid)
-                                .findUpdateViolations(ocd, propertiesToStore, requestedProperties, current));
+
+        final Map<String, Object> checkedProperties =
+                this.kinds.of(pid).propertiesToValidate(request::currentConfiguration, propertiesToStore);
+        this.service.validationPolicy()
+                .checkValues(pid, MetatypeValidator.findUpdateViolations(ocd, checkedProperties));
 
         request.verified(propertiesToStore);
     }
@@ -127,7 +119,7 @@ public final class ConfigurationUpdateChecker {
         final Map<String, Object> propertiesToStore =
                 this.service.withFactoryDefaults(request.factoryPid(), properties);
 
-        this.validationPolicy.get()
+        this.service.validationPolicy()
                 .checkValues(
                         request.pid(),
                         MetatypeValidator.findNewInstanceViolations(

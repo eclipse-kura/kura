@@ -52,6 +52,7 @@ import org.eclipse.kura.system.SystemService;
 import org.mockito.AdditionalAnswers;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.Configuration;
 import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.component.ComponentContext;
@@ -78,12 +79,14 @@ final class IsolatedConfigurationService {
     private final Map<String, ExternalChange> externalChanges = new ConcurrentHashMap<>();
     private final Path snapshotDirectory;
 
-    IsolatedConfigurationService(final BundleContext bundleContext) throws Throwable {
-        this.bundleContext = mock(BundleContext.class, AdditionalAnswers.delegatesTo(bundleContext));
+    IsolatedConfigurationService() throws Throwable {
+        final BundleContext hostContext = FrameworkUtil.getBundle(IsolatedConfigurationService.class).getBundleContext();
+
+        this.bundleContext = mock(BundleContext.class, AdditionalAnswers.delegatesTo(hostContext));
         doReturn(this.systemBundle).when(this.bundleContext).getBundle(0L);
         this.snapshotDirectory = Files.createTempDirectory("isolated-snapshots");
 
-        ExternalMetatypeBundle.install(bundleContext);
+        ExternalMetatypeBundle.install(hostContext);
 
         this.running = WaitUtil.waitForService(ConfigurationService.class);
 

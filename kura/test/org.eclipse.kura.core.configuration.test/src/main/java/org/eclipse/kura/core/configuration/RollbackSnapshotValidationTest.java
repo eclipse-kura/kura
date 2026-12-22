@@ -40,7 +40,6 @@ import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class RollbackSnapshotValidationTest {
@@ -235,8 +234,7 @@ public class RollbackSnapshotValidationTest {
 
     private void givenIsolatedConfigurationServiceStartedWith(final int intValue, final String optionalValue)
             throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(RollbackSnapshotValidationTest.class).getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.saveSnapshot(Arrays.asList(componentConfig(VALIDATED_PID, null, INT_ATTR, intValue),
                 componentConfig(REQUIRED_PID, null, OPTIONAL_ATTR, optionalValue)));
         this.isolated.activate();
@@ -300,7 +298,6 @@ public class RollbackSnapshotValidationTest {
                 new TreeSet<>(Arrays.asList(pids)),
                 new TreeSet<>(((KuraConfigurationUpdateException) this.occurredException).getFailedPids()));
     }
-
 
     private void thenSnapshotsAreUnchanged() throws KuraException {
         assertEquals(this.snapshotsBeforeRollback, new TreeSet<>(this.isolated.getService().getSnapshots()));

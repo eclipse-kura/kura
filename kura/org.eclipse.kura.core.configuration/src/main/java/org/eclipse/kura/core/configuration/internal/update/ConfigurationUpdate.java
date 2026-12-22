@@ -231,7 +231,7 @@ public final class ConfigurationUpdate {
 
     private void checkNotRepeated(final String pid) throws KuraException {
         if (this.repeatedPids.contains(pid)) {
-            this.checker.checkRepeatedComponent(pid);
+            this.service.validationPolicy().checkRepeatedComponent(pid);
         }
     }
 
@@ -304,11 +304,9 @@ public final class ConfigurationUpdate {
 
     private void createInConfigurationAdmin(final NewFactoryInstance update) throws KuraException {
         final String pid = update.pid();
-        final boolean pendingDelete = this.registry.isPendingDelete(pid);
 
         this.registry.requireNewPid(pid);
         logger.info("Creating configuration with pid: {} and factory pid: {}", pid, update.factoryPid());
-        this.service.createInstance(update.factoryPid(), pid, update.propertiesToStore());
-        this.undo.afterCreation(pid, pendingDelete);
+        this.undo.createInstance(update.factoryPid(), pid, update.propertiesToStore());
     }
 }

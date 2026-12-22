@@ -41,11 +41,10 @@ public final class MetatypeValidator {
 
     private MetatypeValidator() {}
 
-    public static List<KuraException> findUpdateViolations(final OCD ocd, final Map<String, Object> properties,
-            final Map<String, Object> requestedProperties) {
+    public static List<KuraException> findUpdateViolations(final OCD ocd, final Map<String, Object> properties) {
         final List<KuraException> violations = new ArrayList<>();
         violations.addAll(findValueViolations(ocd, properties));
-        violations.addAll(findRequiredAttributesSetToNull(ocd, requestedProperties));
+        violations.addAll(findRequiredAttributesSetToNull(ocd, properties));
         return violations;
     }
 
@@ -78,17 +77,16 @@ public final class MetatypeValidator {
         return violations;
     }
 
-    private static List<KuraException> findRequiredAttributesSetToNull(final OCD ocd,
-            final Map<String, Object> requestedProperties) {
-        if (requestedProperties == null) {
+    private static List<KuraException> findRequiredAttributesSetToNull(
+            final OCD ocd, final Map<String, Object> properties) {
+        if (properties == null) {
             return Collections.emptyList();
         }
 
         final List<KuraException> violations = new ArrayList<>();
 
         for (final AD ad : getAttributeDefinitions(ocd)) {
-            if (ad.isRequired() && requestedProperties.containsKey(ad.getId())
-                    && requestedProperties.get(ad.getId()) == null) {
+            if (ad.isRequired() && properties.containsKey(ad.getId()) && properties.get(ad.getId()) == null) {
                 violations.add(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, ad.getId()));
             }
         }
@@ -121,7 +119,7 @@ public final class MetatypeValidator {
                 violation);
     }
 
-    private static List<AD> getAttributeDefinitions(final OCD ocd) {
+    static List<AD> getAttributeDefinitions(final OCD ocd) {
         if (ocd == null || ocd.getAD() == null) {
             return Collections.emptyList();
         }

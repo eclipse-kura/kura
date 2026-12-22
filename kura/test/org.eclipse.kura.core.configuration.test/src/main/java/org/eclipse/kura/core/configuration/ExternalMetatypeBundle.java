@@ -38,7 +38,6 @@ final class ExternalMetatypeBundle {
     static final String REQUIRED_FACTORY_PID = SYMBOLIC_NAME + ".RequiredAttributeFactoryComponent";
     static final String UNUSABLE_DEFAULT_FACTORY_PID = SYMBOLIC_NAME + ".UnusableDefaultFactoryComponent";
 
-
     static final String INT_ATTR = "int.attr";
     static final String OPTION_ATTR = "option.attr";
     static final String REQUIRED_ATTR = "required.attr";
@@ -46,7 +45,6 @@ final class ExternalMetatypeBundle {
     static final String EMPTY_DEFAULT_ATTR = "empty.default.attr";
     static final String OUT_OF_RANGE_DEFAULT_ATTR = "out.of.range.default.attr";
     static final String EMPTY_INTEGER_DEFAULT_ATTR = "empty.integer.default.attr";
-
 
     static final int INT_DEFAULT = 5;
     static final String OPTION_DEFAULT = "first";
@@ -81,7 +79,6 @@ final class ExternalMetatypeBundle {
                 "Service-Component",
                 "OSGI-INF/validated.xml,OSGI-INF/required.xml,OSGI-INF/factory.xml,OSGI-INF/requiredfactory.xml,"
                         + "OSGI-INF/unusabledefaultfactory.xml");
-
 
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
@@ -160,7 +157,6 @@ final class ExternalMetatypeBundle {
                         + EMPTY_DEFAULT_ATTR + "\" type=\"String\" cardinality=\"0\" required=\"true\" default=\"\"/>\n",
                 "pid=\"" + REQUIRED_FACTORY_PID + "\" factoryPid=\"" + REQUIRED_FACTORY_PID + "\"");
     }
-
 
     private static String unusableDefaultFactoryMetatype() {
         return metatype(

@@ -19,11 +19,17 @@ import java.util.Map;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
+import org.eclipse.kura.configuration.metatype.AD;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public enum ValidationPolicy {
     STRICT {
+
+        @Override
+        public boolean usesDefaultOf(final AD ad) {
+            return true;
+        }
 
         @Override
         public void checkValues(final String pid, final List<KuraException> violations) throws KuraException {
@@ -62,6 +68,11 @@ public enum ValidationPolicy {
     },
 
     LENIENT {
+
+        @Override
+        public boolean usesDefaultOf(final AD ad) {
+            return !"".equals(ad.getDefault());
+        }
 
         @Override
         public void checkValues(final String pid, final List<KuraException> violations) {
@@ -109,6 +120,8 @@ public enum ValidationPolicy {
     public static ValidationPolicy of(final boolean validationEnabled) {
         return validationEnabled ? STRICT : LENIENT;
     }
+
+    public abstract boolean usesDefaultOf(AD ad);
 
     public abstract void checkValues(String pid, List<KuraException> violations) throws KuraException;
 

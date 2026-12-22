@@ -80,7 +80,7 @@ public class SelfConfiguringRollbackValidationTest {
     private void givenActivatedServiceTrackingTheSelfConfiguringComponent() throws Throwable {
         this.registration = InconsistentSelfConfiguringComponent.register(this.bundleContext, PID);
 
-        this.isolated = new IsolatedConfigurationService(this.bundleContext);
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
         this.isolated.getService().registerSelfConfiguringComponent(PID, PID);
@@ -92,7 +92,6 @@ public class SelfConfiguringRollbackValidationTest {
         properties.put(MULTI_ATTR, multiValue);
         properties.put(INT_ATTR, intValue);
 
-        Thread.sleep(2);
         this.targetSnapshotId = this.isolated
                 .saveSnapshot(Collections.singletonList(new ComponentConfigurationImpl(PID, null, properties)));
     }

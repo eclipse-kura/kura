@@ -87,7 +87,6 @@ public class FactoryCreationRequiredAttributeTest {
         thenNoInstanceExists("batchIncomplete");
     }
 
-
     @Test
     public void requiredAttributeWithAnOutOfRangeDefaultLeftOutCreatesNoInstance() throws Exception {
         givenFactoryWithRequiredAttributesWithUnusableDefaults();
@@ -212,7 +211,6 @@ public class FactoryCreationRequiredAttributeTest {
         WaitUtil.waitUntil(pid + " did not receive " + key + "=" + value,
                 () -> value.equals(ExternalComponent.getProperty(pid, key)));
     }
-
 
     private static Map<String, Object> properties(final Object... keysAndValues) {
         final Map<String, Object> result = new HashMap<>();

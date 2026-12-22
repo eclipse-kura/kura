@@ -41,7 +41,6 @@ import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.junit.After;
 import org.junit.Test;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class UpdateAppliesVerifiedConfigurationTest {
@@ -209,9 +208,7 @@ public class UpdateAppliesVerifiedConfigurationTest {
     }
 
     private void givenActivatedService() throws Throwable {
-        this.isolated =
-                new IsolatedConfigurationService(FrameworkUtil.getBundle(UpdateAppliesVerifiedConfigurationTest.class)
-                        .getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.activateTracking(VALIDATED_PID, REQUIRED_PID);
     }
 

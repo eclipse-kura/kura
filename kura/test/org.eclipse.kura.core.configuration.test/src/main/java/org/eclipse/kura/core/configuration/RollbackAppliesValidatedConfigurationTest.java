@@ -39,7 +39,6 @@ import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.Constants;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.service.cm.ConfigurationAdmin;
 
 public class RollbackAppliesValidatedConfigurationTest {
@@ -174,9 +173,7 @@ public class RollbackAppliesValidatedConfigurationTest {
     }
 
     private void givenActivatedServiceTrackingOnly(final String... pids) throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(RollbackAppliesValidatedConfigurationTest.class)
-                        .getBundleContext());
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.activateTracking(pids);
     }
 
@@ -199,7 +196,6 @@ public class RollbackAppliesValidatedConfigurationTest {
     }
 
     private void givenALaterSnapshot() throws Throwable {
-        Thread.sleep(2);
         this.isolated.getService().snapshot();
     }
 

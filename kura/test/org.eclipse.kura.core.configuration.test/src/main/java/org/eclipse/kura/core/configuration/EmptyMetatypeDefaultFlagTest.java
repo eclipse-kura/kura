@@ -21,19 +21,18 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.junit.After;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
-import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.Version;
 import org.osgi.service.cm.ConfigurationAdmin;
 
@@ -161,11 +160,11 @@ public class EmptyMetatypeDefaultFlagTest {
         }
     }
 
-    private void givenActivatedService(final boolean validationEnabled) throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(EmptyMetatypeDefaultFlagTest.class).getBundleContext());
+    private void givenActivatedService(final boolean validationEnabled, final ComponentConfiguration... snapshot)
+            throws Throwable {
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.setConfigurationValidationEnabled(validationEnabled);
-        this.isolated.saveSnapshot(Collections.emptyList());
+        this.snapshotId = this.isolated.saveSnapshot(Arrays.asList(snapshot));
         this.isolated.activate();
     }
 
@@ -175,7 +174,7 @@ public class EmptyMetatypeDefaultFlagTest {
         properties.put(ConfigurationAdmin.SERVICE_FACTORYPID, FACTORY_PID);
         final ComponentConfiguration instance = new ComponentConfigurationImpl(INSTANCE_PID, null, properties);
 
-        givenActivatedServiceWithSnapshotOf(instance, validationEnabled);
+        givenActivatedService(validationEnabled, instance);
         this.isolated
                 .getService()
                 .registerComponentConfiguration(INSTANCE_PID, this.isolated.findServicePid(INSTANCE_PID), FACTORY_PID);
@@ -183,23 +182,16 @@ public class EmptyMetatypeDefaultFlagTest {
 
     private void givenActivatedServiceWithAStoredComponent(final boolean validationEnabled) throws Throwable {
         this.storedPid = COMPONENT_PID;
-        givenActivatedServiceWithSnapshotOf(
+        givenActivatedService(
+                validationEnabled,
                 new ComponentConfigurationImpl(
                         COMPONENT_PID,
                         null,
-                        Collections.singletonMap(ConfigurationService.KURA_SERVICE_PID, COMPONENT_PID)),
-                validationEnabled);
+                        Collections.singletonMap(ConfigurationService.KURA_SERVICE_PID, COMPONENT_PID)));
         this.isolated.getService().registerComponentConfiguration(COMPONENT_PID, COMPONENT_PID, null);
     }
 
-    private void givenActivatedServiceWithSnapshotOf(
-            final ComponentConfiguration configuration, final boolean validationEnabled) throws Throwable {
-        this.isolated = new IsolatedConfigurationService(
-                FrameworkUtil.getBundle(EmptyMetatypeDefaultFlagTest.class).getBundleContext());
-        this.isolated.setConfigurationValidationEnabled(validationEnabled);
-        this.snapshotId = this.isolated.saveSnapshot(Collections.singletonList(configuration));
-        this.isolated.activate();
-    }
+    
 
     private void givenRegisteredMetatype() throws KuraException {
         whenTheMetatypeIsRegistered();
@@ -221,10 +213,10 @@ public class EmptyMetatypeDefaultFlagTest {
     private void whenTheMetatypeIsRegistered(final String metatypePid, final boolean isFactory) throws KuraException {
         final Tocd ocd = new Tocd();
         ocd.setId(metatypePid);
-        ocd.addAD(attribute(TEXT_ATTR, Tscalar.STRING, 0, TEXT_DEFAULT));
-        ocd.addAD(attribute(EMPTY_TEXT_ATTR, Tscalar.STRING, 0, ""));
-        ocd.addAD(attribute(EMPTY_PASSWORD_ATTR, Tscalar.PASSWORD, 0, ""));
-        ocd.addAD(attribute(EMPTY_LIST_ATTR, Tscalar.STRING, 5, ""));
+        ocd.addAD(TestAttributes.required(TEXT_ATTR, Tscalar.STRING, 0, TEXT_DEFAULT));
+        ocd.addAD(TestAttributes.required(EMPTY_TEXT_ATTR, Tscalar.STRING, 0, ""));
+        ocd.addAD(TestAttributes.required(EMPTY_PASSWORD_ATTR, Tscalar.PASSWORD, 0, ""));
+        ocd.addAD(TestAttributes.required(EMPTY_LIST_ATTR, Tscalar.STRING, 5, ""));
 
         final Bundle provider = mock(Bundle.class);
         when(provider.getSymbolicName()).thenReturn("org.eclipse.kura.core.configuration.test.emptydefault");
@@ -296,16 +288,5 @@ public class EmptyMetatypeDefaultFlagTest {
     private Map<String, Object> storedProperties() {
         return this.isolated.getStoredPropertiesOf(this.isolated.findServicePid(this.storedPid));
     }
-
-    private static Tad attribute(
-            final String id, final Tscalar type, final int cardinality, final String defaultValue) {
-        final Tad attribute = new Tad();
-        attribute.setId(id);
-        attribute.setName(id);
-        attribute.setType(type);
-        attribute.setCardinality(cardinality);
-        attribute.setRequired(true);
-        attribute.setDefault(defaultValue);
-        return attribute;
-    }
+    
 }

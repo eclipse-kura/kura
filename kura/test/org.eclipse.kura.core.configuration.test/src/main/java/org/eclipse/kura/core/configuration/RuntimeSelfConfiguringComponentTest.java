@@ -250,7 +250,7 @@ public class RuntimeSelfConfiguringComponentTest {
     }
 
     private void givenServiceTracking() throws Throwable {
-        this.isolated = new IsolatedConfigurationService(this.bundleContext);
+        this.isolated = new IsolatedConfigurationService();
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
     }
@@ -363,25 +363,13 @@ public class RuntimeSelfConfiguringComponentTest {
     }
 
     private static Tocd definitionWithARequiredAttributeWithoutAValue() {
-        final Tad attribute = new Tad();
-        attribute.setId(UNSET_ATTR);
-        attribute.setName(UNSET_ATTR);
-        attribute.setType(Tscalar.STRING);
-        attribute.setCardinality(0);
-        attribute.setRequired(true);
-
         final Tocd ocd = definition();
-        ocd.addAD(attribute);
+        ocd.addAD(TestAttributes.required(UNSET_ATTR, Tscalar.STRING, 0, null));
         return ocd;
     }
 
     private static Tocd definition() {
-        final Tad attribute = new Tad();
-        attribute.setId(INT_ATTR);
-        attribute.setName(INT_ATTR);
-        attribute.setType(Tscalar.INTEGER);
-        attribute.setCardinality(0);
-        attribute.setRequired(true);
+        final Tad attribute = TestAttributes.required(INT_ATTR, Tscalar.INTEGER, 0, null);
         attribute.setMin("0");
         attribute.setMax("10");
 

@@ -15,7 +15,6 @@ package org.eclipse.kura.core.configuration;
 
 import static org.eclipse.kura.cloudconnection.request.RequestHandlerMessageConstants.ARGS_KEY;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -27,19 +26,22 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.message.KuraMessage;
+import org.eclipse.kura.cloudconnection.request.RequestHandlerContext;
 import org.eclipse.kura.configuration.ComponentConfiguration;
+import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.message.KuraPayload;
 import org.eclipse.kura.message.KuraRequestPayload;
 import org.eclipse.kura.message.KuraResponsePayload;
 import org.junit.After;
 import org.osgi.service.component.ComponentContext;
 
-public abstract class AbstractCloudConfigurationPutTest {
+public abstract class AbstractCloudConfigurationHandlerTest {
 
     protected final CountDownLatch updateApplied = new CountDownLatch(1);
 
@@ -56,36 +58,34 @@ public abstract class AbstractCloudConfigurationPutTest {
 
     protected void givenHandlerReceiving(
             final ConfigurationServiceImpl configurationService, final String... receivedPids) {
-        this.handler = new CloudConfigurationHandler() {
+        final CloudConfigurationHandler receivingHandler = new CloudConfigurationHandler() {
 
             @Override
             @SuppressWarnings("unchecked")
             protected <T> T unmarshal(final String xmlString, final Class<T> clazz) {
                 final XmlComponentConfigurations configurations = new XmlComponentConfigurations();
                 configurations.setConfigurations(Arrays.stream(receivedPids)
-                        .map(AbstractCloudConfigurationPutTest::configuration)
+                        .map(AbstractCloudConfigurationHandlerTest::configuration)
                         .collect(Collectors.toList()));
                 return (T) configurations;
             }
         };
-        this.handler.setConfigurationService(configurationService);
-        this.handler.activate(mock(ComponentContext.class));
+        activate(receivingHandler, configurationService);
+    }
+
+    protected void givenHandlerOf(final ConfigurationServiceImpl configurationService) {
+        activate(new CloudConfigurationHandler(), configurationService);
     }
 
     protected void whenConfigurationsArePut(final String... resources) {
         final KuraRequestPayload payload = new KuraRequestPayload();
         payload.setBody("<configurations/>".getBytes(StandardCharsets.UTF_8));
 
-        final Map<String, Object> properties = new HashMap<>();
-        properties.put(ARGS_KEY.value(), Arrays.asList(resources));
+        send(this.handler::doPut, payload, resources);
+    }
 
-        try {
-            this.response = this.handler
-                    .doPut(null, new KuraMessage(payload, properties))
-                    .getPayload();
-        } catch (final KuraException e) {
-            this.occurredException = e;
-        }
+    protected void whenExecuted(final String... resources) {
+        send(this.handler::doExec, new KuraRequestPayload(), resources);
     }
 
     protected void thenRequestIsAcknowledged() {
@@ -106,11 +106,42 @@ public abstract class AbstractCloudConfigurationPutTest {
         assertTrue(this.updateApplied.await(10, TimeUnit.SECONDS));
     }
 
-    protected void thenNoUpdateIsApplied() throws InterruptedException {
-        assertFalse(this.updateApplied.await(2, TimeUnit.SECONDS));
+    protected void thenNoUpdateIsApplied() throws NoSuchFieldException {
+        thenNothingIsScheduled();
+        assertEquals(1, this.updateApplied.getCount());
+    }
+
+    protected void thenNothingIsScheduled() throws NoSuchFieldException {
+        final ExecutorService executor = (ExecutorService) TestUtil.getFieldValue(this.handler, "executor");
+
+        assertTrue(executor.shutdownNow().isEmpty());
+    }
+
+    private void activate(
+            final CloudConfigurationHandler newHandler, final ConfigurationServiceImpl configurationService) {
+        this.handler = newHandler;
+        this.handler.setConfigurationService(configurationService);
+        this.handler.activate(mock(ComponentContext.class));
+    }
+
+    private void send(final Request request, final KuraRequestPayload payload, final String... resources) {
+        final Map<String, Object> properties = new HashMap<>();
+        properties.put(ARGS_KEY.value(), Arrays.asList(resources));
+
+        try {
+            this.response =
+                    request.handle(null, new KuraMessage(payload, properties)).getPayload();
+        } catch (final KuraException e) {
+            this.occurredException = e;
+        }
     }
 
     private static ComponentConfiguration configuration(final String pid) {
         return new ComponentConfigurationImpl(pid, null, new HashMap<>(Collections.singletonMap("value", 1)));
+    }
+
+    private interface Request {
+
+        KuraMessage handle(RequestHandlerContext context, KuraMessage message) throws KuraException;
     }
 }

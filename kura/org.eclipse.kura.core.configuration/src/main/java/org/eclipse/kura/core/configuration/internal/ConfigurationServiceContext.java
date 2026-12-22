@@ -36,7 +36,7 @@ public interface ConfigurationServiceContext {
 
     Map<String, Object> defaultsOf(OCD ocd);
 
-    boolean addMissingDefaults(OCD ocd, Map<String, Object> properties);
+    void addMissingDefaults(OCD ocd, Map<String, Object> properties);
 
     Map<String, Object> withFactoryDefaults(String factoryPid, Map<String, Object> properties);
 

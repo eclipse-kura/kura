@@ -33,9 +33,9 @@ import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
+import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotRollback;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotStore;
-import org.eclipse.kura.core.configuration.internal.validation.MetatypeCatalog;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
@@ -339,17 +339,12 @@ public class PasswordTypePreservationTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(PASSWORD_PROPERTY, passwordValue);
 
-        final SnapshotRollback rollback = newSnapshotRollback();
-        final Object result = TestUtil.invokePrivate(
-                rollback,
-                "completeProperties",
-                new Class<?>[] {String.class, OCD.class, Map.class},
-                PID,
-                TestUtil.invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] {String.class}, PID),
-                properties);
+        final OCD ocd = (OCD)
+                TestUtil.invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] {String.class}, PID);
+        final Map<String, Object> result = propertiesBuilder().forRollback(PID, ocd, properties);
 
         TestUtil.invokePrivate(
-                rollback,
+                newSnapshotRollback(),
                 "rollbackConfiguration",
                 new Class<?>[] {String.class, Map.class, Configuration.class},
                 PID,
@@ -360,12 +355,16 @@ public class PasswordTypePreservationTest {
     private SnapshotRollback newSnapshotRollback() throws NoSuchFieldException {
         return new SnapshotRollback(
                 (ConfigurationServiceContext) TestUtil.getFieldValue(this.configurationService, "context"),
+                propertiesBuilder(),
                 (ConfigurationAdminGateway) TestUtil.getFieldValue(this.configurationService, "configurations"),
                 (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
-                (MetatypeCatalog) TestUtil.getFieldValue(this.configurationService, "catalog"),
                 (ComponentKinds) TestUtil.getFieldValue(this.configurationService, "kinds"),
                 (SnapshotStore) TestUtil.getFieldValue(this.configurationService, "snapshotStore"),
                 Collections.emptyList());
+    }
+
+    private PropertiesBuilder propertiesBuilder() throws NoSuchFieldException {
+        return (PropertiesBuilder) TestUtil.getFieldValue(this.configurationService, "propertiesBuilder");
     }
 
     private void whenPasswordIsUpdatedTo(String newSecret) throws Throwable {

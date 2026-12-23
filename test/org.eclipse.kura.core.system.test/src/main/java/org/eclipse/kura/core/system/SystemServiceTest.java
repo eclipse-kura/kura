@@ -38,26 +38,14 @@ import org.osgi.service.component.ComponentContext;
 
 public class SystemServiceTest {
 
-    @Test
-    public void testActivateRelativeConfigFilePathsUpdate() {
-        // verify the part of the code that replaces config file property values
-
-        SystemServiceImpl systemService = new SystemServiceImpl();
-
-        ComponentContext ctxMock = mock(ComponentContext.class);
-
-        System.setProperty(SystemService.KURA_CONFIG, "file:kura/kura.properties");
-        System.setProperty("dpa.configuration", "kura/dpa.properties");
-        System.setProperty("log4j.configuration", "file:kura/log4j.properties");
-
-        System.setProperty(SystemService.KURA_CUSTOM_CONFIG, "file:/opt/eclipse/kura/framework/kura.properties");
-
-        systemService.activate(ctxMock);
-
-        assertEquals("file:/opt/eclipse/kura/framework/kura.properties", System.getProperty(SystemService.KURA_CONFIG));
-        assertEquals("/opt/eclipse/kura/packages/dpa.properties", System.getProperty("dpa.configuration"));
-        assertEquals("file:/opt/eclipse/kura/user/log4j.properties", System.getProperty("log4j.configuration"));
-    }
+    private static final String REQUIRED_DIRECTORIES = String.join(
+            "\n",
+            "",
+            SystemService.KEY_KURA_HOME_DIR + " = /tmp/ssact",
+            SystemService.KEY_KURA_FRAMEWORK_CONFIG_DIR + " = /tmp/ssact/framework",
+            SystemService.KEY_KURA_USER_CONFIG_DIR + " = /tmp/ssact/user",
+            SystemService.KEY_KURA_SNAPSHOTS_DIR + " = /tmp/ssact/user/snapshots",
+            SystemService.KEY_KURA_TMP_DIR + " = /tmp/ssact/tmp");
 
     @Test
     public void testActivateWithExplicitPropertyFiles() throws IOException {
@@ -84,7 +72,9 @@ public class SystemServiceTest {
         String key_proper = "property.proper";
         String val_proper = "proper property value";
         File f1 = writeFile(
-                props, String.format("%s = %s\n%s = test ver", key_proper, val_proper, SystemService.KEY_KURA_VERSION));
+                props,
+                String.format("%s = %s\n%s = test ver", key_proper, val_proper, SystemService.KEY_KURA_VERSION)
+                        + REQUIRED_DIRECTORIES);
         String key_custom = "property.custom";
         String val_custom = "custom property value";
         String val_test = "test ver override";
@@ -133,7 +123,9 @@ public class SystemServiceTest {
         String key_proper = "property.proper";
         String val_proper = "proper property value";
         File f1 = writeFile(
-                props, String.format("%s = %s\n%s = test ver", key_proper, val_proper, SystemService.KEY_KURA_VERSION));
+                props,
+                String.format("%s = %s\n%s = test ver", key_proper, val_proper, SystemService.KEY_KURA_VERSION)
+                        + REQUIRED_DIRECTORIES);
         String key_custom = "property.custom";
         String val_custom = "custom property value";
         String val_test = "test ver override";
@@ -153,52 +145,6 @@ public class SystemServiceTest {
         assertEquals(val_proper, properties.getProperty(key_proper));
         assertEquals(val_custom, properties.getProperty(key_custom));
         assertEquals(val_test, properties.getProperty(SystemService.KEY_KURA_VERSION));
-    }
-
-    @Test
-    public void testActivateWithUpdatedDefaults() throws IOException {
-        // verify that update of certain default values works
-
-        File dir = new File("/opt");
-        if (!dir.canWrite()) {
-            // cannot test in this case
-            return;
-        }
-
-        SystemServiceImpl systemService = new SystemServiceImpl() {
-
-            // make sure not to read e.g. kura.properties from the classpath
-            @Override
-            protected String readResource(String resource) throws IOException {
-                return null;
-            }
-        };
-
-        ComponentContext ctxMock = mock(ComponentContext.class);
-
-        String props = "/tmp/kura.properties";
-
-        System.setProperty(SystemService.KURA_CONFIG, "file:" + props);
-        System.clearProperty(SystemService.KURA_CUSTOM_CONFIG);
-        System.clearProperty(SystemService.KEY_KURA_HOME_DIR);
-
-        File f1 = writeFile(
-                props,
-                String.format(
-                        "%s = kura\n%s = kura/plugins\n%s = kura/packages",
-                        SystemService.KEY_KURA_HOME_DIR,
-                        SystemService.KEY_KURA_PLUGINS_DIR,
-                        SystemService.KEY_KURA_PACKAGES_DIR));
-
-        systemService.activate(ctxMock);
-
-        f1.delete();
-
-        // check that the defaults are properly set
-        Properties properties = systemService.getProperties();
-        assertEquals("/opt/eclipse/kura", properties.getProperty(SystemService.KEY_KURA_HOME_DIR));
-        assertEquals("/opt/eclipse/kura/plugins", properties.getProperty(SystemService.KEY_KURA_PLUGINS_DIR));
-        assertEquals("/opt/eclipse/kura/data/packages", properties.getProperty(SystemService.KEY_KURA_PACKAGES_DIR));
     }
 
     @Test

@@ -31,6 +31,7 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.net.StandardProtocolFamily;
+import java.net.URI;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -100,16 +101,13 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     private static final String LINUX_2_6_34_12_WR4_3_0_0_STANDARD = "2.6.34.12-WR4.3.0.0_standard";
     private static final String LINUX_2_6_34_9_WR4_2_0_0_STANDARD = "2.6.34.9-WR4.2.0.0_standard";
     private static final String CLOUDBEES_SECURITY_SETTINGS_PATH = "/private/eurotech/settings-security.xml";
-    private static final String LOG4J_CONFIGURATION = "log4j.configuration";
-    private static final String DPA_CONFIGURATION = "dpa.configuration";
-    private static final String KURA_PATH = "/opt/eclipse/kura";
     private static final String OS_WINDOWS = "windows";
 
     private static final int INTERNET_CHECK_TIME_INTERVAL = 30000;
 
     private static boolean onCloudbees = false;
 
-    private Properties kuraProperties;
+    private final AtomicReference<Properties> kuraProperties = new AtomicReference<>();
     private ComponentContext componentContext;
 
     private CommandExecutorService executorService;
@@ -157,28 +155,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
         // load the defaults from the kura.properties files
         Properties kuraDefaults = new Properties();
-        boolean updateTriggered = false;
         try {
-            // special cases for older versions to fix relative path bug in v2.0.4 and earlier
-            if (System.getProperty(KURA_CONFIG) != null
-                    && System.getProperty(KURA_CONFIG).trim().equals("file:kura/kura.properties")) {
-                System.setProperty(KURA_CONFIG, "file:/opt/eclipse/kura/framework/kura.properties");
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.properties location");
-            }
-            if (System.getProperty(DPA_CONFIGURATION) != null
-                    && System.getProperty(DPA_CONFIGURATION).trim().equals("kura/dpa.properties")) {
-                System.setProperty(DPA_CONFIGURATION, "/opt/eclipse/kura/packages/dpa.properties");
-                updateTriggered = true;
-                logger.warn("Overridding invalid dpa.properties location");
-            }
-            if (System.getProperty(LOG4J_CONFIGURATION) != null
-                    && System.getProperty(LOG4J_CONFIGURATION).trim().equals("file:kura/log4j.properties")) {
-                System.setProperty(LOG4J_CONFIGURATION, "file:/opt/eclipse/kura/user/log4j.properties");
-                updateTriggered = true;
-                logger.warn("Overridding invalid log4j.properties location");
-            }
-
             // load the default kura.properties
             // look for kura.properties as resource in the classpath
             // if not found, look for such file in the kura.home directory
@@ -194,18 +171,12 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             } else if (kuraConfig != null) {
                 loadKuraDefaults(kuraDefaults, kuraConfig);
             } else if (kuraFrameworkConfig != null) {
-                File kuraPropsFile = new File(kuraFrameworkConfig + File.separator + KURA_PROPS_FILE);
-                if (kuraPropsFile.exists()) {
-                    try (final FileReader fr = new FileReader(kuraPropsFile)) {
-                        kuraDefaults.load(fr);
-                    }
-                    logger.info("Loaded File kura.properties: {}", kuraPropsFile);
-                } else {
-                    logger.warn("File does not exist: {}", kuraPropsFile);
-                }
-
+                loadKuraDefaults(
+                        kuraDefaults,
+                        new File(kuraFrameworkConfig, KURA_PROPS_FILE).toURI().toString());
             } else {
                 logger.error("Could not locate kura.properties file");
+                throw new ComponentException("Could not locate kura.properties file");
             }
 
             // Try to reload kuraHome with the value set in kura.properties file.
@@ -253,250 +224,188 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             // Override defaults with values from kura_custom.properties
             kuraDefaults.putAll(kuraCustomProps);
 
-            // more path overrides based on earlier Kura problem with relative paths
-            if (kuraDefaults.getProperty(KEY_KURA_HOME_DIR) != null
-                    && kuraDefaults.getProperty(KEY_KURA_HOME_DIR).trim().equals("kura")) {
-                kuraDefaults.setProperty(KEY_KURA_HOME_DIR, KURA_PATH);
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.home location");
-            }
-            if (kuraDefaults.getProperty(KEY_KURA_PLUGINS_DIR) != null
-                    && kuraDefaults.getProperty(KEY_KURA_PLUGINS_DIR).trim().equals("kura/plugins")) {
-                kuraDefaults.setProperty(KEY_KURA_PLUGINS_DIR, "/opt/eclipse/kura/plugins");
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.plugins location");
-            }
-            if (kuraDefaults.getProperty(KEY_KURA_PACKAGES_DIR) != null
-                    && kuraDefaults.getProperty(KEY_KURA_PACKAGES_DIR).trim().equals("kura/packages")) {
-                kuraDefaults.setProperty(KEY_KURA_PACKAGES_DIR, "/opt/eclipse/kura/data/packages");
-                updateTriggered = true;
-                logger.warn("Overridding invalid kura.packages location");
-            }
-
-            if (updateTriggered) {
-                File directory; // Desired current working directory
-
-                directory = new File(KURA_PATH).getAbsoluteFile();
-                if (directory.exists() || directory.mkdirs()) {
-                    String oldDir = System.getProperty("user.dir");
-                    if (System.setProperty("user.dir", directory.getAbsolutePath()) != null) {
-                        logger.warn("Changed working directory to /opt/eclipse/kura from {}", oldDir);
-                    }
-                }
-            }
-
             // build the m_kuraProperties instance with the defaults
-            this.kuraProperties = new Properties(kuraDefaults);
+            final Properties properties = new Properties(kuraDefaults);
+            this.kuraProperties.set(properties);
 
             // take care of the CloudBees environment
             // that is run in the continuous integration.
             if (onCloudbees) {
-                this.kuraProperties.put(KEY_OS_NAME, OS_CLOUDBEES);
+                properties.put(KEY_OS_NAME, OS_CLOUDBEES);
             }
 
             // Put the Net Admin and Web interface availability property so that is available through a get.
-            Boolean hasNetAdmin = Boolean.valueOf(this.kuraProperties.getProperty(KEY_KURA_HAVE_NET_ADMIN, "true"));
-            this.kuraProperties.put(KEY_KURA_HAVE_NET_ADMIN, hasNetAdmin);
+            Boolean hasNetAdmin = Boolean.valueOf(properties.getProperty(KEY_KURA_HAVE_NET_ADMIN, "true"));
+            properties.put(KEY_KURA_HAVE_NET_ADMIN, hasNetAdmin);
             logger.info("Kura has net admin? {}", hasNetAdmin);
-            String webInterfaceEnabled = this.kuraProperties.getProperty(KEY_KURA_HAVE_WEB_INTER, "true");
-            this.kuraProperties.put(KEY_KURA_HAVE_WEB_INTER, webInterfaceEnabled);
+            String webInterfaceEnabled = properties.getProperty(KEY_KURA_HAVE_WEB_INTER, "true");
+            properties.put(KEY_KURA_HAVE_WEB_INTER, webInterfaceEnabled);
             logger.info("Is Kura web interface enabled? {}", webInterfaceEnabled);
-            String kuraVersion = this.kuraProperties.getProperty(KEY_KURA_VERSION, "version-unknown");
-            this.kuraProperties.put(KEY_KURA_VERSION, kuraVersion);
+            String kuraVersion = properties.getProperty(KEY_KURA_VERSION, "version-unknown");
+            properties.put(KEY_KURA_VERSION, kuraVersion);
             logger.info("Kura version? {}", kuraVersion);
 
             if (System.getProperty(KEY_KURA_NAME) != null) {
-                this.kuraProperties.put(KEY_KURA_NAME, System.getProperty(KEY_KURA_NAME));
+                properties.put(KEY_KURA_NAME, System.getProperty(KEY_KURA_NAME));
             }
             if (System.getProperty(KEY_KURA_VERSION) != null) {
-                this.kuraProperties.put(KEY_KURA_VERSION, System.getProperty(KEY_KURA_VERSION));
+                properties.put(KEY_KURA_VERSION, System.getProperty(KEY_KURA_VERSION));
             }
             if (System.getProperty(KEY_DEVICE_NAME) != null) {
-                this.kuraProperties.put(KEY_DEVICE_NAME, System.getProperty(KEY_DEVICE_NAME));
+                properties.put(KEY_DEVICE_NAME, System.getProperty(KEY_DEVICE_NAME));
             }
             if (System.getProperty(KEY_PLATFORM) != null) {
-                this.kuraProperties.put(KEY_PLATFORM, System.getProperty(KEY_PLATFORM));
+                properties.put(KEY_PLATFORM, System.getProperty(KEY_PLATFORM));
             }
             if (System.getProperty(KEY_MODEL_ID) != null) {
-                this.kuraProperties.put(KEY_MODEL_ID, System.getProperty(KEY_MODEL_ID));
+                properties.put(KEY_MODEL_ID, System.getProperty(KEY_MODEL_ID));
             }
             if (System.getProperty(KEY_MODEL_NAME) != null) {
-                this.kuraProperties.put(KEY_MODEL_NAME, System.getProperty(KEY_MODEL_NAME));
+                properties.put(KEY_MODEL_NAME, System.getProperty(KEY_MODEL_NAME));
             }
             if (System.getProperty(KEY_PART_NUMBER) != null) {
-                this.kuraProperties.put(KEY_PART_NUMBER, System.getProperty(KEY_PART_NUMBER));
+                properties.put(KEY_PART_NUMBER, System.getProperty(KEY_PART_NUMBER));
             }
             if (System.getProperty(KEY_SERIAL_NUM) != null) {
-                this.kuraProperties.put(KEY_SERIAL_NUM, System.getProperty(KEY_SERIAL_NUM));
+                properties.put(KEY_SERIAL_NUM, System.getProperty(KEY_SERIAL_NUM));
             }
             if (System.getProperty(KEY_BIOS_VERSION) != null) {
-                this.kuraProperties.put(KEY_BIOS_VERSION, System.getProperty(KEY_BIOS_VERSION));
+                properties.put(KEY_BIOS_VERSION, System.getProperty(KEY_BIOS_VERSION));
             }
             if (System.getProperty(KEY_FIRMWARE_VERSION) != null) {
-                this.kuraProperties.put(KEY_FIRMWARE_VERSION, System.getProperty(KEY_FIRMWARE_VERSION));
+                properties.put(KEY_FIRMWARE_VERSION, System.getProperty(KEY_FIRMWARE_VERSION));
             }
             if (System.getProperty(KEY_PRIMARY_NET_IFACE) != null) {
-                this.kuraProperties.put(KEY_PRIMARY_NET_IFACE, System.getProperty(KEY_PRIMARY_NET_IFACE));
+                properties.put(KEY_PRIMARY_NET_IFACE, System.getProperty(KEY_PRIMARY_NET_IFACE));
             }
             if (System.getProperty(KEY_KURA_HOME_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_HOME_DIR, System.getProperty(KEY_KURA_HOME_DIR));
+                properties.put(KEY_KURA_HOME_DIR, System.getProperty(KEY_KURA_HOME_DIR));
             }
             if (System.getProperty(KEY_KURA_FRAMEWORK_CONFIG_DIR) != null) {
-                this.kuraProperties.put(
-                        KEY_KURA_FRAMEWORK_CONFIG_DIR, System.getProperty(KEY_KURA_FRAMEWORK_CONFIG_DIR));
+                properties.put(KEY_KURA_FRAMEWORK_CONFIG_DIR, System.getProperty(KEY_KURA_FRAMEWORK_CONFIG_DIR));
             }
             if (System.getProperty(KEY_KURA_USER_CONFIG_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_USER_CONFIG_DIR, System.getProperty(KEY_KURA_USER_CONFIG_DIR));
+                properties.put(KEY_KURA_USER_CONFIG_DIR, System.getProperty(KEY_KURA_USER_CONFIG_DIR));
             }
             if (System.getProperty(KEY_KURA_PLUGINS_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_PLUGINS_DIR, System.getProperty(KEY_KURA_PLUGINS_DIR));
+                properties.put(KEY_KURA_PLUGINS_DIR, System.getProperty(KEY_KURA_PLUGINS_DIR));
             }
             if (System.getProperty(KEY_KURA_PACKAGES_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_PACKAGES_DIR, System.getProperty(KEY_KURA_PACKAGES_DIR));
+                properties.put(KEY_KURA_PACKAGES_DIR, System.getProperty(KEY_KURA_PACKAGES_DIR));
             }
             if (System.getProperty(KEY_KURA_DATA_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_DATA_DIR, System.getProperty(KEY_KURA_DATA_DIR));
+                properties.put(KEY_KURA_DATA_DIR, System.getProperty(KEY_KURA_DATA_DIR));
             }
             if (System.getProperty(KEY_KURA_TMP_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_TMP_DIR, System.getProperty(KEY_KURA_TMP_DIR));
+                properties.put(KEY_KURA_TMP_DIR, System.getProperty(KEY_KURA_TMP_DIR));
             }
             if (System.getProperty(KEY_KURA_SNAPSHOTS_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_SNAPSHOTS_DIR, System.getProperty(KEY_KURA_SNAPSHOTS_DIR));
+                properties.put(KEY_KURA_SNAPSHOTS_DIR, System.getProperty(KEY_KURA_SNAPSHOTS_DIR));
             }
             if (System.getProperty(KEY_KURA_SNAPSHOTS_COUNT) != null) {
-                this.kuraProperties.put(KEY_KURA_SNAPSHOTS_COUNT, System.getProperty(KEY_KURA_SNAPSHOTS_COUNT));
+                properties.put(KEY_KURA_SNAPSHOTS_COUNT, System.getProperty(KEY_KURA_SNAPSHOTS_COUNT));
             }
             if (System.getProperty(KEY_KURA_HAVE_NET_ADMIN) != null) {
-                this.kuraProperties.put(KEY_KURA_HAVE_NET_ADMIN, System.getProperty(KEY_KURA_HAVE_NET_ADMIN));
+                properties.put(KEY_KURA_HAVE_NET_ADMIN, System.getProperty(KEY_KURA_HAVE_NET_ADMIN));
             }
             if (System.getProperty(KEY_KURA_HAVE_WEB_INTER) != null) {
-                this.kuraProperties.put(KEY_KURA_HAVE_WEB_INTER, System.getProperty(KEY_KURA_HAVE_WEB_INTER));
+                properties.put(KEY_KURA_HAVE_WEB_INTER, System.getProperty(KEY_KURA_HAVE_WEB_INTER));
             }
             if (System.getProperty(KEY_KURA_STYLE_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_STYLE_DIR, System.getProperty(KEY_KURA_STYLE_DIR));
+                properties.put(KEY_KURA_STYLE_DIR, System.getProperty(KEY_KURA_STYLE_DIR));
             }
             if (System.getProperty(KEY_KURA_WIFI_TOP_CHANNEL) != null) {
-                this.kuraProperties.put(KEY_KURA_WIFI_TOP_CHANNEL, System.getProperty(KEY_KURA_WIFI_TOP_CHANNEL));
+                properties.put(KEY_KURA_WIFI_TOP_CHANNEL, System.getProperty(KEY_KURA_WIFI_TOP_CHANNEL));
             }
             if (System.getProperty(KEY_KURA_KEY_STORE_PWD) != null) {
-                this.kuraProperties.put(KEY_KURA_KEY_STORE_PWD, System.getProperty(KEY_KURA_KEY_STORE_PWD));
+                properties.put(KEY_KURA_KEY_STORE_PWD, System.getProperty(KEY_KURA_KEY_STORE_PWD));
             }
             if (System.getProperty(KEY_KURA_TRUST_STORE_PWD) != null) {
-                this.kuraProperties.put(KEY_KURA_TRUST_STORE_PWD, System.getProperty(KEY_KURA_TRUST_STORE_PWD));
+                properties.put(KEY_KURA_TRUST_STORE_PWD, System.getProperty(KEY_KURA_TRUST_STORE_PWD));
             }
             if (System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_SIZE) != null) {
-                this.kuraProperties.put(
-                        KEY_FILE_COMMAND_ZIP_MAX_SIZE, System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_SIZE));
+                properties.put(KEY_FILE_COMMAND_ZIP_MAX_SIZE, System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_SIZE));
             }
             if (System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_NUMBER) != null) {
-                this.kuraProperties.put(
-                        KEY_FILE_COMMAND_ZIP_MAX_NUMBER, System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_NUMBER));
+                properties.put(KEY_FILE_COMMAND_ZIP_MAX_NUMBER, System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_NUMBER));
             }
             if (System.getProperty(KEY_OS_ARCH) != null) {
-                this.kuraProperties.put(KEY_OS_ARCH, System.getProperty(KEY_OS_ARCH));
+                properties.put(KEY_OS_ARCH, System.getProperty(KEY_OS_ARCH));
             }
             if (System.getProperty(KEY_OS_NAME) != null) {
-                this.kuraProperties.put(KEY_OS_NAME, System.getProperty(KEY_OS_NAME));
+                properties.put(KEY_OS_NAME, System.getProperty(KEY_OS_NAME));
             }
             if (System.getProperty(KEY_OS_VER) != null) {
-                this.kuraProperties.put(KEY_OS_VER, getOsVersion()); // System.getProperty(KEY_OS_VER)
+                properties.put(KEY_OS_VER, getOsVersion()); // System.getProperty(KEY_OS_VER)
             }
             if (System.getProperty(KEY_OS_DISTRO) != null) {
-                this.kuraProperties.put(KEY_OS_DISTRO, System.getProperty(KEY_OS_DISTRO));
+                properties.put(KEY_OS_DISTRO, System.getProperty(KEY_OS_DISTRO));
             }
             if (System.getProperty(KEY_OS_DISTRO_VER) != null) {
-                this.kuraProperties.put(KEY_OS_DISTRO_VER, System.getProperty(KEY_OS_DISTRO_VER));
+                properties.put(KEY_OS_DISTRO_VER, System.getProperty(KEY_OS_DISTRO_VER));
             }
             if (System.getProperty(KEY_JAVA_VERSION) != null) {
-                this.kuraProperties.put(KEY_JAVA_VERSION, System.getProperty(KEY_JAVA_VERSION));
+                properties.put(KEY_JAVA_VERSION, System.getProperty(KEY_JAVA_VERSION));
             }
             if (System.getProperty(KEY_JAVA_VENDOR) != null) {
-                this.kuraProperties.put(KEY_JAVA_VENDOR, System.getProperty(KEY_JAVA_VENDOR));
+                properties.put(KEY_JAVA_VENDOR, System.getProperty(KEY_JAVA_VENDOR));
             }
             if (System.getProperty(KEY_JAVA_VM_NAME) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_NAME, System.getProperty(KEY_JAVA_VM_NAME));
+                properties.put(KEY_JAVA_VM_NAME, System.getProperty(KEY_JAVA_VM_NAME));
             }
             if (System.getProperty(KEY_JAVA_VM_VERSION) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_VERSION, System.getProperty(KEY_JAVA_VM_VERSION));
+                properties.put(KEY_JAVA_VM_VERSION, System.getProperty(KEY_JAVA_VM_VERSION));
             }
             if (System.getProperty(KEY_JAVA_VM_INFO) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_INFO, System.getProperty(KEY_JAVA_VM_INFO));
+                properties.put(KEY_JAVA_VM_INFO, System.getProperty(KEY_JAVA_VM_INFO));
             }
             if (System.getProperty(KEY_JAVA_VM_VENDOR) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_VENDOR, System.getProperty(KEY_JAVA_VM_VENDOR));
+                properties.put(KEY_JAVA_VM_VENDOR, System.getProperty(KEY_JAVA_VM_VENDOR));
             }
             if (System.getProperty(KEY_JDK_VENDOR_VERSION) != null) {
-                this.kuraProperties.put(KEY_JDK_VENDOR_VERSION, System.getProperty(KEY_JDK_VENDOR_VERSION));
+                properties.put(KEY_JDK_VENDOR_VERSION, System.getProperty(KEY_JDK_VENDOR_VERSION));
             }
             if (System.getProperty(KEY_OSGI_FW_NAME) != null) {
-                this.kuraProperties.put(KEY_OSGI_FW_NAME, System.getProperty(KEY_OSGI_FW_NAME));
+                properties.put(KEY_OSGI_FW_NAME, System.getProperty(KEY_OSGI_FW_NAME));
             }
             if (System.getProperty(KEY_OSGI_FW_VERSION) != null) {
-                this.kuraProperties.put(KEY_OSGI_FW_VERSION, System.getProperty(KEY_OSGI_FW_VERSION));
+                properties.put(KEY_OSGI_FW_VERSION, System.getProperty(KEY_OSGI_FW_VERSION));
             }
             if (System.getProperty(KEY_JAVA_HOME) != null) {
-                this.kuraProperties.put(KEY_JAVA_HOME, System.getProperty(KEY_JAVA_HOME));
+                properties.put(KEY_JAVA_HOME, System.getProperty(KEY_JAVA_HOME));
             }
             if (System.getProperty(KEY_FILE_SEP) != null) {
-                this.kuraProperties.put(KEY_FILE_SEP, System.getProperty(KEY_FILE_SEP));
+                properties.put(KEY_FILE_SEP, System.getProperty(KEY_FILE_SEP));
             }
             if (System.getProperty(CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE) != null) {
-                this.kuraProperties.put(
+                properties.put(
                         CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE,
                         System.getProperty(CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE));
             }
             if (System.getProperty(KEY_CPU_VERSION) != null) {
-                this.kuraProperties.put(KEY_CPU_VERSION, System.getProperty(KEY_CPU_VERSION));
+                properties.put(KEY_CPU_VERSION, System.getProperty(KEY_CPU_VERSION));
             }
             if (System.getProperty(KEY_COMMAND_USER) != null) {
-                this.kuraProperties.put(KEY_COMMAND_USER, System.getProperty(KEY_COMMAND_USER));
+                properties.put(KEY_COMMAND_USER, System.getProperty(KEY_COMMAND_USER));
             }
             if (System.getProperty(KEY_INTERNET_CONNECTION_STATUS_CHECK_HOST) != null) {
-                this.kuraProperties.put(
+                properties.put(
                         KEY_INTERNET_CONNECTION_STATUS_CHECK_HOST,
                         System.getProperty(KEY_INTERNET_CONNECTION_STATUS_CHECK_HOST));
             }
             if (System.getProperty(KEY_INTERNET_CONNECTION_STATUS_CHECK_IP) != null) {
-                this.kuraProperties.put(
+                properties.put(
                         KEY_INTERNET_CONNECTION_STATUS_CHECK_IP,
                         System.getProperty(KEY_INTERNET_CONNECTION_STATUS_CHECK_IP));
             }
 
-            this.kuraProperties = new ReadOnlyProperties(kuraDefaults, this.kuraProperties);
+            this.kuraProperties.set(new ReadOnlyProperties(kuraDefaults, properties));
 
-            if (getKuraHome() == null) {
-                logger.error("Did not initialize kura.home");
-            } else {
-                logger.info("Kura home directory is {}", getKuraHome());
-                createDirIfNotExists(getKuraHome());
-            }
-            if (getKuraFrameworkConfigDirectory() == null) {
-                logger.error("Did not initialize kura.framework.config");
-            } else {
-                logger.info("Kura framework configuration directory is {}", getKuraFrameworkConfigDirectory());
-                createDirIfNotExists(getKuraFrameworkConfigDirectory());
-            }
-            if (getKuraUserConfigDirectory() == null) {
-                logger.error("Did not initialize kura.user.config");
-            } else {
-                logger.info("Kura user configuration directory is {}", getKuraUserConfigDirectory());
-                createDirIfNotExists(getKuraUserConfigDirectory());
-            }
-            if (getKuraSnapshotsDirectory() == null) {
-                logger.error("Did not initialize kura.snapshots");
-            } else {
-                logger.info("Kura snapshots directory is {}", getKuraSnapshotsDirectory());
-                createDirIfNotExists(getKuraSnapshotsDirectory());
-            }
-            if (getKuraTemporaryConfigDirectory() == null) {
-                logger.error("Did not initialize kura.tmp");
-            } else {
-                logger.info("Kura tmp directory is {}", getKuraTemporaryConfigDirectory());
-                createDirIfNotExists(getKuraTemporaryConfigDirectory());
-            }
+            createRequiredDirectories();
 
             logger.info("Kura version {} is starting", getKuraVersion());
         } catch (IOException e) {
+            logger.error("Error loading default properties", e);
             throw new ComponentException("Error loading default properties", e);
         }
 
@@ -512,7 +421,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     private void loadKuraCustom(Properties kuraCustomProps, String kuraCustomConfig) {
         try {
-            final URL kuraConfigUrl = new URL(kuraCustomConfig);
+            final URL kuraConfigUrl = URI.create(kuraCustomConfig).toURL();
             try (InputStream in = kuraConfigUrl.openStream()) {
                 kuraCustomProps.load(in);
             }
@@ -523,15 +432,13 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     }
 
     private void loadKuraDefaults(Properties kuraDefaults, String kuraConfig) {
-        try {
-            final URL kuraConfigUrl = new URL(kuraConfig);
-            try (InputStream in = kuraConfigUrl.openStream()) {
-                kuraDefaults.load(in);
-            }
-            logger.info("Loaded URL kura.properties: {}", kuraConfig);
-        } catch (Exception e) {
-            logger.warn("Could not open kuraConfig URL", e);
+        try (InputStream in = URI.create(kuraConfig).toURL().openStream()) {
+            kuraDefaults.load(in);
+        } catch (IOException | IllegalArgumentException e) {
+            logger.error("Could not load kura.properties from {}", kuraConfig, e);
+            throw new ComponentException("Could not load kura.properties from " + kuraConfig, e);
         }
+        logger.info("Loaded URL kura.properties: {}", kuraConfig);
     }
 
     protected String readResource(String resource) throws IOException {
@@ -550,9 +457,6 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     @Deactivate
     protected void deactivate(ComponentContext componentContext) {
-        this.componentContext = null;
-        this.kuraProperties = null;
-
         if (this.currentTask != null) {
             this.currentTask.cancel(true);
         }
@@ -566,6 +470,9 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
                 this.internetCheckerExecutor.shutdownNow();
             }
         }
+
+        this.componentContext = null;
+        this.kuraProperties.set(null);
     }
 
     @Modified
@@ -590,7 +497,15 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
      */
     @Override
     public Properties getProperties() {
-        return this.kuraProperties;
+        return activeProperties();
+    }
+
+    private Properties activeProperties() {
+        final Properties properties = this.kuraProperties.get();
+        if (properties == null) {
+            throw new IllegalStateException("SystemService is not active");
+        }
+        return properties;
     }
 
     @Override
@@ -1375,16 +1290,29 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     //
     // ----------------------------------------------------------------
 
-    private static void createDirIfNotExists(String fileName) {
-        // Make sure the configuration directory exists - create it if not
-        File file = new File(fileName);
+    private void createRequiredDirectories() {
+        try {
+            createDirIfNotExists(KEY_KURA_HOME_DIR, getKuraHome());
+            createDirIfNotExists(KEY_KURA_FRAMEWORK_CONFIG_DIR, getKuraFrameworkConfigDirectory());
+            createDirIfNotExists(KEY_KURA_USER_CONFIG_DIR, getKuraUserConfigDirectory());
+            createDirIfNotExists(KEY_KURA_SNAPSHOTS_DIR, getKuraSnapshotsDirectory());
+            createDirIfNotExists(KEY_KURA_TMP_DIR, getKuraTemporaryConfigDirectory());
+        } catch (ComponentException e) {
+            this.kuraProperties.set(null);
+            throw e;
+        }
+    }
+
+    private static void createDirIfNotExists(String key, String directory) {
+        if (directory == null) {
+            logger.error("Did not initialize {}", key);
+            throw new ComponentException("Did not initialize " + key);
+        }
+        logger.info("Kura directory {} is {}", key, directory);
+        File file = new File(directory);
         if (!file.exists() && !file.mkdirs()) {
-            logger.error("Failed to create the temporary configuration directory: {}", fileName);
-            if (Boolean.getBoolean("org.eclipse.kura.core.dontExitOnFailure")) {
-                throw new RuntimeException(
-                        String.format("Failed to create the temporary configuration directory: %s", fileName));
-            }
-            System.exit(-1);
+            logger.error("Failed to create the {} directory: {}", key, directory);
+            throw new ComponentException("Failed to create the " + key + " directory: " + directory);
         }
     }
 
@@ -1406,7 +1334,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     @Override
     public String getNetVirtualDevicesConfig() {
         String status = NetInterfaceStatus.netIPv4StatusDisabled.name();
-        String virtualDefaultConfig = this.kuraProperties.getProperty(KEY_KURA_NET_VIRTUAL_DEVICES_CONFIG);
+        String virtualDefaultConfig = activeProperties().getProperty(KEY_KURA_NET_VIRTUAL_DEVICES_CONFIG);
         if (virtualDefaultConfig != null && virtualDefaultConfig.equalsIgnoreCase("unmanaged")) {
             status = NetInterfaceStatus.netIPv4StatusUnmanaged.name();
         }
@@ -1471,13 +1399,14 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     }
 
     protected Optional<String> getProperty(final String key) {
-        final String prop = this.kuraProperties.getProperty(key);
+        final Properties properties = activeProperties();
+        final String prop = properties.getProperty(key);
 
         if (prop != null) {
             return Optional.of(prop);
         }
 
-        final String externalProvider = this.kuraProperties.getProperty(key + PROPERTY_PROVIDER_SUFFIX);
+        final String externalProvider = properties.getProperty(key + PROPERTY_PROVIDER_SUFFIX);
 
         if (externalProvider != null) {
             final String result = processCommandOutput(runSystemCommand(externalProvider, true, this.executorService));

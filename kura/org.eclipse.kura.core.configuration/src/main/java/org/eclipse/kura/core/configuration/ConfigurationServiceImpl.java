@@ -740,7 +740,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final Object kuraServicePid = properties.get(ConfigurationService.KURA_SERVICE_PID);
         final String pid = kuraServicePid instanceof String ? (String) kuraServicePid : configuration.getPid();
 
-        validationPolicy().reportStoredMismatch(pid, MetatypeValidator.findValueViolations(ocd, properties));
+        currentValidationPolicy().reportStoredMismatch(pid, MetatypeValidator.findValueViolations(ocd, properties));
     }
 
     synchronized void onBundleRemoved(final Bundle bundle) {
@@ -826,7 +826,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     }
 
     Map<String, Object> getDefaultProperties(OCD ocd) {
-        return this.catalog.getDefaultProperties(ocd, validationPolicy());
+        return this.catalog.getDefaultProperties(ocd, currentValidationPolicy());
     }
 
     void decryptConfigurationProperties(Map<String, Object> configProperties) {
@@ -1012,7 +1012,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         return this.systemService == null || this.systemService.isConfigurationValidationEnabled();
     }
 
-    ValidationPolicy validationPolicy() {
+    ValidationPolicy currentValidationPolicy() {
         return ValidationPolicy.of(isConfigurationValidationEnabled());
     }
 
@@ -1193,7 +1193,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
 
         @Override
         public ValidationPolicy validationPolicy() {
-            return ConfigurationServiceImpl.this.validationPolicy();
+            return ConfigurationServiceImpl.this.currentValidationPolicy();
         }
 
         @Override

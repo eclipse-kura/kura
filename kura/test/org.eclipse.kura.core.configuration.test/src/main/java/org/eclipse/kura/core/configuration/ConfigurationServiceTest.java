@@ -43,7 +43,6 @@ import java.util.stream.Stream;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
@@ -406,17 +405,14 @@ public class ConfigurationServiceTest {
     public void testUpdateConfigurationPidPropertiesNull() {
         whenUpdateConfiguration(null, null);
 
-        thenNPExceptionOccurred();
+        thenKuraExceptionOccurred(KuraErrorCode.INVALID_PARAMETER);
     }
 
     @Test
     public void testUpdateConfigurationPidPropertiesNullProps() {
-        givenUpdateConfiguration("abcdefg", null);
+        whenUpdateConfiguration("abcdefg", null);
 
-        whenGetComponentConfiguration("abcdefg");
-
-        thenConfigurationIsNull();
-        thenNoExceptionOccurred();
+        thenKuraExceptionOccurred(KuraErrorCode.INVALID_PARAMETER);
     }
 
     @Test
@@ -479,7 +475,7 @@ public class ConfigurationServiceTest {
             }
         });
 
-        thenKuraPartialSuccessExceptionOccurred();
+        thenKuraExceptionOccurred(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
     }
 
     @Test
@@ -515,12 +511,8 @@ public class ConfigurationServiceTest {
 
         whenUpdateConfigurations();
 
-        thenComponentConfigurationsContainPidsWithExampleProperties("ex1", "ex2", "ex3");
-        thenSnapshotsIncreasedBy(1);
-        thenLastSnapshotNotContainsProperties("ex1", this.exampleProperties);
-        thenLastSnapshotNotContainsProperties("ex2", this.exampleProperties);
-        thenLastSnapshotNotContainsProperties("ex3", this.exampleProperties);
-        thenNoExceptionOccurred();
+        thenKuraExceptionOccurred(KuraErrorCode.CONFIGURATION_UPDATE_REJECTED);
+        thenSnapshotsIncreasedBy(0);
     }
 
     @Test
@@ -637,9 +629,9 @@ public class ConfigurationServiceTest {
     public void testUpdateDoesNotAlterAnUntouchedPasswordProperty() {
         givenCreateFactoryConfiguration(TEST_COMPONENT_FPID, "pwd_untouched_pid", null, true);
 
-        whenUpdateConfiguration("pwd_untouched_pid", map(TEST_COMPONENT_PROPERTY_KEY, 42), true);
+        whenUpdateConfiguration("pwd_untouched_pid", map(TEST_COMPONENT_PROPERTY_KEY, 15), true);
 
-        thenUpdatedConfigurationPropertiesContains(map(TEST_COMPONENT_PROPERTY_KEY, 42));
+        thenUpdatedConfigurationPropertiesContains(map(TEST_COMPONENT_PROPERTY_KEY, 15));
         thenLatestSnapshotPropertyIsAPassword("pwd_untouched_pid", TEST_COMPONENT_PASSWORD_PROPERTY_KEY,
                 TEST_COMPONENT_PASSWORD_PROPERTY_DEFAULT);
         thenNoExceptionOccurred();
@@ -826,7 +818,6 @@ public class ConfigurationServiceTest {
             this.exceptionOccurred = Optional.of(e);
         }
     }
-
 
     private void givenInputConfigurationsWithExampleProperties(String... pids) {
         this.inputConfigurations = new ArrayList<ComponentConfiguration>();
@@ -1081,11 +1072,6 @@ public class ConfigurationServiceTest {
     private void thenNPExceptionOccurred() {
         assertTrue(this.exceptionOccurred.isPresent());
         assertTrue(this.exceptionOccurred.get() instanceof NullPointerException);
-    }
-
-    private void thenKuraPartialSuccessExceptionOccurred() {
-        assertTrue(this.exceptionOccurred.isPresent());
-        assertTrue(this.exceptionOccurred.get() instanceof KuraPartialSuccessException);
     }
 
     private void thenNoExceptionOccurred() {

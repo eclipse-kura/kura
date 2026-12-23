@@ -32,9 +32,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
 
+import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.core.testutil.TestUtil;
@@ -85,6 +84,17 @@ public class LoadLatestSnapshotTest {
         thenSnapshotsEncryptedOnce();
     }
 
+    @Test
+    public void reportsAnErrorWhenThePlainSnapshotsCannotBeEncrypted() throws Exception {
+        givenPlainSnapshotOnDisk();
+        givenCryptoServiceUnableToEncrypt();
+
+        whenLatestSnapshotIsLoaded();
+
+        thenAKuraExceptionOccurred();
+        thenSnapshotOnDiskIs(PLAIN_SNAPSHOT);
+    }
+
     @After
     public void tearDown() throws IOException {
         if (this.snapshotsDirectory != null) {
@@ -104,11 +114,6 @@ public class LoadLatestSnapshotTest {
         Files.write(snapshotFile(), PLAIN_SNAPSHOT.getBytes(StandardCharsets.UTF_8));
 
         this.configurationService = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return new TreeSet<>(Collections.singleton(SNAPSHOT_ID));
-            }
 
             @Override
             String getSnapshotsDirectory() {
@@ -142,11 +147,16 @@ public class LoadLatestSnapshotTest {
         when(this.cryptoService.decryptAes(any(char[].class))).thenReturn(null);
     }
 
+    private void givenCryptoServiceUnableToEncrypt() throws KuraException {
+        when(this.cryptoService.encryptAes(any(char[].class))).thenThrow(new KuraException(KuraErrorCode.ENCODE_ERROR));
+        when(this.cryptoService.decryptAes(any(char[].class))).thenReturn(null);
+    }
+
     @SuppressWarnings("unchecked")
     private void whenLatestSnapshotIsLoaded() {
         try {
             this.loadedConfigurations = (List<ComponentConfiguration>) TestUtil
-                    .invokePrivate(this.configurationService, "loadLatestSnapshotConfigurations");
+                    .invokePrivate(TestUtil.getFieldValue(this.configurationService, "snapshotStore"), "loadLatest");
         } catch (Throwable e) {
             this.occurredException = e;
         }
@@ -154,6 +164,10 @@ public class LoadLatestSnapshotTest {
 
     private void thenNoExceptionOccurred() {
         assertNull(this.occurredException);
+    }
+
+    private void thenAKuraExceptionOccurred() {
+        assertTrue("unexpected exception " + this.occurredException, this.occurredException instanceof KuraException);
     }
 
     private void thenLoadedConfigurationPidsAre(String... expectedPids) {

@@ -20,6 +20,8 @@ public final class FileUploadErrors {
 
     private static final String SIZE_LIMIT_EXCEEDED_PREFIX = "UPLOAD_SIZE_LIMIT_EXCEEDED:";
     private static final String UPLOAD_ALREADY_IN_PROGRESS = "UPLOAD_ALREADY_IN_PROGRESS";
+    private static final String SNAPSHOT_NOT_APPLIED_PREFIX = "SNAPSHOT_NOT_APPLIED:";
+    private static final String SNAPSHOT_PARTIALLY_APPLIED_PREFIX = "SNAPSHOT_PARTIALLY_APPLIED:";
 
     private FileUploadErrors() {
     }
@@ -30,6 +32,43 @@ public final class FileUploadErrors {
 
     public static String uploadAlreadyInProgress() {
         return UPLOAD_ALREADY_IN_PROGRESS;
+    }
+
+    public static String snapshotNotApplied(final String reason) {
+        return SNAPSHOT_NOT_APPLIED_PREFIX + reason;
+    }
+
+    public static String snapshotPartiallyApplied(final String failedPids) {
+        return SNAPSHOT_PARTIALLY_APPLIED_PREFIX + failedPids;
+    }
+
+    /**
+     * Returns the reason why the uploaded snapshot was not applied, or null if the response does not report it. The
+     * FileServlet escapes the reason as HTML, the escaping is reverted here.
+     */
+    public static String parseSnapshotNotApplied(final String response) {
+        return parseText(response, SNAPSHOT_NOT_APPLIED_PREFIX);
+    }
+
+    /**
+     * Returns the components that were not updated by an uploaded snapshot applied only in part, or null if the
+     * response does not report it.
+     */
+    public static String parseSnapshotPartiallyApplied(final String response) {
+        return parseText(response, SNAPSHOT_PARTIALLY_APPLIED_PREFIX);
+    }
+
+    private static String parseText(final String response, final String prefix) {
+        if (response == null) {
+            return null;
+        }
+
+        final int start = response.indexOf(prefix);
+        if (start == -1) {
+            return null;
+        }
+
+        return GwtSafeHtmlUtils.htmlUnescape(response.substring(start + prefix.length()).trim());
     }
 
     /**

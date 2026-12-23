@@ -138,6 +138,11 @@ public interface SystemService {
     public static final String KEY_DEFAULT_LOG_MANAGER = "kura.default.log.manager";
 
     /**
+     * @since 2.9
+     */
+    public static final String KEY_KURA_CONFIGURATION_VALIDATION = "kura.configuration.validation";
+
+    /**
      * @deprecated
      */
     @Deprecated
@@ -624,5 +629,14 @@ public interface SystemService {
      * @return the optional default LogManager
      */
     public Optional<String> getDefaultLogManager();
+
+    /**
+     * Returns true if strict configuration validation against component metatypes is enabled.
+     * The default is true.
+     *
+     * @since 2.9
+     * @return true if strict configuration validation is enabled
+     */
+    public boolean isConfigurationValidationEnabled();
 
 }

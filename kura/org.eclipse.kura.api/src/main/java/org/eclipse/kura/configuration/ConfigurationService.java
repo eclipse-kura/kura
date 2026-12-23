@@ -99,6 +99,18 @@ import org.osgi.framework.Filter;
  * </ul>
  * Both properties are stored in snapshots to recreate the component instances and restore their configuration
  * at every framework restart.
+ * <br>
+ * <br>
+ * Strict configuration validation against component Meta Type definitions is controlled by the
+ * {@link org.eclipse.kura.system.SystemService#KEY_KURA_CONFIGURATION_VALIDATION} property (enabled by default).
+ * When disabled, validation violations are logged as warnings without rejecting the configuration.
+ * The configuration is never validated at start-up. When the Meta Type of a tracked component is replaced at
+ * runtime, its stored configuration is checked against the new definition: the violations are logged and the
+ * configuration is kept. Meta Type default values that do not pass the validation of their attribute are ignored.
+ * A Meta Type default declared as an empty string is a value like any other: it is stored and validated, as an
+ * empty array for a multi-valued {@code String} attribute, while an attribute of another type has no default value.
+ * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), an empty default is
+ * not added to the configurations.
  *
  * @noimplement This interface is not intended to be implemented by clients.
  */
@@ -127,6 +139,19 @@ public interface ConfigurationService {
      * The Configuration Service will use the Configuration Admin
      * to create the component configuration and will update the component configuration with the provided optional
      * properties.
+     * <br>
+     * Before the configuration is created, the properties, merged with the default configuration of the factory, are
+     * validated by the Configuration Service against the ObjectClassDefinition of the factory; if the validation
+     * fails, no configuration is created. A required attribute that has no usable default value in the
+     * ObjectClassDefinition (no default, an empty default on an attribute that is not a {@code String} or
+     * {@code Password}, or a default that does not pass the validation of the attribute) must be passed in the
+     * properties, otherwise no configuration is created.
+     * If no ObjectClassDefinition is registered for the factory, such as for a {@link SelfConfiguringComponent}
+     * factory or a factory that is not installed yet, the configuration is created without validation; its values are
+     * validated by the next update of the component.
+     * <br>
+     * If the requested snapshot cannot be stored, the created configuration is removed, unless strict configuration
+     * validation is disabled ({@code kura.configuration.validation=false}).
      *
      * @param factoryPid
      *            the ID of the factory.
@@ -145,7 +170,10 @@ public interface ConfigurationService {
      * @param takeSnapshot
      *            if set to true a snapshot will be taken.
      * @throws KuraException
-     *             if pid is null, it already exists or creation fails.
+     *             if pid is null, it already exists, the properties do not pass the validation of the
+     *             ObjectClassDefinition of the factory, a required attribute without usable default value is missing
+     *             ({@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING}), creation
+     *             fails or the requested snapshot cannot be stored.
      *
      * @since 1.0.8
      */
@@ -154,15 +182,18 @@ public interface ConfigurationService {
 
     /**
      * Deletes the ConfigurableComponent instance having the specified PID.
-     * Removes the component configuration and takes a new snapshot.
+     * Removes the component configuration and, if requested, takes a new snapshot.
+     * <br>
+     * If no component instance created via {@link #createFactoryConfiguration(String, String, Map, boolean)} has the
+     * specified PID, a warning is logged and nothing is deleted.
      *
      * @param pid
      *            the PID of the component instance to delete.
      * @param takeSnapshot
      *            if set to true a snapshot will be taken.
      * @throws KuraException
-     *             if the PID is not found or if the component instance was not created
-     *             via {@link #createFactoryConfiguration(String, String, Map, boolean)}.
+     *             if {@code pid} is {@code null} ({@code INVALID_PARAMETER}) or if the configuration cannot be deleted
+     *             ({@code CONFIGURATION_ERROR}).
      *
      * @since 1.0.8
      */
@@ -224,12 +255,16 @@ public interface ConfigurationService {
      * component with the specified PID and then sends an update using the
      * specified properties.
      * <br>
-     * If the component to be updated is not yet registered with the ConfigurationService,
-     * it is first registered and then it is updated with the specified properties.
-     * Before updating the component, the specified properties are validated against
-     * the ObjectClassDefinition associated to the Component. The Configuration Service
-     * is fully compliant with the OSGi MetaType Information and the validation happens
-     * through the OSGi MetaType Service.
+     * Before updating the component, the specified properties, merged with the current
+     * configuration of the Component, are validated by the Configuration Service against
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
+     * <br>
+     * When strict configuration validation is disabled, the update of a component that is not tracked or has no
+     * registered ObjectClassDefinition is logged and ignored without an exception: the values of a component without
+     * an ObjectClassDefinition are only written to the requested snapshot. A factory instance that cannot be stored is
+     * logged and not created, and any other failure to update the component is reported with a
+     * {@link KuraPartialConfigurationUpdateException}.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
@@ -240,7 +275,12 @@ public interface ConfigurationService {
      * @param properties
      *            Properties to be used as the new Configuration for the specified Component.
      * @throws KuraException
-     *             if the properties specified do not pass the validation of the ObjectClassDefinition
+     *             if {@code pid} or {@code properties} is {@code null} ({@code INVALID_PARAMETER}),
+     *             with strict validation enabled, if the component is not tracked and the properties have no
+     *             {@code service.factoryPid}, or if it has no registered ObjectClassDefinition
+     *             ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
+     *             the validation of the ObjectClassDefinition; with strict validation disabled, if the component
+     *             cannot be updated ({@link KuraPartialConfigurationUpdateException})
      */
     public void updateConfiguration(String pid, Map<String, Object> properties) throws KuraException;
 
@@ -250,12 +290,16 @@ public interface ConfigurationService {
      * component with the specified PID and then send an update using the
      * specified properties.
      * <br>
-     * If the component to be updated is not yet registered with the ConfigurationService,
-     * it is first registered and then it is updated with the specified properties.
-     * Before updating the component, the specified properties are validated against
-     * the ObjectClassDefinition associated to the Component. The Configuration Service
-     * is fully compliant with the OSGi MetaType Information and the validation happens
-     * through the OSGi MetaType Service.
+     * Before updating the component, the specified properties, merged with the current
+     * configuration of the Component, are validated by the Configuration Service against
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
+     * <br>
+     * When strict configuration validation is disabled, the update of a component that is not tracked or has no
+     * registered ObjectClassDefinition is logged and ignored without an exception: the values of a component without
+     * an ObjectClassDefinition are only written to the requested snapshot. A factory instance that cannot be stored is
+     * logged and not created, and any other failure to update the component is reported with a
+     * {@link KuraPartialConfigurationUpdateException}.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
@@ -268,7 +312,12 @@ public interface ConfigurationService {
      * @param takeSnapshot
      *            defines whether or not this configuration update should trigger a snapshot.
      * @throws KuraException
-     *             if the properties specified do not pass the validation of the ObjectClassDefinition.
+     *             if {@code pid} or {@code properties} is {@code null} ({@code INVALID_PARAMETER}),
+     *             with strict validation enabled, if the component is not tracked and the properties have no
+     *             {@code service.factoryPid}, or if it has no registered ObjectClassDefinition
+     *             ({@code CONFIGURATION_UPDATE}), or if the properties specified do not pass
+     *             the validation of the ObjectClassDefinition; with strict validation disabled, if the component
+     *             cannot be updated ({@link KuraPartialConfigurationUpdateException}).
      *
      * @since 1.0.8
      */
@@ -281,21 +330,53 @@ public interface ConfigurationService {
      * component with the specified PID and then send an update using the
      * specified properties.
      * <br>
-     * If the component to be updated is not yet registered with the ConfigurationService,
-     * it is first registered and then it is updated with the specified properties.
-     * Before updating the component, the specified properties are validated against
-     * the ObjectClassDefinition associated to the Component. The Configuration Service
-     * is fully compliant with the OSGi MetaType Information and the validation happens
-     * through the OSGi MetaType Service.
+     * Before updating the component, the specified properties, merged with the current
+     * configuration of the Component, are validated by the Configuration Service against
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
      * <br>
      *
+     * <br>
+     * When strict configuration validation is enabled ({@code kura.configuration.validation=true}, the default), the
+     * update applies either all the configurations or none of them. Every configuration, merged with the current
+     * configuration of its Component, is validated against the ObjectClassDefinition associated to the Component
+     * before any of them is applied; for a SelfConfiguringComponent, only the values that differ from its current
+     * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
+     * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
+     * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
+     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
+     * this call are restored and the component that could not be stored is reported as rejected; if the requested
+     * snapshot cannot be written, they are restored and every requested component is reported. In both cases no
+     * configuration of the request is applied.
+     * <br>
+     * When strict configuration validation is disabled, the configurations that can be stored are applied and the
+     * others are reported with a {@link KuraPartialConfigurationUpdateException}, which names the
+     * {@code kura.service.pid} of every component that was not updated.
+     * <br>
+     * A PID that appears more than once in the list is rejected when strict configuration validation is enabled.
+     * When it is disabled, its configurations are merged, the last value of each property is used and a warning is
+     * logged.
+     * <br>
+     * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
+     * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
+     * that would create a factory instance whose PID already exists, is rejected: a list that contains the
+     * configuration of a component that is not installed, such as a snapshot taken before its bundle was removed, is
+     * rejected as a whole. A factory instance whose factory is not installed yet is accepted and created.
+     * A configuration of a tracked component whose {@code service.factoryPid} differs from the factory of the
+     * component is rejected.
+     *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
+     * @throws KuraConfigurationUpdateException
+     *             if strict validation is enabled and one or more components cannot be updated; no configuration is
+     *             applied
      * @throws KuraException
-     *             if the properties specified do not pass the validation of the ObjectClassDefinition
+     *             if {@code configs}, any entry, its PID or its properties is {@code null}
+     *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more components cannot
+     *             be updated ({@link KuraPartialConfigurationUpdateException})
      */
     public void updateConfigurations(List<ComponentConfiguration> configs) throws KuraException;
 
@@ -305,23 +386,55 @@ public interface ConfigurationService {
      * component with the specified PID and then send an update using the
      * specified properties.
      * <br>
-     * If the component to be updated is not yet registered with the ConfigurationService,
-     * it is first registered and then it is updated with the specified properties.
-     * Before updating the component, the specified properties are validated against
-     * the ObjectClassDefinition associated to the Component. The Configuration Service
-     * is fully compliant with the OSGi MetaType Information and the validation happens
-     * through the OSGi MetaType Service.
+     * Before updating the component, the specified properties, merged with the current
+     * configuration of the Component, are validated by the Configuration Service against
+     * the ObjectClassDefinition associated to the Component. For a SelfConfiguringComponent, only the values that
+     * differ from its current configuration are validated.
      * <br>
      * The Configuration Service is compliant with the OSGi MetaType Service so
      * it accepts all attribute types defined in the OSGi Compendium Specifications.
      * <br>
      *
+     * <br>
+     * When strict configuration validation is enabled ({@code kura.configuration.validation=true}, the default), the
+     * update applies either all the configurations or none of them. Every configuration, merged with the current
+     * configuration of its Component, is validated against the ObjectClassDefinition associated to the Component
+     * before any of them is applied; for a SelfConfiguringComponent, only the values that differ from its current
+     * configuration are validated. If a configuration does not pass the validation, or the component is not tracked or
+     * has no registered ObjectClassDefinition, no configuration is applied, no snapshot is taken and a
+     * {@link KuraConfigurationUpdateException} reports the {@code kura.service.pid} of every rejected component. The
+     * reason of each rejection is logged. If a configuration cannot be stored, the configurations already applied by
+     * this call are restored and the component that could not be stored is reported as rejected; if the requested
+     * snapshot cannot be written, they are restored and every requested component is reported. In both cases no
+     * configuration of the request is applied.
+     * <br>
+     * When strict configuration validation is disabled, the configurations that can be stored are applied and the
+     * others are reported with a {@link KuraPartialConfigurationUpdateException}, which names the
+     * {@code kura.service.pid} of every component that was not updated.
+     * <br>
+     * A PID that appears more than once in the list is rejected when strict configuration validation is enabled.
+     * When it is disabled, its configurations are merged, the last value of each property is used and a warning is
+     * logged.
+     * <br>
+     * A configuration whose properties contain {@code service.factoryPid} and whose PID is not tracked creates a new
+     * instance of that factory. A configuration whose PID is not tracked and has no {@code service.factoryPid}, or
+     * that would create a factory instance whose PID already exists, is rejected: a list that contains the
+     * configuration of a component that is not installed, such as a snapshot taken before its bundle was removed, is
+     * rejected as a whole. A factory instance whose factory is not installed yet is accepted and created.
+     * A configuration of a tracked component whose {@code service.factoryPid} differs from the factory of the
+     * component is rejected.
+     *
      * @param configs
      *            The list of ComponentConfiguration whose update is requested.
      * @param takeSnapshot
      *            defines whether or not this configuration update should trigger a snapshot.
+     * @throws KuraConfigurationUpdateException
+     *             if strict validation is enabled and one or more components cannot be updated; no configuration is
+     *             applied
      * @throws KuraException
-     *             if the properties specified do not pass the validation of the ObjectClassDefinition
+     *             if {@code configs}, any entry, its PID or its properties is {@code null}
+     *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more components cannot
+     *             be updated ({@link KuraPartialConfigurationUpdateException})
      *
      * @since 1.0.8
      */
@@ -361,23 +474,51 @@ public interface ConfigurationService {
     public long snapshot() throws KuraException;
 
     /**
-     * Rolls back to the last saved snapshot if available.
+     * Rolls back to the snapshot taken before the latest one, if available.
+     * <br>
+     * Before any configuration is changed, the configurations in the snapshot are validated against the
+     * ObjectClassDefinition of their component; if one of them does not pass the validation, or belongs to a
+     * component that is not tracked and has no {@code service.factoryPid}, such as a component of a bundle that was
+     * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
+     * unchanged. A factory instance whose factory is not installed is restored.
+     * <br>
+     * If the configuration of a component or the new snapshot cannot be stored, the components that were already
+     * rolled back get their previous configuration again, and the rollback is rejected.
+     * <br>
+     * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), these
+     * problems are logged as warnings and the rollback proceeds. If the configuration of a component cannot be stored,
+     * the others are rolled back and a {@link org.eclipse.kura.KuraPartialSuccessException} is thrown.
      *
      * @return the ID of the snapshot it rolled back to
      * @throws KuraException
-     *             if no snapshots are available or
+     *             if fewer than two snapshots are available or if the target snapshot fails validation
+     *             or cannot be stored
      */
     public long rollback() throws KuraException;
 
     /**
      * Rolls back to the specified snapshot id.
+     * <br>
+     * Before any configuration is changed, the configurations in the snapshot are validated against the
+     * ObjectClassDefinition of their component; if one of them does not pass the validation, or belongs to a
+     * component that is not tracked and has no {@code service.factoryPid}, such as a component of a bundle that was
+     * removed after the snapshot was taken, the rollback is rejected and the running configuration is left
+     * unchanged. A factory instance whose factory is not installed is restored.
+     * <br>
+     * If the configuration of a component or the new snapshot cannot be stored, the components that were already
+     * rolled back get their previous configuration again, and the rollback is rejected.
+     * <br>
+     * When strict configuration validation is disabled ({@code kura.configuration.validation=false}), these
+     * problems are logged as warnings and the rollback proceeds. If the configuration of a component cannot be stored,
+     * the others are rolled back and a {@link org.eclipse.kura.KuraPartialSuccessException} is thrown.
      *
      * @param id
      *            ID of the snapshot we need to rollback to
      * @throws KuraException
      *             with code {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_NOT_FOUND} if the snapshot
-     *             does not exist, or {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
-     *             snapshot cannot be read or parsed
+     *             does not exist, {@link org.eclipse.kura.KuraErrorCode#CONFIGURATION_SNAPSHOT_LOADING} if the
+     *             snapshot cannot be read or parsed, or if the target snapshot fails validation
+     *             or cannot be stored
      */
     public void rollback(long id) throws KuraException;
 }

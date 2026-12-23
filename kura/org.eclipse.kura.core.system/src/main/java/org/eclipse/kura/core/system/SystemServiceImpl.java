@@ -41,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.StringJoiner;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import org.apache.commons.io.Charsets;
@@ -83,7 +84,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     private static boolean onCloudbees = false;
 
-    private volatile Properties kuraProperties;
+    private final AtomicReference<Properties> kuraProperties = new AtomicReference<>();
     private ComponentContext componentContext;
 
     private NetworkService networkService;
@@ -253,213 +254,218 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
             }
 
             // build the m_kuraProperties instance with the defaults
-            this.kuraProperties = new Properties(kuraDefaults);
+            final Properties properties = new Properties(kuraDefaults);
+            this.kuraProperties.set(properties);
 
             // take care of the CloudBees environment
             // that is run in the continuous integration.
             if (onCloudbees) {
-                this.kuraProperties.put(KEY_OS_NAME, OS_CLOUDBEES);
+                properties.put(KEY_OS_NAME, OS_CLOUDBEES);
             }
 
             // Put the Net Admin and Web interface availability property so that is available through a get.
-            Boolean hasNetAdmin = Boolean.valueOf(this.kuraProperties.getProperty(KEY_KURA_HAVE_NET_ADMIN, "true"));
-            this.kuraProperties.put(KEY_KURA_HAVE_NET_ADMIN, hasNetAdmin);
+            Boolean hasNetAdmin = Boolean.valueOf(properties.getProperty(KEY_KURA_HAVE_NET_ADMIN, "true"));
+            properties.put(KEY_KURA_HAVE_NET_ADMIN, hasNetAdmin);
             logger.info("Kura has net admin? {}", hasNetAdmin);
-            String webInterfaceEnabled = this.kuraProperties.getProperty(KEY_KURA_HAVE_WEB_INTER, "true");
-            this.kuraProperties.put(KEY_KURA_HAVE_WEB_INTER, webInterfaceEnabled);
+            String webInterfaceEnabled = properties.getProperty(KEY_KURA_HAVE_WEB_INTER, "true");
+            properties.put(KEY_KURA_HAVE_WEB_INTER, webInterfaceEnabled);
             logger.info("Is Kura web interface enabled? {}", webInterfaceEnabled);
-            String kuraVersion = this.kuraProperties.getProperty(KEY_KURA_VERSION, "version-unknown");
-            this.kuraProperties.put(KEY_KURA_VERSION, kuraVersion);
+            String kuraVersion = properties.getProperty(KEY_KURA_VERSION, "version-unknown");
+            properties.put(KEY_KURA_VERSION, kuraVersion);
             logger.info("Kura version? {}", kuraVersion);
 
             if (System.getProperty(KEY_KURA_NAME) != null) {
-                this.kuraProperties.put(KEY_KURA_NAME, System.getProperty(KEY_KURA_NAME));
+                properties.put(KEY_KURA_NAME, System.getProperty(KEY_KURA_NAME));
             }
             if (System.getProperty(KEY_KURA_VERSION) != null) {
-                this.kuraProperties.put(KEY_KURA_VERSION, System.getProperty(KEY_KURA_VERSION));
+                properties.put(KEY_KURA_VERSION, System.getProperty(KEY_KURA_VERSION));
             }
             if (System.getProperty(KEY_DEVICE_NAME) != null) {
-                this.kuraProperties.put(KEY_DEVICE_NAME, System.getProperty(KEY_DEVICE_NAME));
+                properties.put(KEY_DEVICE_NAME, System.getProperty(KEY_DEVICE_NAME));
             }
             if (System.getProperty(KEY_PLATFORM) != null) {
-                this.kuraProperties.put(KEY_PLATFORM, System.getProperty(KEY_PLATFORM));
+                properties.put(KEY_PLATFORM, System.getProperty(KEY_PLATFORM));
             }
             if (System.getProperty(KEY_MODEL_ID) != null) {
-                this.kuraProperties.put(KEY_MODEL_ID, System.getProperty(KEY_MODEL_ID));
+                properties.put(KEY_MODEL_ID, System.getProperty(KEY_MODEL_ID));
             }
             if (System.getProperty(KEY_MODEL_NAME) != null) {
-                this.kuraProperties.put(KEY_MODEL_NAME, System.getProperty(KEY_MODEL_NAME));
+                properties.put(KEY_MODEL_NAME, System.getProperty(KEY_MODEL_NAME));
             }
             if (System.getProperty(KEY_PART_NUMBER) != null) {
-                this.kuraProperties.put(KEY_PART_NUMBER, System.getProperty(KEY_PART_NUMBER));
+                properties.put(KEY_PART_NUMBER, System.getProperty(KEY_PART_NUMBER));
             }
             if (System.getProperty(KEY_SERIAL_NUM) != null) {
-                this.kuraProperties.put(KEY_SERIAL_NUM, System.getProperty(KEY_SERIAL_NUM));
+                properties.put(KEY_SERIAL_NUM, System.getProperty(KEY_SERIAL_NUM));
             }
             if (System.getProperty(KEY_BIOS_VERSION) != null) {
-                this.kuraProperties.put(KEY_BIOS_VERSION, System.getProperty(KEY_BIOS_VERSION));
+                properties.put(KEY_BIOS_VERSION, System.getProperty(KEY_BIOS_VERSION));
             }
             if (System.getProperty(KEY_FIRMWARE_VERSION) != null) {
-                this.kuraProperties.put(KEY_FIRMWARE_VERSION, System.getProperty(KEY_FIRMWARE_VERSION));
+                properties.put(KEY_FIRMWARE_VERSION, System.getProperty(KEY_FIRMWARE_VERSION));
             }
             if (System.getProperty(KEY_PRIMARY_NET_IFACE) != null) {
-                this.kuraProperties.put(KEY_PRIMARY_NET_IFACE, System.getProperty(KEY_PRIMARY_NET_IFACE));
+                properties.put(KEY_PRIMARY_NET_IFACE, System.getProperty(KEY_PRIMARY_NET_IFACE));
             }
             if (System.getProperty(KEY_KURA_HOME_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_HOME_DIR, System.getProperty(KEY_KURA_HOME_DIR));
+                properties.put(KEY_KURA_HOME_DIR, System.getProperty(KEY_KURA_HOME_DIR));
             }
             if (System.getProperty(KEY_KURA_FRAMEWORK_CONFIG_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_FRAMEWORK_CONFIG_DIR,
+                properties.put(KEY_KURA_FRAMEWORK_CONFIG_DIR,
                         System.getProperty(KEY_KURA_FRAMEWORK_CONFIG_DIR));
             }
             if (System.getProperty(KEY_KURA_USER_CONFIG_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_USER_CONFIG_DIR, System.getProperty(KEY_KURA_USER_CONFIG_DIR));
+                properties.put(KEY_KURA_USER_CONFIG_DIR, System.getProperty(KEY_KURA_USER_CONFIG_DIR));
             }
             if (System.getProperty(KEY_KURA_PLUGINS_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_PLUGINS_DIR, System.getProperty(KEY_KURA_PLUGINS_DIR));
+                properties.put(KEY_KURA_PLUGINS_DIR, System.getProperty(KEY_KURA_PLUGINS_DIR));
             }
             if (System.getProperty(KEY_KURA_PACKAGES_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_PACKAGES_DIR, System.getProperty(KEY_KURA_PACKAGES_DIR));
+                properties.put(KEY_KURA_PACKAGES_DIR, System.getProperty(KEY_KURA_PACKAGES_DIR));
             }
             if (System.getProperty(KEY_KURA_DATA_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_DATA_DIR, System.getProperty(KEY_KURA_DATA_DIR));
+                properties.put(KEY_KURA_DATA_DIR, System.getProperty(KEY_KURA_DATA_DIR));
             }
             if (System.getProperty(KEY_KURA_TMP_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_TMP_DIR, System.getProperty(KEY_KURA_TMP_DIR));
+                properties.put(KEY_KURA_TMP_DIR, System.getProperty(KEY_KURA_TMP_DIR));
             }
             if (System.getProperty(KEY_KURA_SNAPSHOTS_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_SNAPSHOTS_DIR, System.getProperty(KEY_KURA_SNAPSHOTS_DIR));
+                properties.put(KEY_KURA_SNAPSHOTS_DIR, System.getProperty(KEY_KURA_SNAPSHOTS_DIR));
             }
             if (System.getProperty(KEY_KURA_SNAPSHOTS_COUNT) != null) {
-                this.kuraProperties.put(KEY_KURA_SNAPSHOTS_COUNT, System.getProperty(KEY_KURA_SNAPSHOTS_COUNT));
+                properties.put(KEY_KURA_SNAPSHOTS_COUNT, System.getProperty(KEY_KURA_SNAPSHOTS_COUNT));
             }
             if (System.getProperty(KEY_KURA_HAVE_NET_ADMIN) != null) {
-                this.kuraProperties.put(KEY_KURA_HAVE_NET_ADMIN, System.getProperty(KEY_KURA_HAVE_NET_ADMIN));
+                properties.put(KEY_KURA_HAVE_NET_ADMIN, System.getProperty(KEY_KURA_HAVE_NET_ADMIN));
             }
             if (System.getProperty(KEY_KURA_HAVE_WEB_INTER) != null) {
-                this.kuraProperties.put(KEY_KURA_HAVE_WEB_INTER, System.getProperty(KEY_KURA_HAVE_WEB_INTER));
+                properties.put(KEY_KURA_HAVE_WEB_INTER, System.getProperty(KEY_KURA_HAVE_WEB_INTER));
             }
             if (System.getProperty(KEY_KURA_STYLE_DIR) != null) {
-                this.kuraProperties.put(KEY_KURA_STYLE_DIR, System.getProperty(KEY_KURA_STYLE_DIR));
+                properties.put(KEY_KURA_STYLE_DIR, System.getProperty(KEY_KURA_STYLE_DIR));
             }
             if (System.getProperty(KEY_KURA_WIFI_TOP_CHANNEL) != null) {
-                this.kuraProperties.put(KEY_KURA_WIFI_TOP_CHANNEL, System.getProperty(KEY_KURA_WIFI_TOP_CHANNEL));
+                properties.put(KEY_KURA_WIFI_TOP_CHANNEL, System.getProperty(KEY_KURA_WIFI_TOP_CHANNEL));
             }
             if (System.getProperty(KEY_KURA_KEY_STORE_PWD) != null) {
-                this.kuraProperties.put(KEY_KURA_KEY_STORE_PWD, System.getProperty(KEY_KURA_KEY_STORE_PWD));
+                properties.put(KEY_KURA_KEY_STORE_PWD, System.getProperty(KEY_KURA_KEY_STORE_PWD));
             }
             if (System.getProperty(KEY_KURA_TRUST_STORE_PWD) != null) {
-                this.kuraProperties.put(KEY_KURA_TRUST_STORE_PWD, System.getProperty(KEY_KURA_TRUST_STORE_PWD));
+                properties.put(KEY_KURA_TRUST_STORE_PWD, System.getProperty(KEY_KURA_TRUST_STORE_PWD));
             }
             if (System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_SIZE) != null) {
-                this.kuraProperties.put(KEY_FILE_COMMAND_ZIP_MAX_SIZE,
+                properties.put(KEY_FILE_COMMAND_ZIP_MAX_SIZE,
                         System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_SIZE));
             }
             if (System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_NUMBER) != null) {
-                this.kuraProperties.put(KEY_FILE_COMMAND_ZIP_MAX_NUMBER,
+                properties.put(KEY_FILE_COMMAND_ZIP_MAX_NUMBER,
                         System.getProperty(KEY_FILE_COMMAND_ZIP_MAX_NUMBER));
             }
             if (System.getProperty(KEY_OS_ARCH) != null) {
-                this.kuraProperties.put(KEY_OS_ARCH, System.getProperty(KEY_OS_ARCH));
+                properties.put(KEY_OS_ARCH, System.getProperty(KEY_OS_ARCH));
             }
             if (System.getProperty(KEY_OS_NAME) != null) {
-                this.kuraProperties.put(KEY_OS_NAME, System.getProperty(KEY_OS_NAME));
+                properties.put(KEY_OS_NAME, System.getProperty(KEY_OS_NAME));
             }
             if (System.getProperty(KEY_OS_VER) != null) {
-                this.kuraProperties.put(KEY_OS_VER, getOsVersion()); // System.getProperty(KEY_OS_VER)
+                properties.put(KEY_OS_VER, getOsVersion()); // System.getProperty(KEY_OS_VER)
             }
             if (System.getProperty(KEY_OS_DISTRO) != null) {
-                this.kuraProperties.put(KEY_OS_DISTRO, System.getProperty(KEY_OS_DISTRO));
+                properties.put(KEY_OS_DISTRO, System.getProperty(KEY_OS_DISTRO));
             }
             if (System.getProperty(KEY_OS_DISTRO_VER) != null) {
-                this.kuraProperties.put(KEY_OS_DISTRO_VER, System.getProperty(KEY_OS_DISTRO_VER));
+                properties.put(KEY_OS_DISTRO_VER, System.getProperty(KEY_OS_DISTRO_VER));
             }
             if (System.getProperty(KEY_JAVA_VERSION) != null) {
-                this.kuraProperties.put(KEY_JAVA_VERSION, System.getProperty(KEY_JAVA_VERSION));
+                properties.put(KEY_JAVA_VERSION, System.getProperty(KEY_JAVA_VERSION));
             }
             if (System.getProperty(KEY_JAVA_VENDOR) != null) {
-                this.kuraProperties.put(KEY_JAVA_VENDOR, System.getProperty(KEY_JAVA_VENDOR));
+                properties.put(KEY_JAVA_VENDOR, System.getProperty(KEY_JAVA_VENDOR));
             }
             if (System.getProperty(KEY_JAVA_VM_NAME) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_NAME, System.getProperty(KEY_JAVA_VM_NAME));
+                properties.put(KEY_JAVA_VM_NAME, System.getProperty(KEY_JAVA_VM_NAME));
             }
             if (System.getProperty(KEY_JAVA_VM_VERSION) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_VERSION, System.getProperty(KEY_JAVA_VM_VERSION));
+                properties.put(KEY_JAVA_VM_VERSION, System.getProperty(KEY_JAVA_VM_VERSION));
             }
             if (System.getProperty(KEY_JAVA_VM_INFO) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_INFO, System.getProperty(KEY_JAVA_VM_INFO));
+                properties.put(KEY_JAVA_VM_INFO, System.getProperty(KEY_JAVA_VM_INFO));
             }
             if (System.getProperty(KEY_JAVA_VM_VENDOR) != null) {
-                this.kuraProperties.put(KEY_JAVA_VM_VENDOR, System.getProperty(KEY_JAVA_VM_VENDOR));
+                properties.put(KEY_JAVA_VM_VENDOR, System.getProperty(KEY_JAVA_VM_VENDOR));
             }
             if (System.getProperty(KEY_JDK_VENDOR_VERSION) != null) {
-                this.kuraProperties.put(KEY_JDK_VENDOR_VERSION, System.getProperty(KEY_JDK_VENDOR_VERSION));
+                properties.put(KEY_JDK_VENDOR_VERSION, System.getProperty(KEY_JDK_VENDOR_VERSION));
             }
             if (System.getProperty(KEY_OSGI_FW_NAME) != null) {
-                this.kuraProperties.put(KEY_OSGI_FW_NAME, System.getProperty(KEY_OSGI_FW_NAME));
+                properties.put(KEY_OSGI_FW_NAME, System.getProperty(KEY_OSGI_FW_NAME));
             }
             if (System.getProperty(KEY_OSGI_FW_VERSION) != null) {
-                this.kuraProperties.put(KEY_OSGI_FW_VERSION, System.getProperty(KEY_OSGI_FW_VERSION));
+                properties.put(KEY_OSGI_FW_VERSION, System.getProperty(KEY_OSGI_FW_VERSION));
             }
             if (System.getProperty(KEY_JAVA_HOME) != null) {
-                this.kuraProperties.put(KEY_JAVA_HOME, System.getProperty(KEY_JAVA_HOME));
+                properties.put(KEY_JAVA_HOME, System.getProperty(KEY_JAVA_HOME));
             }
             if (System.getProperty(KEY_FILE_SEP) != null) {
-                this.kuraProperties.put(KEY_FILE_SEP, System.getProperty(KEY_FILE_SEP));
+                properties.put(KEY_FILE_SEP, System.getProperty(KEY_FILE_SEP));
             }
             if (System.getProperty(CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE) != null) {
-                this.kuraProperties.put(CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE,
+                properties.put(CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE,
                         System.getProperty(CONFIG_CONSOLE_DEVICE_MANAGE_SERVICE_IGNORE));
             }
             if (System.getProperty(DB_URL_PROPNAME) != null) {
-                this.kuraProperties.put(DB_URL_PROPNAME, System.getProperty(DB_URL_PROPNAME));
+                properties.put(DB_URL_PROPNAME, System.getProperty(DB_URL_PROPNAME));
             }
             if (System.getProperty(DB_CACHE_ROWS_PROPNAME) != null) {
-                this.kuraProperties.put(DB_CACHE_ROWS_PROPNAME, System.getProperty(DB_CACHE_ROWS_PROPNAME));
+                properties.put(DB_CACHE_ROWS_PROPNAME, System.getProperty(DB_CACHE_ROWS_PROPNAME));
             }
             if (System.getProperty(DB_LOB_FILE_PROPNAME) != null) {
-                this.kuraProperties.put(DB_LOB_FILE_PROPNAME, System.getProperty(DB_LOB_FILE_PROPNAME));
+                properties.put(DB_LOB_FILE_PROPNAME, System.getProperty(DB_LOB_FILE_PROPNAME));
             }
             if (System.getProperty(DB_DEFRAG_LIMIT_PROPNAME) != null) {
-                this.kuraProperties.put(DB_DEFRAG_LIMIT_PROPNAME, System.getProperty(DB_DEFRAG_LIMIT_PROPNAME));
+                properties.put(DB_DEFRAG_LIMIT_PROPNAME, System.getProperty(DB_DEFRAG_LIMIT_PROPNAME));
             }
             if (System.getProperty(DB_LOG_DATA_PROPNAME) != null) {
-                this.kuraProperties.put(DB_LOG_DATA_PROPNAME, System.getProperty(DB_LOG_DATA_PROPNAME));
+                properties.put(DB_LOG_DATA_PROPNAME, System.getProperty(DB_LOG_DATA_PROPNAME));
             }
             if (System.getProperty(DB_LOG_SIZE_PROPNAME) != null) {
-                this.kuraProperties.put(DB_LOG_SIZE_PROPNAME, System.getProperty(DB_LOG_SIZE_PROPNAME));
+                properties.put(DB_LOG_SIZE_PROPNAME, System.getProperty(DB_LOG_SIZE_PROPNAME));
             }
             if (System.getProperty(DB_NIO_PROPNAME) != null) {
-                this.kuraProperties.put(DB_NIO_PROPNAME, System.getProperty(DB_NIO_PROPNAME));
+                properties.put(DB_NIO_PROPNAME, System.getProperty(DB_NIO_PROPNAME));
             }
             if (System.getProperty(DB_WRITE_DELAY_MILLIES_PROPNAME) != null) {
-                this.kuraProperties.put(DB_WRITE_DELAY_MILLIES_PROPNAME,
+                properties.put(DB_WRITE_DELAY_MILLIES_PROPNAME,
                         System.getProperty(DB_WRITE_DELAY_MILLIES_PROPNAME));
             }
             if (System.getProperty(KEY_CPU_VERSION) != null) {
-                this.kuraProperties.put(KEY_CPU_VERSION, System.getProperty(KEY_CPU_VERSION));
+                properties.put(KEY_CPU_VERSION, System.getProperty(KEY_CPU_VERSION));
             }
             if (System.getProperty(KEY_COMMAND_USER) != null) {
-                this.kuraProperties.put(KEY_COMMAND_USER, System.getProperty(KEY_COMMAND_USER));
+                properties.put(KEY_COMMAND_USER, System.getProperty(KEY_COMMAND_USER));
             }
 
-            this.kuraProperties = new ReadOnlyProperties(kuraDefaults, this.kuraProperties);
+            this.kuraProperties.set(new ReadOnlyProperties(kuraDefaults, properties));
 
-            try {
-                createDirIfNotExists(KEY_KURA_HOME_DIR, getKuraHome());
-                createDirIfNotExists(KEY_KURA_FRAMEWORK_CONFIG_DIR, getKuraFrameworkConfigDirectory());
-                createDirIfNotExists(KEY_KURA_USER_CONFIG_DIR, getKuraUserConfigDirectory());
-                createDirIfNotExists(KEY_KURA_SNAPSHOTS_DIR, getKuraSnapshotsDirectory());
-                createDirIfNotExists(KEY_KURA_TMP_DIR, getKuraTemporaryConfigDirectory());
-            } catch (ComponentException e) {
-                this.kuraProperties = null;
-                throw e;
-            }
+            createRequiredDirectories();
 
             logger.info("Kura version {} is starting", getKuraVersion());
         } catch (IOException e) {
             logger.error("Error loading default properties", e);
             throw new ComponentException("Error loading default properties", e);
+        }
+    }
+
+    private void createRequiredDirectories() {
+        try {
+            createDirIfNotExists(KEY_KURA_HOME_DIR, getKuraHome());
+            createDirIfNotExists(KEY_KURA_FRAMEWORK_CONFIG_DIR, getKuraFrameworkConfigDirectory());
+            createDirIfNotExists(KEY_KURA_USER_CONFIG_DIR, getKuraUserConfigDirectory());
+            createDirIfNotExists(KEY_KURA_SNAPSHOTS_DIR, getKuraSnapshotsDirectory());
+            createDirIfNotExists(KEY_KURA_TMP_DIR, getKuraTemporaryConfigDirectory());
+        } catch (ComponentException e) {
+            this.kuraProperties.set(null);
+            throw e;
         }
     }
 
@@ -501,7 +507,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
 
     protected void deactivate(ComponentContext componentContext) {
         this.componentContext = null;
-        this.kuraProperties = null;
+        this.kuraProperties.set(null);
     }
 
     public void updated(Map<String, Object> properties) {
@@ -529,7 +535,7 @@ public class SystemServiceImpl extends SuperSystemService implements SystemServi
     }
 
     private Properties activeProperties() {
-        final Properties properties = this.kuraProperties;
+        final Properties properties = this.kuraProperties.get();
         if (properties == null) {
             throw new IllegalStateException("SystemService is not active");
         }

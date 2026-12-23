@@ -43,6 +43,4 @@ public interface ConfigurationServiceContext {
     void register(String pid, String servicePid, String factoryPid);
 
     void unregister(String pid);
-
-    void createInstance(String factoryPid, String pid, Map<String, Object> properties) throws KuraException;
 }

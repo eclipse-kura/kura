@@ -27,6 +27,11 @@ public enum ValidationPolicy {
     STRICT {
 
         @Override
+        public boolean isAllOrNothing() {
+            return true;
+        }
+
+        @Override
         public boolean usesDefaultOf(final AD ad) {
             return true;
         }
@@ -68,6 +73,11 @@ public enum ValidationPolicy {
     },
 
     LENIENT {
+
+        @Override
+        public boolean isAllOrNothing() {
+            return false;
+        }
 
         @Override
         public boolean usesDefaultOf(final AD ad) {
@@ -122,6 +132,8 @@ public enum ValidationPolicy {
     public static ValidationPolicy of(final boolean validationEnabled) {
         return validationEnabled ? STRICT : LENIENT;
     }
+
+    public abstract boolean isAllOrNothing();
 
     public abstract boolean usesDefaultOf(AD ad);
 

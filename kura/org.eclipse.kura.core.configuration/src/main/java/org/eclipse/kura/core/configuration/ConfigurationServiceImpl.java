@@ -51,7 +51,7 @@ import org.eclipse.kura.core.configuration.internal.component.ComponentReference
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurableComponentKind;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
-import org.eclipse.kura.core.configuration.internal.component.ConfigurationUndo;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationTransaction;
 import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
 import org.eclipse.kura.core.configuration.internal.component.SelfConfiguringComponentKind;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotRollback;
@@ -127,8 +127,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final ComponentKinds kinds =
             new ComponentKinds(this.registry, this.configurableComponents, this.selfConfiguringComponents);
     private final PropertiesBuilder propertiesBuilder = new PropertiesBuilder(this.context, () -> this.bundleContext);
-    private final ConfigurationUpdateChecker checker =
-            new ConfigurationUpdateChecker(this.context, this.registry, this.catalog, this.kinds);
     private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost(), () -> this.cryptoService);
 
     // ----------------------------------------------------------------
@@ -410,11 +408,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final ConfigurationUpdate update = newUpdate(configs);
 
         try {
-            if (isConfigurationValidationEnabled()) {
-                update.applyAllOrNothing(takeSnapshot);
-            } else {
-                update.applySingleOrSkip(takeSnapshot);
-            }
+            update.applySingle(takeSnapshot);
         } catch (KuraConfigurationUpdateException e) {
             throw getSingleCause(e);
         }
@@ -440,13 +434,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         encryptUpdateInputs(configsToUpdate);
 
         // only encrypted properties are passed to internal methods
-        final ConfigurationUpdate update = newUpdate(configsToUpdate);
-
-        if (isConfigurationValidationEnabled()) {
-            update.applyAllOrNothing(takeSnapshot);
-        } else {
-            update.applyEach(takeSnapshot);
-        }
+        newUpdate(configsToUpdate).applyAll(takeSnapshot);
     }
 
     private void encryptUpdateInputs(final List<ComponentConfiguration> configs) throws KuraException {
@@ -502,81 +490,16 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final NewFactoryInstance request = new NewFactoryInstance(
                 pid, ocd, factoryPid, this.propertiesBuilder.forNewInstance(pid, ocd, encryptedProperties));
 
-        this.checker.checkNewInstance(request);
+        final ValidationPolicy policy = currentValidationPolicy();
+        newChecker(policy).checkNewInstance(request);
 
-        final ConfigurationUndo undo = new ConfigurationUndo(this.context, this.registry, this.configurations);
-        undo.createInstance(factoryPid, pid, request.propertiesToStore());
+        final ConfigurationTransaction transaction = newTransaction();
+        transaction.create(factoryPid, pid, request.propertiesToStore());
 
-        if (takeSnapshot) {
-            takeSnapshotOfNewInstance(pid, undo);
-        }
-    }
-
-    @SuppressWarnings("java:S2139")
-    private void takeSnapshotOfNewInstance(final String pid, final ConfigurationUndo undo) throws KuraException {
-        try {
+        if (takeSnapshot && policy.isAllOrNothing()) {
+            transaction.takeSnapshotOrUndo(this::snapshot, Collections.singleton(pid), "creation of component " + pid);
+        } else if (takeSnapshot) {
             snapshot();
-        } catch (final KuraException e) {
-            if (!isConfigurationValidationEnabled()) {
-                throw e;
-            }
-
-            logger.error("The snapshot with the new component {} could not be written, removing the component", pid, e);
-            undo.undoAll();
-            throw new KuraConfigurationUpdateException(Collections.singleton(pid), e);
-        }
-    }
-
-    void createFactoryInstance(final String factoryPid, final String pid, final Map<String, Object> properties)
-            throws KuraException {
-        try {
-            logger.info("Creating new configuration for factory pid {} and pid {}", factoryPid, pid);
-            String servicePid =
-                    this.configurations.createFactoryConfiguration(factoryPid).getPid();
-
-            logger.info("Updating newly created configuration for pid {}", pid);
-
-            this.registry.trackPasswordProperties(pid, properties);
-
-            storeNewFactoryInstance(servicePid, pid, factoryPid, CollectionsUtil.mapToDictionary(properties));
-
-            registerComponentConfiguration(pid, servicePid, factoryPid);
-
-            this.registry.clearPendingDelete(pid);
-        } catch (IOException e) {
-            throw new KuraException(
-                    KuraErrorCode.CONFIGURATION_ERROR, e, "Cannot create component instance for factory " + factoryPid);
-        }
-    }
-
-    private void storeNewFactoryInstance(
-            final String servicePid,
-            final String pid,
-            final String factoryPid,
-            final Dictionary<String, Object> properties)
-            throws IOException, KuraException {
-        final Configuration config = this.configurations.get(servicePid);
-        boolean stored = false;
-
-        try {
-            config.update(properties);
-            stored = true;
-        } catch (final IllegalArgumentException | IllegalStateException e) {
-            throw new KuraException(
-                    KuraErrorCode.CONFIGURATION_ERROR, e, "Cannot create component instance for factory " + factoryPid);
-        } finally {
-            if (!stored) {
-                this.registry.trackPasswordPropertyNames(pid, Collections.emptySet());
-                deleteFailedFactoryInstance(config, pid);
-            }
-        }
-    }
-
-    private static void deleteFailedFactoryInstance(final Configuration config, final String pid) {
-        try {
-            config.delete();
-        } catch (final IOException | IllegalStateException e) {
-            logger.error("Failed to remove the configuration of component {}", pid, e);
         }
     }
 
@@ -670,13 +593,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         final SnapshotRollback rollback = newRollback(id);
         final boolean takeSnapshot = !this.snapshotStore.isLatest(id);
 
-        rollback.checkSnapshot();
-
-        if (isConfigurationValidationEnabled()) {
-            rollback.applyAllOrNothing(takeSnapshot);
-        } else {
-            rollback.applyEach(takeSnapshot);
-        }
+        rollback.apply(takeSnapshot);
     }
 
     @Override
@@ -974,10 +891,11 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             logger.info("Creating configuration with pid: {} and factory pid: {}", pid, factoryPid);
             try {
                 this.registry.requireNewPid(pid);
-                createFactoryInstance(
-                        factoryPid,
-                        pid,
-                        this.propertiesBuilder.forNewInstance(pid, this.catalog.get(factoryPid), props));
+                newTransaction()
+                        .create(
+                                factoryPid,
+                                pid,
+                                this.propertiesBuilder.forNewInstance(pid, this.catalog.get(factoryPid), props));
             } catch (KuraException e) {
                 logger.warn("Error creating configuration with pid: {} and factory pid: {}", pid, factoryPid, e);
             }
@@ -1153,12 +1071,20 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 loadEncryptedSnapshotFileContent(id).getConfigurations());
     }
 
+    private ConfigurationUpdateChecker newChecker(final ValidationPolicy policy) {
+        return new ConfigurationUpdateChecker(policy, this.registry, this.catalog, this.kinds);
+    }
+
+    private ConfigurationTransaction newTransaction() {
+        return new ConfigurationTransaction(this.context, this.registry, this.configurations);
+    }
+
     private ConfigurationUpdate newUpdate(final List<ComponentConfiguration> requestedConfigurations)
             throws KuraException {
         return new ConfigurationUpdate(
                 this.context,
                 this.propertiesBuilder,
-                this.checker,
+                newChecker(currentValidationPolicy()),
                 this.registry,
                 this.configurations,
                 this.snapshotStore,
@@ -1249,12 +1175,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         @Override
         public void unregister(final String pid) {
             ConfigurationServiceImpl.this.unregisterComponentConfiguration(pid);
-        }
-
-        @Override
-        public void createInstance(final String factoryPid, final String pid, final Map<String, Object> properties)
-                throws KuraException {
-            ConfigurationServiceImpl.this.createFactoryInstance(factoryPid, pid, properties);
         }
     }
 }

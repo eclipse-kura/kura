@@ -20,25 +20,16 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
+import java.util.Optional;
+import java.util.function.Predicate;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.metatype.AD;
 import org.eclipse.kura.configuration.metatype.OCD;
-import org.eclipse.kura.configuration.metatype.Option;
 import org.eclipse.kura.configuration.metatype.Scalar;
 import org.eclipse.kura.core.configuration.util.ComponentUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public final class MetatypeValidator {
-
-    private static final Logger logger = LoggerFactory.getLogger(MetatypeValidator.class);
-    private static final Set<String> REPORTED_INVALID_BOUNDS = ConcurrentHashMap.newKeySet();
-    private static final Set<String> REPORTED_INVALID_OPTIONS = ConcurrentHashMap.newKeySet();
 
     private MetatypeValidator() {}
 
@@ -67,11 +58,8 @@ public final class MetatypeValidator {
             final Object value = properties.get(ad.getId());
 
             if (value != null) {
-                final String violation = findValueViolation(ad, value);
-
-                if (violation != null) {
-                    violations.add(invalidAttribute(ad, value, violation));
-                }
+                findValueViolation(ad, value)
+                        .ifPresent(violation -> violations.add(invalidAttribute(ad, value, violation)));
             }
         }
 
@@ -80,26 +68,19 @@ public final class MetatypeValidator {
 
     private static List<KuraException> findRequiredAttributesSetToNull(
             final OCD ocd, final Map<String, Object> properties) {
-        if (properties == null) {
-            return Collections.emptyList();
-        }
-
-        final List<KuraException> violations = new ArrayList<>();
-
-        for (final AD ad : getAttributeDefinitions(ocd)) {
-            if (ad.isRequired() && properties.containsKey(ad.getId()) && properties.get(ad.getId()) == null) {
-                violations.add(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, ad.getId()));
-            }
-        }
-
-        return violations;
+        return findMissingRequiredAttributes(
+                ocd, id -> properties != null && properties.containsKey(id) && properties.get(id) == null);
     }
 
     static List<KuraException> findRequiredAttributesWithoutValue(final OCD ocd, final Map<String, Object> properties) {
+        return findMissingRequiredAttributes(ocd, id -> properties == null || properties.get(id) == null);
+    }
+
+    private static List<KuraException> findMissingRequiredAttributes(final OCD ocd, final Predicate<String> isMissing) {
         final List<KuraException> violations = new ArrayList<>();
 
         for (final AD ad : getAttributeDefinitions(ocd)) {
-            if (ad.isRequired() && (properties == null || properties.get(ad.getId()) == null)) {
+            if (ad.isRequired() && isMissing.test(ad.getId())) {
                 violations.add(new KuraException(KuraErrorCode.CONFIGURATION_REQUIRED_ATTRIBUTE_MISSING, ad.getId()));
             }
         }
@@ -108,10 +89,10 @@ public final class MetatypeValidator {
     }
 
     static void validateValue(final AD ad, final Object value) throws KuraException {
-        final String violation = findValueViolation(ad, value);
+        final Optional<String> violation = findValueViolation(ad, value);
 
-        if (violation != null) {
-            throw invalidAttribute(ad, value, violation);
+        if (violation.isPresent()) {
+            throw invalidAttribute(ad, value, violation.get());
         }
     }
 
@@ -128,58 +109,54 @@ public final class MetatypeValidator {
         return ocd.getAD();
     }
 
-    private static String findValueViolation(final AD ad, final Object value) {
-        final String containerViolation = findContainerViolation(ad, value);
+    private static Optional<String> findValueViolation(final AD ad, final Object value) {
+        final Optional<String> containerViolation = findContainerViolation(ad, value);
 
-        if (containerViolation != null) {
+        if (containerViolation.isPresent()) {
             return containerViolation;
         }
 
         final List<Object> elements = extractElements(value);
-        final String cardinalityViolation = findCardinalityViolation(ad.getCardinality(), elements.size());
+        final Optional<String> cardinalityViolation = findCardinalityViolation(ad.getCardinality(), elements.size());
 
-        if (cardinalityViolation != null) {
+        if (cardinalityViolation.isPresent()) {
             return cardinalityViolation;
         }
 
         return findElementsViolation(ad, elements);
     }
 
-    private static String findContainerViolation(final AD ad, final Object value) {
+    private static Optional<String> findContainerViolation(final AD ad, final Object value) {
         final int cardinality = ad.getCardinality();
-        final boolean isArray = value.getClass().isArray();
+        final Class<?> valueClass = value.getClass();
+        final boolean isArray = valueClass.isArray();
         final boolean isCollection = value instanceof Collection<?>;
 
         if (cardinality == 0) {
             return isArray || isCollection
-                    ? "a single value is expected, found " + value.getClass().getSimpleName()
-                    : null;
+                    ? Optional.of("a single value is expected, found " + valueClass.getSimpleName())
+                    : Optional.empty();
         }
 
         if (isArray) {
-            return findArrayTypeViolation(ad.getType(), value.getClass().getComponentType());
+            return findArrayTypeViolation(ad.getType(), valueClass.getComponentType());
         }
 
         if (isCollection) {
             return cardinality > 0
-                    ? "an array is expected, found " + value.getClass().getSimpleName()
-                    : null;
+                    ? Optional.of("an array is expected, found " + valueClass.getSimpleName())
+                    : Optional.empty();
         }
 
-        if (!ComponentUtil.isSingleValued(ad)) {
-            return "a multi-valued property is expected, found "
-                    + value.getClass().getSimpleName();
-        }
-
-        return null;
+        return ComponentUtil.isSingleValued(ad)
+                ? Optional.empty()
+                : Optional.of("a multi-valued property is expected, found " + valueClass.getSimpleName());
     }
 
-    private static String findArrayTypeViolation(final Scalar type, final Class<?> componentType) {
-        if (type == null || isMatchingType(type, componentType)) {
-            return null;
-        }
-
-        return "the value is not a valid " + type.value() + " array";
+    private static Optional<String> findArrayTypeViolation(final Scalar type, final Class<?> componentType) {
+        return ScalarType.of(type).accepts(componentType)
+                ? Optional.empty()
+                : Optional.of("the value is not a valid " + type.value() + " array");
     }
 
     private static List<Object> extractElements(final Object value) {
@@ -208,31 +185,23 @@ public final class MetatypeValidator {
         return value instanceof Object[] array ? Arrays.asList(array) : null;
     }
 
-    private static String findElementsViolation(final AD ad, final List<Object> elements) {
+    private static Optional<String> findElementsViolation(final AD ad, final List<Object> elements) {
         final Scalar type = ad.getType();
-        final AttributeRules rules = type == Scalar.PASSWORD ? null : new AttributeRules(ad);
+        final AttributeRules rules = new AttributeRules(ad);
 
         for (final Object element : elements) {
-            final String violation = findElementViolation(type, rules, element);
+            if (!ScalarType.of(type).accepts(element.getClass())) {
+                return Optional.of("the value is not a valid " + type.value());
+            }
 
-            if (violation != null) {
+            final Optional<String> violation = rules.findViolation(element);
+
+            if (violation.isPresent()) {
                 return violation;
             }
         }
 
-        return null;
-    }
-
-    private static String findElementViolation(final Scalar type, final AttributeRules rules, final Object element) {
-        if (type != null && !isMatchingType(type, element.getClass())) {
-            return "the value is not a valid " + type.value();
-        }
-
-        if (rules == null) {
-            return null;
-        }
-
-        return rules.findViolation(element);
+        return Optional.empty();
     }
 
     private static String describe(final AD ad, final Object value) {
@@ -262,284 +231,15 @@ public final class MetatypeValidator {
         return value.getClass().getSimpleName();
     }
 
-    private static String findCardinalityViolation(final int cardinality, final int size) {
+    private static Optional<String> findCardinalityViolation(final int cardinality, final int size) {
         if (cardinality == 0 || cardinality == Integer.MIN_VALUE || cardinality == Integer.MAX_VALUE) {
-            return null;
+            return Optional.empty();
         }
 
         final int maxSize = Math.abs(cardinality);
 
-        if (size > maxSize) {
-            return "at most " + maxSize + " values are allowed, found " + size;
-        }
-
-        return null;
-    }
-
-    private static boolean isMatchingType(final Scalar type, final Class<?> clazz) {
-        if (type == Scalar.PASSWORD) {
-            return Password.class.isAssignableFrom(clazz) || clazz == String.class;
-        }
-
-        final Class<?> expected = getExpectedClass(type);
-        return expected == null || clazz == expected;
-    }
-
-    private static Class<?> getExpectedClass(final Scalar type) {
-        if (type == null) {
-            return null;
-        }
-
-        switch (type) {
-            case STRING:
-                return String.class;
-            case BOOLEAN:
-                return Boolean.class;
-            case BYTE:
-                return Byte.class;
-            case SHORT:
-                return Short.class;
-            case INTEGER:
-                return Integer.class;
-            case LONG:
-                return Long.class;
-            case FLOAT:
-                return Float.class;
-            case DOUBLE:
-                return Double.class;
-            case CHAR:
-                return Character.class;
-            default:
-                return null;
-        }
-    }
-
-    private static final class AttributeRules {
-
-        private final AD ad;
-        private final Function<String, Object> parser;
-        private final Object min;
-        private final Object max;
-        private final List<Object> optionValues = new ArrayList<>();
-
-        AttributeRules(final AD ad) {
-            this.ad = ad;
-            this.parser = getParser(ad.getType());
-
-            final Function<String, Object> boundParser =
-                    ad.getType() == Scalar.STRING ? Integer::valueOf : getRangeParser(ad.getType());
-
-            this.min = parseBound("min", ad.getMin(), boundParser);
-            this.max = parseBound("max", ad.getMax(), boundParser);
-
-            final List<Option> options = ad.getOption();
-
-            if (options != null) {
-                for (final Option option : options) {
-                    this.optionValues.add(parseOption(option));
-                }
-            }
-        }
-
-        String findViolation(final Object value) {
-            if (!isAmongTheOptions(value)) {
-                return "the value is not one of the allowed options";
-            }
-
-            if (this.ad.getType() == Scalar.STRING) {
-                return findLengthViolation((String) value);
-            }
-
-            return findRangeViolation(value);
-        }
-
-        private boolean isAmongTheOptions(final Object value) {
-            if (this.optionValues.isEmpty()) {
-                return true;
-            }
-
-            for (final Object optionValue : this.optionValues) {
-                if (optionValue != null && isSameValue(value, optionValue)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private String findLengthViolation(final String token) {
-            if (this.min != null && token.length() < (Integer) this.min) {
-                return "the value is shorter than the minimum length " + this.min;
-            }
-
-            if (this.max != null && token.length() > (Integer) this.max) {
-                return "the value is longer than the maximum length " + this.max;
-            }
-
-            return null;
-        }
-
-        private String findRangeViolation(final Object value) {
-            if (this.min == null && this.max == null) {
-                return null;
-            }
-
-            if (!isComparable(value)) {
-                return null;
-            }
-
-            if (isNaN(value)) {
-                return "the value is not a number";
-            }
-
-            if (this.min != null && compare(value, this.min) < 0) {
-                return "the value is lower than the minimum " + this.ad.getMin();
-            }
-
-            if (this.max != null && compare(value, this.max) > 0) {
-                return "the value is greater than the maximum " + this.ad.getMax();
-            }
-
-            return null;
-        }
-
-        private Object parseOption(final Option option) {
-            if (option == null || option.getValue() == null) {
-                return null;
-            }
-
-            if (this.parser == null) {
-                return option.getValue();
-            }
-
-            try {
-                return this.parser.apply(option.getValue());
-            } catch (final IllegalArgumentException e) {
-                if (REPORTED_INVALID_OPTIONS.add(this.ad.getId() + "/" + option.getValue() + "/" + this.ad.getType())) {
-                    logger.error(
-                            "Ignoring the option '{}' of attribute {}: it is not valid for type {}",
-                            option.getValue(),
-                            this.ad.getId(),
-                            this.ad.getType());
-                }
-                return null;
-            }
-        }
-
-        private Object parseBound(
-                final String boundName, final String bound, final Function<String, Object> boundParser) {
-            if (bound == null || bound.isEmpty() || boundParser == null) {
-                return null;
-            }
-
-            try {
-                final Object parsed = boundParser.apply(bound);
-
-                if (isNaN(parsed)) {
-                    throw new IllegalArgumentException(bound);
-                }
-
-                return parsed;
-            } catch (final IllegalArgumentException e) {
-                if (REPORTED_INVALID_BOUNDS.add(
-                        this.ad.getId() + "/" + boundName + "/" + bound + "/" + this.ad.getType())) {
-                    logger.error(
-                            "Ignoring the {} bound '{}' of attribute {}: it is not valid for type {}",
-                            boundName,
-                            bound,
-                            this.ad.getId(),
-                            this.ad.getType());
-                }
-                return null;
-            }
-        }
-
-        private static Function<String, Object> getParser(final Scalar type) {
-            if (type == Scalar.BOOLEAN) {
-                return AttributeRules::parseBoolean;
-            }
-
-            return getRangeParser(type);
-        }
-
-        private static Function<String, Object> getRangeParser(final Scalar type) {
-            if (type == null) {
-                return null;
-            }
-
-            switch (type) {
-                case CHAR:
-                    return AttributeRules::parseChar;
-                case BYTE:
-                    return Byte::valueOf;
-                case SHORT:
-                    return Short::valueOf;
-                case INTEGER:
-                    return Integer::valueOf;
-                case LONG:
-                    return Long::valueOf;
-                case FLOAT:
-                    return Float::valueOf;
-                case DOUBLE:
-                    return Double::valueOf;
-                default:
-                    return null;
-            }
-        }
-
-        private static Object parseBoolean(final String token) {
-            if ("true".equalsIgnoreCase(token) || "false".equalsIgnoreCase(token)) {
-                return Boolean.valueOf(token);
-            }
-
-            throw new IllegalArgumentException(token);
-        }
-
-        private static Object parseChar(final String token) {
-            if (token.length() != 1) {
-                throw new IllegalArgumentException(token);
-            }
-
-            return token.charAt(0);
-        }
-
-        private static boolean isComparable(final Object value) {
-            return value instanceof Number || value instanceof Character;
-        }
-
-        private static boolean isFloatingPoint(final Object value) {
-            return value instanceof Float || value instanceof Double;
-        }
-
-        private static boolean isNaN(final Object value) {
-            return isFloatingPoint(value) && Double.isNaN(((Number) value).doubleValue());
-        }
-
-        private static boolean isSameValue(final Object value, final Object other) {
-            if (isComparable(value) && isComparable(other)) {
-                return !isNaN(value) && !isNaN(other) && compare(value, other) == 0;
-            }
-
-            return value.equals(other);
-        }
-
-        private static int compare(final Object value, final Object other) {
-            if (value instanceof Character character) {
-                return Character.compare(character, (Character) other);
-            }
-
-            if (isFloatingPoint(value)) {
-                final double first = ((Number) value).doubleValue();
-                final double second = ((Number) other).doubleValue();
-
-                if (first < second) {
-                    return -1;
-                }
-
-                return first > second ? 1 : 0;
-            }
-
-            return Long.compare(((Number) value).longValue(), ((Number) other).longValue());
-        }
+        return size > maxSize
+                ? Optional.of("at most " + maxSize + " values are allowed, found " + size)
+                : Optional.empty();
     }
 }

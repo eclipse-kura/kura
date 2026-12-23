@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -32,19 +31,16 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraPartialSuccessException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
-import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
-import org.eclipse.kura.core.configuration.internal.component.ConfigurationUndo;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationTransaction;
 import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
 import org.eclipse.kura.core.configuration.internal.validation.MetatypeValidator;
 import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
-import org.eclipse.kura.core.configuration.util.CollectionsUtil;
-import org.osgi.framework.Constants;
 import org.osgi.service.cm.Configuration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +53,9 @@ public final class SnapshotRollback {
         void onFailure(String pid, Exception failure) throws KuraException;
     }
 
+    private record ComponentRollback(
+            String pid, String factoryPid, OCD definition, Map<String, Object> propertiesToStore) {}
+
     private static final Logger logger = LoggerFactory.getLogger(SnapshotRollback.class);
 
     private final ConfigurationServiceContext service;
@@ -66,11 +65,11 @@ public final class SnapshotRollback {
     private final ComponentKinds kinds;
     private final SnapshotStore snapshotStore;
     private final ValidationPolicy policy;
-    private final ConfigurationUndo undo;
+    private final ConfigurationTransaction transaction;
     private final Map<String, ComponentConfiguration> snapshotConfigurations = new LinkedHashMap<>();
     private final Set<String> repeatedPids = new HashSet<>();
     private final Map<String, Optional<ComponentConfiguration>> selfConfigurations = new HashMap<>();
-    private final Map<String, Map<String, Object>> propertiesToWrite = new LinkedHashMap<>();
+    private final Map<String, ComponentRollback> rollbacks = new LinkedHashMap<>();
 
     public SnapshotRollback(
             final ConfigurationServiceContext service,
@@ -87,11 +86,17 @@ public final class SnapshotRollback {
         this.kinds = kinds;
         this.snapshotStore = snapshotStore;
         this.policy = service.validationPolicy();
-        this.undo = new ConfigurationUndo(service, registry, configurations);
+        this.transaction = new ConfigurationTransaction(service, registry, configurations);
 
         for (final ComponentConfiguration config : snapshotConfigurations) {
             if (this.snapshotConfigurations.put(config.getPid(), config) != null) {
                 this.repeatedPids.add(config.getPid());
+            }
+        }
+
+        for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
+            if (config.getConfigurationProperties() != null) {
+                this.rollbacks.put(config.getPid(), newRollback(config));
             }
         }
     }
@@ -99,19 +104,11 @@ public final class SnapshotRollback {
     public void checkSnapshot() throws KuraException {
         final Map<String, KuraException> violations = new LinkedHashMap<>();
 
-        for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
-            if (config.getConfigurationProperties() == null) {
-                continue;
-            }
-
+        for (final ComponentRollback rollback : this.rollbacks.values()) {
             try {
-                if (this.repeatedPids.contains(config.getPid())) {
-                    this.policy.checkRepeatedComponent(config.getPid());
-                }
-
-                checkSnapshotConfiguration(config.getPid(), config.getConfigurationProperties());
+                check(rollback);
             } catch (final KuraException e) {
-                violations.put(config.getPid(), e);
+                violations.put(rollback.pid(), e);
             }
         }
 
@@ -120,17 +117,30 @@ public final class SnapshotRollback {
         }
     }
 
-    public void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
+    public void apply(final boolean takeSnapshot) throws KuraException {
+        checkSnapshot();
+
+        if (this.policy.isAllOrNothing()) {
+            applyAllOrNothing(takeSnapshot);
+        } else {
+            applyEach(takeSnapshot);
+        }
+    }
+
+    private void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
         apply(this::undoAndReject);
 
         if (takeSnapshot) {
-            takeSnapshotOrUndo();
+            this.transaction.takeSnapshotOrUndo(
+                    () -> this.snapshotStore.create(snapshotContent()),
+                    this.snapshotConfigurations.keySet(),
+                    "rollback");
         }
 
         this.registry.clearPendingDeletes();
     }
 
-    public void applyEach(final boolean takeSnapshot) throws KuraException {
+    private void applyEach(final boolean takeSnapshot) throws KuraException {
         final List<Throwable> failures = new ArrayList<>();
 
         apply((pid, failure) -> failures.add(failure));
@@ -155,57 +165,58 @@ public final class SnapshotRollback {
 
     private void undoAndReject(final String pid, final Exception failure) throws KuraException {
         logger.error("Component {} could not be rolled back, restoring the components already rolled back", pid);
-        this.undo.undoAll();
+        this.transaction.undoAll();
         throw ValidationPolicy.newUpdateRejection(
                 Collections.singletonMap(pid, new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, failure, pid)));
-    }
-
-    @SuppressWarnings("java:S2139")
-    private void takeSnapshotOrUndo() throws KuraException {
-        try {
-            this.snapshotStore.create(snapshotContent());
-        } catch (final KuraException e) {
-            logger.error("The snapshot of the rollback could not be written, restoring the components", e);
-            this.undo.undoAll();
-            logger.error("Rollback rejected, nothing applied: the snapshot could not be written");
-            throw new KuraConfigurationUpdateException(this.snapshotConfigurations.keySet(), e);
-        }
     }
 
     private Collection<ComponentConfiguration> snapshotContent() {
         final List<ComponentConfiguration> result = new ArrayList<>();
 
         for (final ComponentConfiguration config : this.snapshotConfigurations.values()) {
-            final Map<String, Object> properties = this.propertiesToWrite.get(config.getPid());
+            final ComponentRollback rollback = this.rollbacks.get(config.getPid());
 
-            result.add(properties == null ? config : new ComponentConfigurationImpl(config.getPid(), null, properties));
+            result.add(
+                    rollback == null
+                            ? config
+                            : new ComponentConfigurationImpl(config.getPid(), null, rollback.propertiesToStore()));
         }
 
         return result;
     }
 
-    private void checkSnapshotConfiguration(final String pid, final Map<String, Object> properties)
-            throws KuraException {
+    private ComponentRollback newRollback(final ComponentConfiguration config) {
+        final String pid = config.getPid();
+        final Map<String, Object> properties = config.getConfigurationProperties();
         final String factoryPid = ConfigurationAdminGateway.getFactoryPid(properties);
-        final OCD ocd = factoryPid != null ? this.service.factoryDefinitionOf(factoryPid) : getRegisteredOCD(pid);
-        final Map<String, Object> result = this.propertiesBuilder.forRollback(pid, ocd, properties);
+        final OCD definition =
+                factoryPid != null ? this.service.factoryDefinitionOf(factoryPid) : getRegisteredOCD(pid);
 
-        this.propertiesToWrite.put(pid, result);
+        return new ComponentRollback(
+                pid, factoryPid, definition, this.propertiesBuilder.forRollback(pid, definition, properties));
+    }
 
-        if (factoryPid == null && !this.registry.isTracked(pid)) {
+    private void check(final ComponentRollback rollback) throws KuraException {
+        final String pid = rollback.pid();
+
+        if (this.repeatedPids.contains(pid)) {
+            this.policy.checkRepeatedComponent(pid);
+        }
+
+        if (rollback.factoryPid() == null && !this.registry.isTracked(pid)) {
             this.policy.checkUntrackedComponent(pid);
             return;
         }
 
-        if (ocd == null && factoryPid == null && this.registry.isSelfConfiguring(pid)) {
+        if (rollback.definition() == null && rollback.factoryPid() == null && this.registry.isSelfConfiguring(pid)) {
             this.policy.checkComponentWithoutDefinition(pid);
             return;
         }
 
         final Map<String, Object> checkedProperties =
-                this.kinds.of(pid).propertiesToValidate(() -> getSelfConfiguration(pid), result);
+                this.kinds.of(pid).propertiesToValidate(() -> getSelfConfiguration(pid), rollback.propertiesToStore());
 
-        this.policy.checkValues(pid, MetatypeValidator.findValueViolations(ocd, checkedProperties));
+        this.policy.checkValues(pid, MetatypeValidator.findValueViolations(rollback.definition(), checkedProperties));
     }
 
     private void deleteFactoryInstancesNotInSnapshot(
@@ -225,10 +236,8 @@ public final class SnapshotRollback {
 
             try {
                 logger.info("Deleting factory configuration for component with pid {}...", pid);
-                this.undo.beforeDelete(pid, configuration);
-                configuration.delete();
+                this.transaction.delete(pid, configuration);
                 iterator.remove();
-                this.service.unregister(pid);
             } catch (final IOException | IllegalStateException e) {
                 logger.warn("Failed to delete configuration {}", pid, e);
                 failureHandler.onFailure(pid, e);
@@ -273,12 +282,12 @@ public final class SnapshotRollback {
     private void applySnapshotConfigurations(
             final Map<String, Configuration> storedConfigurations, final FailureHandler failureHandler)
             throws KuraException {
-        for (final Entry<String, Map<String, Object>> entry : this.propertiesToWrite.entrySet()) {
-            final String pid = entry.getKey();
+        for (final ComponentRollback rollback : this.rollbacks.values()) {
+            final String pid = rollback.pid();
 
             try {
                 logger.info("Processing configuration rollback for component with pid {}...", pid);
-                rollbackConfiguration(pid, entry.getValue(), storedConfigurations.get(pid));
+                rollbackConfiguration(pid, rollback.propertiesToStore(), storedConfigurations.get(pid));
             } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
                 logger.warn("Failed to rollback configuration for pid {}", pid, e);
                 failureHandler.onFailure(pid, e);
@@ -302,35 +311,11 @@ public final class SnapshotRollback {
             target = this.configurations.getBoundToCaller(pid);
         }
 
-        final Dictionary<String, Object> previousProperties = target.getProperties();
+        final boolean updated = this.transaction.updateIfChanged(pid, target, result);
 
-        this.undo.beforeUpdate(pid, target.getPid(), previousProperties);
-        this.registry.trackPasswordProperties(pid, result);
-
-        if (isStored(result, previousProperties)) {
-            logger.info("No need to update configuration for pid {}", pid);
-            return;
-        }
-
-        logger.info("Updating configuration for pid {}", pid);
-        target.update(CollectionsUtil.mapToDictionary(result));
-
-        if (factoryPid != null) {
+        if (updated && factoryPid != null) {
             this.service.register(pid, target.getPid(), factoryPid);
         }
-    }
-
-    private static boolean isStored(
-            final Map<String, Object> properties, final Dictionary<String, Object> storedProperties) {
-        if (storedProperties == null) {
-            return false;
-        }
-
-        final Map<String, Object> stored = CollectionsUtil.dictionaryToMap(storedProperties, null);
-        stored.remove(Constants.SERVICE_PID);
-
-        return CollectionsUtil.equals(
-                CollectionsUtil.mapToDictionary(properties), CollectionsUtil.mapToDictionary(stored));
     }
 
     private OCD getRegisteredOCD(final String pid) {

@@ -314,7 +314,7 @@ public class CryptoServiceImpl implements CryptoService {
         try (FileInputStream fis = new FileInputStream(this.keystorePasswordPath)) {
             props.load(fis);
         } catch (IOException e) {
-            // Not loading from an existing file
+            logger.debug("No existing keystore password file {}", this.keystorePasswordPath);
         }
         char[] encryptedPassword = encryptAes(password);
         props.put(keyStorePath, new String(encryptedPassword));

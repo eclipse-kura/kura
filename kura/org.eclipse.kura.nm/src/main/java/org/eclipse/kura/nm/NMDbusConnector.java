@@ -624,7 +624,7 @@ public class NMDbusConnector {
                 Map<String, Map<String, Variant<?>>> secrets = connection.GetSecrets(settingKey);
                 allSettings.put(settingKey, secrets.get(settingKey));
             } catch (DBusExecutionException e) {
-                // Ignore exception, it means that there are no secrets for this setting, which is fine
+                logger.debug("No secrets for setting {}", settingKey);
             }
         }
 

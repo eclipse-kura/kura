@@ -16,7 +16,7 @@ package org.eclipse.kura.core.configuration.internal.update;
 import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
-import org.eclipse.kura.core.configuration.internal.component.ConfigurationUndo;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationTransaction;
 import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotStore;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
@@ -42,7 +42,6 @@ import org.eclipse.kura.configuration.KuraPartialConfigurationUpdateException;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.internal.update.ConfigurationUpdateRequest.ComponentUpdate;
 import org.eclipse.kura.core.configuration.internal.update.ConfigurationUpdateRequest.NewFactoryInstance;
-import org.eclipse.kura.core.configuration.util.CollectionsUtil;
 import org.eclipse.kura.core.configuration.util.ComponentUtil;
 import org.osgi.service.cm.Configuration;
 import org.slf4j.Logger;
@@ -56,15 +55,15 @@ public final class ConfigurationUpdate {
     private final PropertiesBuilder propertiesBuilder;
     private final ConfigurationUpdateChecker checker;
     private final ComponentRegistry registry;
-    private final ConfigurationAdminGateway configurations;
     private final SnapshotStore snapshotStore;
+    private final ValidationPolicy policy;
+    private final ConfigurationTransaction transaction;
 
     private final List<ComponentConfiguration> requestedConfigurations;
     private final List<ComponentConfiguration> currentConfigurations;
     private final Map<String, ComponentConfiguration> previousConfigurations;
     private final Map<String, ComponentConfiguration> snapshotConfigurations = new LinkedHashMap<>();
     private final Set<String> repeatedPids = new HashSet<>();
-    private final ConfigurationUndo undo;
 
     public ConfigurationUpdate(
             final ConfigurationServiceContext service,
@@ -79,9 +78,9 @@ public final class ConfigurationUpdate {
         this.propertiesBuilder = propertiesBuilder;
         this.checker = checker;
         this.registry = registry;
-        this.configurations = configurations;
         this.snapshotStore = snapshotStore;
-        this.undo = new ConfigurationUndo(service, registry, configurations);
+        this.policy = checker.policy();
+        this.transaction = new ConfigurationTransaction(service, registry, configurations);
 
         this.requestedConfigurations = mergeRepeatedComponents(requestedConfigurations);
         this.currentConfigurations = this.service.currentConfigurations();
@@ -92,8 +91,24 @@ public final class ConfigurationUpdate {
         validate(buildRequests());
     }
 
+    public void applySingle(final boolean takeSnapshot) throws KuraException {
+        if (this.policy.isAllOrNothing()) {
+            applyAllOrNothing(takeSnapshot);
+        } else {
+            applySingleOrSkip(takeSnapshot);
+        }
+    }
+
+    public void applyAll(final boolean takeSnapshot) throws KuraException {
+        if (this.policy.isAllOrNothing()) {
+            applyAllOrNothing(takeSnapshot);
+        } else {
+            applyEach(takeSnapshot);
+        }
+    }
+
     @SuppressWarnings("java:S2139")
-    public void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
+    private void applyAllOrNothing(final boolean takeSnapshot) throws KuraException {
         final List<ConfigurationUpdateRequest> updates = buildRequests();
 
         validate(updates);
@@ -110,7 +125,7 @@ public final class ConfigurationUpdate {
                         "Configuration of component {} could not be stored, restoring the components already updated: {}",
                         update.pid(),
                         e.getMessage());
-                this.undo.undoAll();
+                this.transaction.undoAll();
                 throw ValidationPolicy.newUpdateRejection(Collections.singletonMap(update.pid(), e));
             }
         }
@@ -120,7 +135,7 @@ public final class ConfigurationUpdate {
         }
     }
 
-    public void applySingleOrSkip(final boolean takeSnapshot) throws KuraException {
+    private void applySingleOrSkip(final boolean takeSnapshot) throws KuraException {
         if (takeSnapshot) {
             prepareSnapshotContent();
         }
@@ -140,7 +155,7 @@ public final class ConfigurationUpdate {
         }
     }
 
-    public void applyEach(final boolean takeSnapshot) throws KuraException {
+    private void applyEach(final boolean takeSnapshot) throws KuraException {
         final List<String> failedPids = new ArrayList<>();
         final List<Throwable> failures = new ArrayList<>();
 
@@ -150,14 +165,14 @@ public final class ConfigurationUpdate {
 
         for (final ComponentConfiguration requested : this.requestedConfigurations) {
             final ConfigurationUpdateRequest update = newRequest(requested);
-            final int appliedActions = this.undo.size();
+            final int appliedActions = this.transaction.size();
 
             try {
                 check(update);
                 apply(update);
             } catch (final KuraException e) {
                 logger.warn("Error during updateConfigurations for component {}", update.pid(), e);
-                this.undo.undoDownTo(appliedActions);
+                this.transaction.undoDownTo(appliedActions);
                 failedPids.add(update.pid());
                 failures.add(e);
             }
@@ -196,7 +211,7 @@ public final class ConfigurationUpdate {
 
     private void check(final ConfigurationUpdateRequest update) throws KuraException {
         if (this.repeatedPids.contains(update.pid())) {
-            this.service.validationPolicy().checkRepeatedComponent(update.pid());
+            this.policy.checkRepeatedComponent(update.pid());
         }
 
         this.checker.check(update);
@@ -221,7 +236,7 @@ public final class ConfigurationUpdate {
             this.checker.check(update);
             apply(update);
         } catch (final KuraException e) {
-            this.undo.undoAll();
+            this.transaction.undoAll();
 
             if (update instanceof ComponentUpdate) {
                 throw new KuraPartialConfigurationUpdateException("updateConfigurations",
@@ -312,20 +327,12 @@ public final class ConfigurationUpdate {
         }
     }
 
-    @SuppressWarnings("java:S2139")
     private void takeSnapshotOrUndo() throws KuraException {
-        try {
-            this.snapshotStore.create(this.snapshotConfigurations.values());
-        } catch (final KuraException e) {
-            logger.error("The snapshot of the configuration update could not be written, restoring the components", e);
-            this.undo.undoAll();
+        final Set<String> pids = new LinkedHashSet<>();
+        this.requestedConfigurations.forEach(requested -> pids.add(requested.getPid()));
 
-            final Set<String> pids = new LinkedHashSet<>();
-            this.requestedConfigurations.forEach(requested -> pids.add(requested.getPid()));
-
-            logger.error("Configuration update rejected, nothing applied: the snapshot could not be written");
-            throw new KuraConfigurationUpdateException(pids, e);
-        }
+        this.transaction.takeSnapshotOrUndo(
+                () -> this.snapshotStore.create(this.snapshotConfigurations.values()), pids, "configuration update");
     }
 
     private void apply(final ConfigurationUpdateRequest update) throws KuraException {
@@ -343,11 +350,7 @@ public final class ConfigurationUpdate {
         final String pid = update.pid();
 
         try {
-            final Configuration config = this.configurations.ofComponent(pid);
-
-            this.undo.beforeUpdate(pid, config.getPid(), config.getProperties());
-            this.registry.trackPasswordProperties(pid, update.propertiesToStore());
-            config.update(CollectionsUtil.mapToDictionary(update.propertiesToStore()));
+            this.transaction.update(pid, update.propertiesToStore());
             logger.info("Updating Configuration of ConfigurableComponent {} ... Done.", pid);
         } catch (final IOException | IllegalArgumentException | IllegalStateException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_UPDATE, e, pid);
@@ -359,6 +362,6 @@ public final class ConfigurationUpdate {
 
         this.registry.requireNewPid(pid);
         logger.info("Creating configuration with pid: {} and factory pid: {}", pid, update.factoryPid());
-        this.undo.createInstance(update.factoryPid(), pid, update.propertiesToStore());
+        this.transaction.create(update.factoryPid(), pid, update.propertiesToStore());
     }
 }

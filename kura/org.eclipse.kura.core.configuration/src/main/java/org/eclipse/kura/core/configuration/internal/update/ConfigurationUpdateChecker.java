@@ -18,7 +18,6 @@ import org.eclipse.kura.core.configuration.internal.validation.ValidationPolicy;
 import org.eclipse.kura.core.configuration.internal.validation.MetatypeCatalog;
 import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
 import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
-import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
 
 import java.util.Map;
 import java.util.Optional;
@@ -35,17 +34,21 @@ public final class ConfigurationUpdateChecker {
 
     private static final Logger logger = LoggerFactory.getLogger(ConfigurationUpdateChecker.class);
 
-    private final ConfigurationServiceContext service;
+    private final ValidationPolicy policy;
     private final ComponentRegistry registry;
     private final MetatypeCatalog catalog;
     private final ComponentKinds kinds;
 
-    public ConfigurationUpdateChecker(final ConfigurationServiceContext service, final ComponentRegistry registry,
+    public ConfigurationUpdateChecker(final ValidationPolicy policy, final ComponentRegistry registry,
             final MetatypeCatalog catalog, final ComponentKinds kinds) {
-        this.service = service;
+        this.policy = policy;
         this.registry = registry;
         this.catalog = catalog;
         this.kinds = kinds;
+    }
+
+    ValidationPolicy policy() {
+        return this.policy;
     }
 
     Optional<String> findUnavailability(final ConfigurationUpdateRequest request) {
@@ -78,11 +81,10 @@ public final class ConfigurationUpdateChecker {
         final OCD ocd = request.definition();
 
         this.registry.requireNewPid(request.pid());
-        this.service.validationPolicy()
-                .checkValues(
-                        request.pid(),
-                        MetatypeValidator.findNewInstanceViolations(
-                                ocd, this.catalog.completeWithDefaults(ocd, request.propertiesToStore())));
+        this.policy.checkValues(
+                request.pid(),
+                MetatypeValidator.findNewInstanceViolations(
+                        ocd, this.catalog.completeWithDefaults(ocd, request.propertiesToStore())));
     }
 
     private void checkComponentUpdate(final ComponentUpdate request) throws KuraException {
@@ -92,8 +94,7 @@ public final class ConfigurationUpdateChecker {
 
         final Map<String, Object> checkedProperties =
                 this.kinds.of(pid).propertiesToValidate(request::currentConfiguration, request.propertiesToStore());
-        this.service.validationPolicy()
-                .checkValues(pid, MetatypeValidator.findUpdateViolations(request.definition(), checkedProperties));
+        this.policy.checkValues(pid, MetatypeValidator.findUpdateViolations(request.definition(), checkedProperties));
     }
 
     private void checkFactoryPidUnchanged(final String pid, final String requestedFactoryPid) throws KuraException {

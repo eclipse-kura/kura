@@ -102,19 +102,29 @@ public abstract class TelitModem {
 
     public void reset() {
         int offOnDelay = 1000;
+        boolean interrupted = false;
 
-        while (true) {
-            sleep(5000);
-            try {
-                turnOff();
+        try {
+            while (true) {
+                sleep(5000);
+                // clear the interrupt status, so that the next sleeps are not skipped, it is restored on exit
+                interrupted |= Thread.interrupted();
+                try {
+                    turnOff();
 
-                this.gpsEnabled = false;
-                sleep(offOnDelay);
-                turnOn();
-                logger.info("reset() :: modem reset successful");
-                break;
-            } catch (Exception e) {
-                logger.error("Failed to reset the modem", e);
+                    this.gpsEnabled = false;
+                    sleep(offOnDelay);
+                    interrupted |= Thread.interrupted();
+                    turnOn();
+                    logger.info("reset() :: modem reset successful");
+                    break;
+                } catch (Exception e) {
+                    logger.error("Failed to reset the modem", e);
+                }
+            }
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
             }
         }
     }

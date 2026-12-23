@@ -16,6 +16,7 @@ package org.eclipse.kura.core.configuration;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -23,15 +24,11 @@ import static org.mockito.Mockito.when;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.eclipse.kura.KuraErrorCode;
@@ -61,8 +58,6 @@ public class PlainSnapshotMigrationTest {
     private ConfigurationServiceImpl configurationService;
     private Object result;
     private Optional<Throwable> failure = Optional.empty();
-    private final List<Long> loadedSnapshotIds = new ArrayList<>();
-    private final Map<Long, KuraException> loadingFailures = new HashMap<>();
 
     @Test
     public void plaintextFirstBootSnapshotIsEncryptedAndLoaded() throws Exception {
@@ -88,29 +83,56 @@ public class PlainSnapshotMigrationTest {
     }
 
     @Test
-    public void unreadableLatestSnapshotSkipsMigration() {
-        givenStoredSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
-        givenSnapshotIsUnreadable(OLDER_SNAPSHOT_ID);
-        givenSnapshotIsUnreadable(LATEST_SNAPSHOT_ID);
+    public void allPlaintextSnapshotsAreEncrypted() throws Exception {
+        givenConfigurationServiceWithFakeCryptoAndRealXml();
+        givenPlaintextSnapshot(OLDER_SNAPSHOT_ID, "older");
+        givenPlaintextSnapshot(LATEST_SNAPSHOT_ID, "latest");
 
         whenLatestSnapshotConfigurationsAreLoaded();
 
         thenNoFailureIsReported();
-        thenNoConfigurationsAreLoaded();
-        thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID);
+        thenLoadedPropertyValueIs("latest");
+        thenSnapshotIsNoLongerPlaintext(OLDER_SNAPSHOT_ID);
+        thenSnapshotIsNoLongerPlaintext(LATEST_SNAPSHOT_ID);
     }
 
     @Test
-    public void unreadableOlderSnapshotCountsAsEncrypted() {
-        givenStoredSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
-        givenSnapshotIsUnreadable(OLDER_SNAPSHOT_ID);
-        givenSnapshotCannotBeDecrypted(LATEST_SNAPSHOT_ID);
+    public void unreadableLatestSnapshotSkipsMigration() throws Exception {
+        givenConfigurationServiceWithFakeCryptoAndRealXml();
+        givenPlaintextSnapshot(OLDER_SNAPSHOT_ID);
+        givenUnreadableSnapshot(LATEST_SNAPSHOT_ID);
 
         whenLatestSnapshotConfigurationsAreLoaded();
 
         thenNoFailureIsReported();
         thenNoConfigurationsAreLoaded();
-        thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID, OLDER_SNAPSHOT_ID);
+        thenSnapshotIsStillPlaintext(OLDER_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void unreadableOlderSnapshotCountsAsEncrypted() throws Exception {
+        givenConfigurationServiceWithFakeCryptoAndRealXml();
+        givenUnreadableSnapshot(OLDER_SNAPSHOT_ID);
+        givenPlaintextSnapshot(LATEST_SNAPSHOT_ID);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenNoConfigurationsAreLoaded();
+        thenSnapshotIsStillPlaintext(LATEST_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void encryptedOlderSnapshotSkipsMigration() throws Exception {
+        givenConfigurationServiceWithFakeCryptoAndRealXml();
+        givenEncryptedSnapshot(OLDER_SNAPSHOT_ID);
+        givenPlaintextSnapshot(LATEST_SNAPSHOT_ID);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenNoConfigurationsAreLoaded();
+        thenSnapshotIsStillPlaintext(LATEST_SNAPSHOT_ID);
     }
 
     private void givenConfigurationServiceWithFakeCryptoAndRealXml() throws KuraException {
@@ -124,28 +146,13 @@ public class PlainSnapshotMigrationTest {
         this.configurationService.setXmlUnmarshaller(new XmlMarshallUnmarshallImpl());
     }
 
-    private void givenStoredSnapshots(Long... snapshotIds) {
-        this.configurationService = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() {
-                return new TreeSet<>(Arrays.asList(snapshotIds));
-            }
-
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                PlainSnapshotMigrationTest.this.loadedSnapshotIds.add(snapshotID);
-                throw PlainSnapshotMigrationTest.this.loadingFailures.get(snapshotID);
-            }
-        };
+    private void givenUnreadableSnapshot(long snapshotId) throws Exception {
+        write(snapshotId, ENCRYPTED_PREFIX + "not a snapshot");
     }
 
-    private void givenSnapshotIsUnreadable(long snapshotId) {
-        this.loadingFailures.put(snapshotId, new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING));
-    }
-
-    private void givenSnapshotCannotBeDecrypted(long snapshotId) {
-        this.loadingFailures.put(snapshotId, new KuraException(KuraErrorCode.DECODER_ERROR));
+    private void givenEncryptedSnapshot(long snapshotId) throws Exception {
+        givenPlaintextSnapshot(snapshotId);
+        write(snapshotId, ENCRYPTED_PREFIX + read(snapshotId));
     }
 
     private void givenPlaintextSnapshot(long snapshotId) throws Exception {
@@ -158,8 +165,7 @@ public class PlainSnapshotMigrationTest {
         XmlComponentConfigurations configurations = new XmlComponentConfigurations();
         configurations.setConfigurations(Collections.singletonList(configuration));
 
-        String plaintext = new XmlMarshallUnmarshallImpl().marshal(configurations);
-        Files.write(snapshotFile(snapshotId), plaintext.getBytes(StandardCharsets.UTF_8));
+        write(snapshotId, new XmlMarshallUnmarshallImpl().marshal(configurations));
     }
 
     private void whenLatestSnapshotConfigurationsAreLoaded() {
@@ -196,13 +202,20 @@ public class PlainSnapshotMigrationTest {
         assertEquals(Collections.emptyList(), this.result);
     }
 
-    private void thenLoadedSnapshotsAre(Long... expectedIds) {
-        assertEquals(Arrays.asList(expectedIds), this.loadedSnapshotIds);
+    private void thenSnapshotIsNoLongerPlaintext(long snapshotId) throws Exception {
+        assertFalse("snapshot is still plaintext XML", read(snapshotId).startsWith("<"));
     }
 
-    private void thenSnapshotIsNoLongerPlaintext(long snapshotId) throws Exception {
-        String content = new String(Files.readAllBytes(snapshotFile(snapshotId)), StandardCharsets.UTF_8);
-        assertFalse("snapshot is still plaintext XML", content.startsWith("<"));
+    private void thenSnapshotIsStillPlaintext(long snapshotId) throws Exception {
+        assertTrue("snapshot is no longer plaintext XML", read(snapshotId).startsWith("<"));
+    }
+
+    private String read(long snapshotId) throws Exception {
+        return new String(Files.readAllBytes(snapshotFile(snapshotId)), StandardCharsets.UTF_8);
+    }
+
+    private void write(long snapshotId, String content) throws Exception {
+        Files.write(snapshotFile(snapshotId), content.getBytes(StandardCharsets.UTF_8));
     }
 
     private Path snapshotFile(long snapshotId) {

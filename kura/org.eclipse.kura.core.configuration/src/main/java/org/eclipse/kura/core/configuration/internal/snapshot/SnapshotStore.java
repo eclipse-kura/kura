@@ -25,9 +25,9 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,41 +36,26 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraIOException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
-import org.eclipse.kura.core.configuration.util.ComponentUtil;
-import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.util.file.AtomicFileWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public final class SnapshotStore {
 
-    public interface Host {
-
-        String snapshotsDirectory();
-
-        int maxSnapshotCount();
-
-        Set<Long> snapshotIds() throws KuraException;
-
-        XmlComponentConfigurations readSnapshot(long id) throws KuraException;
-
-        String encode(Object object) throws KuraException;
-
-        <T> T decode(String string, Class<T> clazz) throws KuraException;
-    }
-
     private static final Logger logger = LoggerFactory.getLogger(SnapshotStore.class);
     private static final Pattern SNAPSHOT_FILENAME_PATTERN = Pattern.compile("snapshot_(\\d+)\\.xml");
     private static final Pattern STALE_TEMP_SNAPSHOT_FILENAME_PATTERN =
             Pattern.compile(SNAPSHOT_FILENAME_PATTERN.pattern() + Pattern.quote(AtomicFileWriter.getTempFileSuffix()));
 
-    private final Host host;
-    private final Supplier<CryptoService> cryptoService;
+    private final SnapshotCodec codec;
+    private final Supplier<String> directory;
+    private final IntSupplier maxCount;
     private AtomicFileWriter writer = new AtomicFileWriter();
 
-    public SnapshotStore(final Host host, final Supplier<CryptoService> cryptoService) {
-        this.host = host;
-        this.cryptoService = cryptoService;
+    public SnapshotStore(final SnapshotCodec codec, final Supplier<String> directory, final IntSupplier maxCount) {
+        this.codec = codec;
+        this.directory = directory;
+        this.maxCount = maxCount;
     }
 
     public void setWriter(final AtomicFileWriter writer) {
@@ -80,7 +65,7 @@ public final class SnapshotStore {
     public SortedSet<Long> listIds() {
         // keeps the list of snapshots ordered
         TreeSet<Long> ids = new TreeSet<>();
-        String configDir = this.host.snapshotsDirectory();
+        String configDir = this.directory.get();
         if (configDir != null) {
             File fConfigDir = new File(configDir);
             File[] files = fConfigDir.listFiles();
@@ -104,7 +89,7 @@ public final class SnapshotStore {
     }
 
     File fileOf(long id) {
-        String configDir = this.host.snapshotsDirectory();
+        String configDir = this.directory.get();
 
         if (configDir == null) {
             return null;
@@ -130,21 +115,13 @@ public final class SnapshotStore {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_NOT_FOUND);
         }
 
-        // Marshall the configuration into an XML
-        String xmlResult;
-        xmlResult = this.host.encode(conf);
-        if (xmlResult == null || xmlResult.trim().isEmpty()) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, conf);
-        }
-
-        // Encrypt the XML
-        char[] encryptedXML = this.cryptoService.get().encryptAes(xmlResult.toCharArray());
+        final String encryptedContent = this.codec.encrypt(conf);
 
         logger.info("Writing snapshot - Saving {}...", fSnapshot.getAbsolutePath());
         try {
             this.writer.write(fSnapshot.toPath(), out -> {
                 try (OutputStreamWriter osw = new OutputStreamWriter(out, StandardCharsets.UTF_8)) {
-                    osw.append(new String(encryptedXML));
+                    osw.append(encryptedContent);
                 }
             });
         } catch (IOException e) {
@@ -160,47 +137,30 @@ public final class SnapshotStore {
                     fSnapshot != null ? fSnapshot.getAbsolutePath() : "null");
         }
 
-        final String rawSnapshot;
+        final String encryptedContent;
         try {
-            rawSnapshot = readFully(fSnapshot);
+            encryptedContent = readFully(fSnapshot);
         } catch (IOException e) {
             throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
         }
 
-        // File loaded, try to decrypt and unmarshall
-        char[] decryptAes = this.cryptoService.get().decryptAes(rawSnapshot.toCharArray());
-        if (decryptAes == null) {
-            throw new KuraException(KuraErrorCode.DECODER_ERROR, "snapshot");
-        }
-        String decryptedContent = new String(decryptAes);
-
-        try {
-            return this.host.decode(decryptedContent, XmlComponentConfigurations.class);
-        } catch (KuraException e) {
-            throw new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING, e);
-        }
+        return this.codec.decrypt(encryptedContent);
     }
 
     public List<ComponentConfiguration> loadLatest() throws KuraException {
-        //
-        // Get the latest snapshot file to use as initialization
-        Set<Long> snapshotIDs = this.host.snapshotIds();
-        if (snapshotIDs == null || snapshotIDs.isEmpty()) {
+        final SortedSet<Long> snapshotIds = listIds();
+        if (snapshotIds.isEmpty()) {
             return Collections.emptyList();
         }
 
-        Long[] snapshots = snapshotIDs.toArray(new Long[] {});
-        Long lastestID = snapshots[snapshotIDs.size() - 1];
-
-        //
-        // Unmarshall
-        logger.info("Loading init configurations from: {}...", lastestID);
+        final long latestId = snapshotIds.last();
+        logger.info("Loading init configurations from: {}...", latestId);
 
         try {
-            return loadConfigurations(lastestID);
+            return loadConfigurations(latestId);
         } catch (Exception e) {
             if (isUnreadableSnapshot(e)) {
-                logger.warn("Unable to load snapshot {}", lastestID, e);
+                logger.warn("Unable to load snapshot {}", latestId, e);
                 return Collections.emptyList();
             }
             logger.info("Unable to decrypt snapshot! Fallback to unencrypted snapshots mode.");
@@ -217,38 +177,21 @@ public final class SnapshotStore {
 
         // single retry: if the snapshot still cannot be loaded after encryption, give up
         try {
-            return loadConfigurations(lastestID);
+            return loadConfigurations(latestId);
         } catch (Exception e) {
-            logger.warn("Unable to load snapshot {} after encrypting the plain snapshots", lastestID, e);
+            logger.warn("Unable to load snapshot {} after encrypting the plain snapshots", latestId, e);
             return Collections.emptyList();
         }
     }
 
     void encryptPlainSnapshots() throws KuraException, IOException {
-        Set<Long> snapshotIDs = this.host.snapshotIds();
-        if (snapshotIDs == null || snapshotIDs.isEmpty()) {
-            return;
-        }
-        Long[] snapshots = snapshotIDs.toArray(new Long[] {});
-
-        for (Long snapshot : snapshots) {
-            File fSnapshot = fileOf(snapshot);
-            if (fSnapshot == null || !fSnapshot.exists()) {
-                throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR, snapshot);
-            }
-
-            final XmlComponentConfigurations xmlConfigs = this.host.decode(readFully(fSnapshot),
-                    XmlComponentConfigurations.class);
-
-            ComponentUtil.encryptConfigs(xmlConfigs.getConfigurations(), this.cryptoService.get());
-
-            // Writes an encrypted snapshot with encrypted passwords.
-            write(snapshot, xmlConfigs);
+        for (final long id : listIds()) {
+            write(id, this.codec.readPlainAndEncryptPasswords(readFully(fileOf(id))));
         }
     }
 
     public void deleteStaleTempFiles() {
-        final String snapshotsDirectory = this.host.snapshotsDirectory();
+        final String snapshotsDirectory = this.directory.get();
         if (snapshotsDirectory == null) {
             return;
         }
@@ -276,10 +219,10 @@ public final class SnapshotStore {
         // need to keep
         final TreeSet<Long> sids = new TreeSet<>(listIds());
 
-        final int maxCount = Math.max(2, this.host.maxSnapshotCount());
+        final int countToKeep = Math.max(2, this.maxCount.getAsInt());
 
         int currCount = sids.size();
-        while (currCount > maxCount && !sids.isEmpty()) { // stop if count reached or no more snapshots remain
+        while (currCount > countToKeep && !sids.isEmpty()) { // stop if count reached or no more snapshots remain
 
             // preserve snapshot ID 0 as this will be considered the seeding
             // one.
@@ -301,11 +244,11 @@ public final class SnapshotStore {
         }
     }
 
-    private long nextId() throws KuraException {
+    private long nextId() {
         final long now = System.currentTimeMillis();
-        final SortedSet<Long> snapshotIds = (SortedSet<Long>) this.host.snapshotIds();
+        final SortedSet<Long> snapshotIds = listIds();
 
-        if (snapshotIds == null || snapshotIds.isEmpty() || now > snapshotIds.last()) {
+        if (snapshotIds.isEmpty() || now > snapshotIds.last()) {
             return now;
         }
 
@@ -325,28 +268,20 @@ public final class SnapshotStore {
     }
 
     private boolean allSnapshotsAreUnencrypted() {
-        Set<Long> snapshotIDs;
-        try {
-            snapshotIDs = this.host.snapshotIds();
-        } catch (KuraException e) {
-            return false;
-        }
+        return listIds().stream().noneMatch(this::isEncryptedOrUnreadable);
+    }
 
-        for (Long snapshot : snapshotIDs) {
-            try {
-                this.host.readSnapshot(snapshot);
-                return false;
-            } catch (Exception e) {
-                if (isUnreadableSnapshot(e)) {
-                    return false;
-                }
-            }
+    private boolean isEncryptedOrUnreadable(final long id) {
+        try {
+            read(id);
+            return true;
+        } catch (Exception e) {
+            return isUnreadableSnapshot(e);
         }
-        return true;
     }
 
     private List<ComponentConfiguration> loadConfigurations(long snapshotID) throws KuraException {
-        XmlComponentConfigurations xmlConfigs = this.host.readSnapshot(snapshotID);
+        XmlComponentConfigurations xmlConfigs = read(snapshotID);
         if (xmlConfigs.getConfigurations() == null) {
             return Collections.emptyList();
         }

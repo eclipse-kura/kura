@@ -32,6 +32,8 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -42,7 +44,6 @@ import java.util.Hashtable;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
@@ -58,7 +59,9 @@ import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.internal.xml.marshaller.unmarshaller.XmlMarshallUnmarshallImpl;
 import org.eclipse.kura.system.SystemService;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.osgi.framework.Bundle;
@@ -73,6 +76,9 @@ import org.osgi.service.component.runtime.ServiceComponentRuntime;
 import org.osgi.service.component.runtime.dto.ComponentDescriptionDTO;
 
 public class ConfigurationServiceJunitTest {
+
+    @Rule
+    public TemporaryFolder snapshotsFolder = new TemporaryFolder();
 
     @Test
     public void testGetFactoryComponentPids() throws KuraException {
@@ -1281,36 +1287,14 @@ public class ConfigurationServiceJunitTest {
     }
 
     @Test
-    public void testLoadLatestSnapshotConfigurationsNullSnapshots() throws Throwable {
-        // test null snapshot pids list
-
-        final Set<Long> snapshotList = null;
-
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return snapshotList;
-            }
-        };
-
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
-                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
-
-        assertTrue("empty result", result.isEmpty());
-    }
-
-    @Test
     public void testLoadLatestSnapshotConfigurationsEmptySnapshots() throws Throwable {
-        // test empty snapshot pids list
-
-        final Set<Long> snapshotList = new TreeSet<>();
+        // test empty snapshots folder
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
 
             @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return snapshotList;
+            String getSnapshotsDirectory() {
+                return ConfigurationServiceJunitTest.this.snapshotsFolder.getRoot().getAbsolutePath();
             }
         };
 
@@ -1322,135 +1306,42 @@ public class ConfigurationServiceJunitTest {
 
     @Test
     public void testLoadLatestSnapshotConfigurationsXmlLoads() throws Throwable {
-        // test scenario where XML is actually loaded from encrypted file
+        // test scenario where XML is actually loaded from the file of the latest snapshot
 
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(123L);
-        snapshotList.add(1234L);
-
-        final XmlComponentConfigurations xmlComponentConfigurations = new XmlComponentConfigurations();
-        List<ComponentConfiguration> configurations = new ArrayList<>();
-        xmlComponentConfigurations.setConfigurations(configurations);
-
-        final boolean[] calls = { false, false };
+        Files.write(this.snapshotsFolder.newFile("snapshot_123.xml").toPath(),
+                "not a snapshot".getBytes(StandardCharsets.UTF_8));
+        Files.write(this.snapshotsFolder.newFile("snapshot_1234.xml").toPath(),
+                prepareSnapshotXML().getBytes(StandardCharsets.UTF_8));
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                calls[0] = true;
-                return snapshotList;
-            }
-
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                calls[1] = true;
-
-                assertEquals(1234L, snapshotID);
-
-                return xmlComponentConfigurations;
-            }
-        };
-
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
-                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
-
-        assertNotNull("xml config not null", result);
-
-        assertTrue("call snapshots", calls[0]);
-        assertTrue("call load xml", calls[1]);
-    }
-
-    @Test
-    public void testLoadLatestSnapshotConfigurationsRetriedOnceAfterEncryption() throws Throwable {
-        // test scenario where latest snapshot is not encrypted and all snapshots are encrypted before being loaded
-
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(123L);
-        snapshotList.add(1234L);
-
-        final XmlComponentConfigurations xmlComponentConfigurations = new XmlComponentConfigurations();
-        List<ComponentConfiguration> configurations = new ArrayList<>();
-        xmlComponentConfigurations.setConfigurations(configurations);
-
-        final String dir = "snapDir";
-        File d1 = new File(dir);
-        d1.mkdirs();
-        d1.deleteOnExit();
-
-        File f1 = new File(d1, "snapshot_123.xml");
-        f1.createNewFile();
-        f1.deleteOnExit();
-        File f2 = new File(d1, "snapshot_1234.xml");
-        f2.createNewFile();
-        f2.deleteOnExit();
-
-        final int[] calls = { 0, 0 };
-
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                calls[0]++;
-                if (calls[0] < 3) {
-                    return snapshotList;
-                } else {
-                    return null;
-                }
-            }
-
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                calls[1]++;
-                throw new KuraException(KuraErrorCode.CONFIGURATION_ERROR);
-            }
-        };
-
-        List<ComponentConfigurationImpl> result = (List<ComponentConfigurationImpl>) TestUtil
-                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
-
-        assertTrue("xml config empty", result.isEmpty());
-
-        assertEquals("call snapshots", 3, calls[0]);
-        assertEquals("call load xml", 4, calls[1]);
-    }
-
-    @Test
-    public void testEncryptPlainSnapshotsNoFile() throws Throwable {
-        // snapshot file doesn't exist
-
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(234L);
-
-        final String dir = "snapshotDirEPSNF";
-
-        ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return snapshotList;
-            }
 
             @Override
             String getSnapshotsDirectory() {
-                return dir;
+                return ConfigurationServiceJunitTest.this.snapshotsFolder.getRoot().getAbsolutePath();
+            }
+
+            @Override
+            protected <T> T unmarshal(String xmlString, Class<T> clazz) throws KuraException {
+                return new XmlMarshallUnmarshallImpl().unmarshal(xmlString, clazz);
             }
         };
 
-        try {
-            TestUtil.invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "encryptPlainSnapshots");
-            fail("Exception expected.");
-        } catch (KuraException e) {
-            assertEquals("exception code OK", KuraErrorCode.CONFIGURATION_ERROR, e.getCode());
-        }
+        CryptoService cryptoServiceMock = mock(CryptoService.class);
+        cs.setCryptoService(cryptoServiceMock);
+
+        when(cryptoServiceMock.decryptAes((char[]) ArgumentMatchers.any()))
+                .thenAnswer(answer -> answer.getArgument(0, char[].class));
+
+        List<ComponentConfiguration> result = (List<ComponentConfiguration>) TestUtil
+                .invokePrivate(TestUtil.getFieldValue(cs, "snapshotStore"), "loadLatest");
+
+        assertEquals("one configuration loaded", 1, result.size());
+        assertEquals("latest snapshot loaded", "123", result.get(0).getPid());
     }
 
     @Test
     public void testEncryptPlainSnapshots() throws Throwable {
         // test that everything works
-
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(223L);
 
         // prepare a valid snapshot_123.xml
         String cfgxml = prepareSnapshotXML();
@@ -1469,11 +1360,6 @@ public class ConfigurationServiceJunitTest {
         fw.close();
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return snapshotList;
-            }
 
             @Override
             String getSnapshotsDirectory() {
@@ -1920,7 +1806,7 @@ public class ConfigurationServiceJunitTest {
     }
 
     @Test
-    public void testSaveSnapshotNulls() throws Throwable {
+    public void testSaveSnapshotWithoutPreviousOnes() throws Throwable {
         // test new snapshot creation - no old ones
 
         final String dir = "dirSSN";
@@ -1929,11 +1815,6 @@ public class ConfigurationServiceJunitTest {
         d1.deleteOnExit();
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return null;
-            }
 
             @Override
             String getSnapshotsDirectory() {
@@ -1999,22 +1880,14 @@ public class ConfigurationServiceJunitTest {
     public void testSaveSnapshotNewerLastPid() throws Throwable {
         // new snapshot, too recent old PID => predictable SID
 
-        final String dir = "dirSSNLP";
-        File d1 = new File(dir);
-        d1.mkdirs();
-        d1.deleteOnExit();
+        final File d1 = this.snapshotsFolder.getRoot();
+        final String dir = d1.getAbsolutePath();
 
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(123L);
-        long lastSid = System.currentTimeMillis() + 1000;
-        snapshotList.add(lastSid);
+        final long lastSid = System.currentTimeMillis() + 100000;
+        this.snapshotsFolder.newFile("snapshot_123.xml");
+        this.snapshotsFolder.newFile("snapshot_" + lastSid + ".xml");
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return snapshotList;
-            }
 
             @Override
             String getSnapshotsDirectory() {
@@ -2076,30 +1949,22 @@ public class ConfigurationServiceJunitTest {
 
         assertArrayEquals("snapshot file content matches", encCfg.toCharArray(), chars);
 
-        f1.delete();
-        d1.delete();
+        assertFalse("oldest snapshot deleted", new File(d1, "snapshot_123.xml").exists());
+        assertTrue("previous snapshot kept", new File(d1, "snapshot_" + lastSid + ".xml").exists());
     }
 
     @Test
     public void testSaveSnapshot() throws Throwable {
         // new snapshot, old last PID => take SID from current time
 
-        final String dir = "dirSS";
-        File d1 = new File(dir);
-        d1.mkdirs();
-        d1.deleteOnExit();
+        final File d1 = this.snapshotsFolder.getRoot();
+        final String dir = d1.getAbsolutePath();
 
-        final Set<Long> snapshotList = new TreeSet<>();
-        snapshotList.add(123L);
-        long lastSid = 1234;
-        snapshotList.add(lastSid);
+        final long lastSid = 1234;
+        this.snapshotsFolder.newFile("snapshot_123.xml");
+        this.snapshotsFolder.newFile("snapshot_" + lastSid + ".xml");
 
         ConfigurationServiceImpl cs = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return snapshotList;
-            }
 
             @Override
             String getSnapshotsDirectory() {
@@ -2159,8 +2024,8 @@ public class ConfigurationServiceJunitTest {
 
         assertArrayEquals("Expected snapshot file content to match", encCfg.toCharArray(), chars);
 
-        f1.delete();
-        d1.delete();
+        assertFalse("oldest snapshot deleted", new File(d1, "snapshot_123.xml").exists());
+        assertTrue("previous snapshot kept", new File(d1, "snapshot_" + lastSid + ".xml").exists());
     }
 
     @Test
@@ -2195,11 +2060,6 @@ public class ConfigurationServiceJunitTest {
         }
 
         ConfigurationServiceImpl configurationService = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return Collections.singleton(0L);
-            }
 
             @Override
             String getSnapshotsDirectory() {

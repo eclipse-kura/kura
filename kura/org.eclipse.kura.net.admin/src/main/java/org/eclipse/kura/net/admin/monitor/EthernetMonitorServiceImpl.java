@@ -530,7 +530,8 @@ public class EthernetMonitorServiceImpl implements EthernetMonitorService, Event
             }
 
             // Ensure monitor doesn't already exist for this interface
-            if (tasks.get(interfaceName) == null) {
+            Future<?> currentTask = tasks.get(interfaceName);
+            if (currentTask == null || currentTask.isDone()) {
                 logger.info("Starting monitor for {}", interfaceName);
                 stopThreads.put(interfaceName, new AtomicBoolean(false));
                 Future<?> task = this.executor.submit(() -> {

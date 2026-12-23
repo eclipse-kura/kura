@@ -18,9 +18,6 @@ import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Runs a monitoring task repeatedly, waiting between runs, until a stop is requested.
- */
 final class MonitorLoop {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MonitorLoop.class);
@@ -40,13 +37,8 @@ final class MonitorLoop {
                 monitor.run();
             } catch (Exception | LinkageError e) {
                 LOGGER.error("Exception while monitoring {}", name, e);
-            } catch (VirtualMachineError e) {
-                // not contained: the monitor stops, report it before propagating
-                LOGGER.error("{} monitor stopped by a virtual machine error", name, e);
-                throw e;
             }
 
-            // wait also after a failed run, so that a persistent failure does not turn the loop into a busy loop
             try {
                 wait.await();
             } catch (InterruptedException e) {

@@ -614,7 +614,7 @@ public class WifiMonitorServiceImpl implements WifiClientMonitorService, EventHa
                     this.newNetConfiguration = new NetworkConfiguration(props);
 
                     // Initialize the monitor thread if needed
-                    if (monitorTask == null) {
+                    if (monitorTask == null || monitorTask.isDone()) {
                         initializeMonitoredInterfaces(this.newNetConfiguration);
                     } else {
                         monitorNotify();
@@ -777,7 +777,7 @@ public class WifiMonitorServiceImpl implements WifiClientMonitorService, EventHa
             if (!this.enabledInterfaces.isEmpty() || !this.disabledInterfaces.isEmpty()) {
                 this.interfaceStatuses = getInterfaceStatuses(this.enabledInterfaces);
 
-                if (monitorTask == null) {
+                if (monitorTask == null || monitorTask.isDone()) {
                     logger.info("Starting WifiMonitor thread...");
                     stopThread.set(false);
                     monitorTask = this.executor.submit(() -> {

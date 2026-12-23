@@ -26,6 +26,7 @@ import java.util.Map;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.Password;
+import org.eclipse.kura.configuration.metatype.Scalar;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Toption;
@@ -855,8 +856,53 @@ public class MetatypeValidatorTest {
         thenErrorMessageContains("not a number");
     }
 
+    @Test
+    public void singleValueIsAcceptedForAnAttributeWithoutADeclaredType() {
+        givenAttributeWithoutType(0);
+
+        whenValueIsValidated(1);
+
+        thenValueIsAccepted();
+    }
+
+    @Test
+    public void arrayIsAcceptedForAMultiValuedAttributeWithoutADeclaredType() {
+        givenAttributeWithoutType(2);
+
+        whenValueIsValidated(new Integer[] {1, 2});
+
+        thenValueIsAccepted();
+    }
+
+    @Test
+    public void errorDescribesAnAttributeWithoutADeclaredType() {
+        givenAttributeWithoutType(2);
+
+        whenValueIsValidated(new Integer[] {1, 2, 3});
+
+        thenValueIsRejectedWith(KuraErrorCode.CONFIGURATION_ATTRIBUTE_INVALID);
+        thenErrorMessageContains("declared unknown");
+    }
+
+    private void givenAttributeWithoutType(final int cardinality) {
+        givenAttribute(
+                new Tad() {
+
+                    @Override
+                    public Scalar getType() {
+                        return null;
+                    }
+                },
+                null,
+                cardinality);
+    }
+
     private void givenAttribute(final Tscalar type, final int cardinality) {
-        this.attribute = new Tad();
+        givenAttribute(new Tad(), type, cardinality);
+    }
+
+    private void givenAttribute(final Tad definition, final Tscalar type, final int cardinality) {
+        this.attribute = definition;
         this.attribute.setId(ATTRIBUTE);
         this.attribute.setName(ATTRIBUTE);
         this.attribute.setType(type);

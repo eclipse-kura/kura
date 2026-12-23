@@ -537,17 +537,9 @@ public class EthernetMonitorServiceImpl implements EthernetMonitorService, Event
                 stopThreads.put(interfaceName, new AtomicBoolean(false));
                 Future<?> task = this.executor.submit(() -> {
                     Thread.currentThread().setName("EthernetMonitor_" + interfaceName);
-                    while (!stopThreads.get(interfaceName).get()) {
-                        try {
-                            monitor(interfaceName);
-                            monitorWait(interfaceName);
-                        } catch (InterruptedException interruptedException) {
-                            logger.debug("Ethernet monitor interrupted - {}", interruptedException);
-                            Thread.currentThread().interrupt();
-                        } catch (Throwable t) {
-                            logger.error("Exception while monitoring ethernet connection ", t);
-                        }
-                    }
+                    MonitorLoop.run("ethernet connection " + interfaceName,
+                            () -> stopThreads.get(interfaceName).get(), () -> monitor(interfaceName),
+                            () -> monitorWait(interfaceName));
                 });
                 tasks.put(interfaceName, task);
             } else {

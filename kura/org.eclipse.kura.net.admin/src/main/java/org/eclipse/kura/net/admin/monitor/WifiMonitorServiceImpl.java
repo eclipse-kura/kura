@@ -783,18 +783,8 @@ public class WifiMonitorServiceImpl implements WifiClientMonitorService, EventHa
                     logger.info("Starting WifiMonitor thread...");
                     stopThread.set(false);
                     monitorTask = this.executor.submit(() -> {
-                        while (!stopThread.get()) {
-                            Thread.currentThread().setName("WifiMonitor Thread");
-                            try {
-                                monitor();
-                                monitorWait();
-                            } catch (InterruptedException interruptedException) {
-                                logger.debug("WiFi monitor interrupted - {}", interruptedException);
-                                Thread.currentThread().interrupt();
-                            } catch (Throwable t) {
-                                logger.error("Exception while monitoring WiFi connection - {}", t);
-                            }
-                        }
+                        Thread.currentThread().setName("WifiMonitor Thread");
+                        MonitorLoop.run("WiFi connection", () -> stopThread.get(), this::monitor, this::monitorWait);
                     });
                 } else {
                     monitorNotify();

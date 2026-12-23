@@ -155,7 +155,7 @@ public final class MetatypeValidator {
     private static Optional<String> findArrayTypeViolation(final Scalar type, final Class<?> componentType) {
         return ScalarType.of(type).accepts(componentType)
                 ? Optional.empty()
-                : Optional.of("the value is not a valid " + type.value() + " array");
+                : Optional.of("the value is not a valid " + nameOf(type) + " array");
     }
 
     private static List<Object> extractElements(final Object value) {
@@ -190,7 +190,7 @@ public final class MetatypeValidator {
 
         for (final Object element : elements) {
             if (!ScalarType.of(type).accepts(element.getClass())) {
-                return Optional.of("the value is not a valid " + type.value());
+                return Optional.of("the value is not a valid " + nameOf(type));
             }
 
             final Optional<String> violation = rules.findViolation(element);
@@ -207,7 +207,7 @@ public final class MetatypeValidator {
         final StringBuilder description = new StringBuilder("of type ")
                 .append(describeType(value))
                 .append(" (declared ")
-                .append(ad.getType() == null ? "unknown" : ad.getType().value())
+                .append(nameOf(ad.getType()))
                 .append(", cardinality ")
                 .append(ad.getCardinality());
 
@@ -216,6 +216,10 @@ public final class MetatypeValidator {
         }
 
         return description.append(')').toString();
+    }
+
+    private static String nameOf(final Scalar type) {
+        return type == null ? "unknown" : type.value();
     }
 
     private static String describeType(final Object value) {

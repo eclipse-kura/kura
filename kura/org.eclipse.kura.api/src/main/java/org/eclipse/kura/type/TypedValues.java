@@ -174,10 +174,10 @@ public final class TypedValues {
             case STRING:
                 return newStringValue(value);
             default:
+                throw new IllegalArgumentException("Unsupported data type");
             }
         } catch (Exception e) {
             throw new IllegalArgumentException(value + " cannot be converted into a TypedValue of type " + type, e);
         }
-        throw new IllegalArgumentException(value + " cannot be converted into a TypedValue of type " + type);
     }
 }

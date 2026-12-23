@@ -1036,6 +1036,34 @@
                     <skip>true</skip>
                 </configuration>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <executions>
+                    <!-- on demand only: the test annotations report, one for each test module
+                        (target/pmd-tests/pmd.xml), as Sonar looks for the PMD reports in each module:
+                    mvn -f test/pom.xml pmd:pmd@test-annotations -->
+                    <execution>
+                        <id>test-annotations</id>
+                        <phase>none</phase>
+                        <goals>
+                            <goal>pmd</goal>
+                        </goals>
+                        <configuration>
+                            <rulesets combine.self="override">
+                                <ruleset>https://raw.githubusercontent.com/eclipse-kura/pmd-rulesets/refs/heads/feat/test-annotations-ruleset/src/main/resources/kura-test-annotations-ruleset.xml</ruleset>
+                            </rulesets>
+                            <!-- the tests are in src/test/java and, in many modules, in src/main/java -->
+                            <includeTests>true</includeTests>
+                            <excludeRoots combine.self="override"/>
+                            <!-- the rules match the annotations by name: no class path needed -->
+                            <typeResolution>false</typeResolution>
+                            <targetDirectory>${project.build.directory}/pmd-tests</targetDirectory>
+                            <outputDirectory>${project.build.directory}/pmd-tests/reports</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
     <properties>

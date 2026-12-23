@@ -317,7 +317,7 @@ public class LibGpiodV2Pin extends LibGpiodPin implements KuraGPIOPin {
         }
     }
 
-    private void manageEvents() {
+    void manageEvents() {
         try {
             int waitResult = LibGpiodV2NativeWrapper.getInstance()
                     .gpiod_line_request_wait_edge_events(this.lineRequest, DEFAULT_TIMEOUT_SEC * 1_000_000_000L);

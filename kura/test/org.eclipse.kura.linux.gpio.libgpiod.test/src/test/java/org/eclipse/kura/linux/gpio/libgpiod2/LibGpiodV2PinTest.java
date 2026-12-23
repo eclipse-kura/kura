@@ -304,11 +304,11 @@ public class LibGpiodV2PinTest extends CommonSteps {
 
         whenV2PinIsOpened();
         whenV2PinAddPinStatusListener(this.pinStatusListener);
-        // Call monitorEvents() explicitly, since we need to statically mock the
+        // Call manageEvents() explicitly, since we need to statically mock the
         // LibGpiodV2NativeWrapper class and this is possible only in the current
         // thread.
-        whenV2PinRemovePinStatusListenerAfterMilliseconds(20);
-        whenV2PinMonitorEvents();
+        whenV2PinManageEvents();
+        whenV2PinRemovePinStatusListener(this.pinStatusListener);
 
         thenNoExceptionOccurred();
         thenListenerIsInvokedAtLeastTimes(1);
@@ -338,11 +338,11 @@ public class LibGpiodV2PinTest extends CommonSteps {
 
         whenV2PinIsOpened();
         whenV2PinAddPinStatusListener(this.pinStatusListener);
-        // Call monitorEvents() explicitly, since we need to statically mock the
+        // Call manageEvents() explicitly, since we need to statically mock the
         // LibGpiodV2NativeWrapper class and this is possible only in the current
         // thread.
-        whenV2PinRemovePinStatusListenerAfterMilliseconds(20);
-        whenV2PinMonitorEvents();
+        whenV2PinManageEvents();
+        whenV2PinRemovePinStatusListener(this.pinStatusListener);
 
         thenNoExceptionOccurred();
         thenListenerIsInvokedAtLeastTimes(1);
@@ -392,11 +392,11 @@ public class LibGpiodV2PinTest extends CommonSteps {
         whenV2PinIsOpened();
         whenV2PinAddPinStatusListener(this.pinStatusListener);
         whenV2PinAddPinStatusListener(this.pinStatusListener);
-        // Call monitorEvents() explicitly, since we need to statically mock the
+        // Call manageEvents() explicitly, since we need to statically mock the
         // LibGpiodV2NativeWrapper class and this is possible only in the current
         // thread.
-        whenV2PinRemovePinStatusListenerAfterMilliseconds(20);
-        whenV2PinMonitorEvents();
+        whenV2PinManageEvents();
+        whenV2PinRemovePinStatusListener(this.pinStatusListener);
 
         thenNoExceptionOccurred();
         thenListenerIsInvokedAtLeastTimes(1);
@@ -574,6 +574,14 @@ public class LibGpiodV2PinTest extends CommonSteps {
                 whenV2PinRemovePinStatusListener(LibGpiodV2PinTest.this.pinStatusListener);
             }
         }, milliseconds, TimeUnit.MILLISECONDS);
+    }
+
+    private void whenV2PinManageEvents() {
+        try {
+            this.v2Pin.manageEvents();
+        } catch (Exception e) {
+            this.occurredException = e;
+        }
     }
 
     private void whenV2PinMonitorEvents() {

@@ -17,23 +17,19 @@ import static org.eclipse.kura.configuration.ConfigurationService.KURA_SERVICE_P
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Supplier;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.metatype.OCD;
 import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
 import org.eclipse.kura.core.configuration.upgrade.ConfigurationUpgrade;
-import org.osgi.framework.BundleContext;
 import org.osgi.framework.Constants;
 
 public final class PropertiesBuilder {
 
     private final ConfigurationServiceContext service;
-    private final Supplier<BundleContext> bundleContext;
 
-    public PropertiesBuilder(final ConfigurationServiceContext service, final Supplier<BundleContext> bundleContext) {
+    public PropertiesBuilder(final ConfigurationServiceContext service) {
         this.service = service;
-        this.bundleContext = bundleContext;
     }
 
     public Map<String, Object> forUpdate(
@@ -79,7 +75,7 @@ public final class PropertiesBuilder {
     public Map<String, Object> upgrade(final String pid, final Map<String, Object> properties) {
         final ComponentConfiguration copy = new ComponentConfigurationImpl(pid, null, copyOf(properties));
 
-        ConfigurationUpgrade.upgrade(copy, this.bundleContext.get());
+        ConfigurationUpgrade.upgrade(copy);
 
         return copy.getConfigurationProperties();
     }

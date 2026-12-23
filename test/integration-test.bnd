@@ -34,6 +34,37 @@ index: target/index.xml
 # Run all integration tests named *Test
 Test-Cases: ${classes;CONCRETE;PUBLIC;NAMED;*Test}
 
+# Runs the JUnit 4 tests through the JUnit Vintage engine. JUnit Platform finds the Allure listener
+# (allure-junit-platform) on the class path of the framework, as with surefire
+-tester: biz.aQute.tester.junit-platform
+
+# The class path of the framework, copied by the copy-runpath execution of test/pom.xml. The system bundle
+# exports the packages of the jars that are bundles: all but the Allure ones.
+# Allure needs SLF4J on this class path, and then the bundles import it from the system bundle too: so SLF4J
+# logs through log4j-core here, configured by log4j.configurationFile like the log4j bundles were.
+# Allure loads the test class by name from this class path, which cannot see the bundles: the results have
+# no suite label and the annotations on the test class are ignored. Annotate the test methods.
+runpath.dir: ${project.build.directory}/runpath
+-runpath: \
+    ${runpath.dir}/kura-test-annotations.jar;version=file,\
+    ${runpath.dir}/allure-java-commons.jar;version=file,\
+    ${runpath.dir}/allure-model.jar;version=file,\
+    ${runpath.dir}/allure-junit-platform.jar;version=file,\
+    ${runpath.dir}/junit-platform-commons.jar;version=file,\
+    ${runpath.dir}/junit-platform-engine.jar;version=file,\
+    ${runpath.dir}/junit-platform-launcher.jar;version=file,\
+    ${runpath.dir}/junit-jupiter-api.jar;version=file,\
+    ${runpath.dir}/opentest4j.jar;version=file,\
+    ${runpath.dir}/apiguardian-api.jar;version=file,\
+    ${runpath.dir}/slf4j-api.jar;version=file,\
+    ${runpath.dir}/log4j-api.jar;version=file,\
+    ${runpath.dir}/log4j-core.jar;version=file,\
+    ${runpath.dir}/log4j-slf4j2-impl.jar;version=file
+
+# Require the JUnit Vintage engine: the rest of JUnit Platform is on -runpath
+-runrequires.tester: \
+    osgi.identity;filter:='(osgi.identity=junit-vintage-engine)'
+
 # Shared Kura emulator runtime required by EVERY integration test for resolution.
 # bnd merges all -runrequires[.*] keys, so each module's integration-test.bndrun only adds
 # the requirements specific to it (its system-under-test bundle and any extra provider) via
@@ -44,9 +75,6 @@ Test-Cases: ${classes;CONCRETE;PUBLIC;NAMED;*Test}
 # modules add those four in their own -runrequires.
 -runrequires.base: \
     osgi.identity;filter:='(osgi.identity=moquette-broker)',\
-    osgi.identity;filter:='(osgi.identity=org.apache.logging.log4j.api)',\
-    osgi.identity;filter:='(osgi.identity=org.apache.logging.log4j.core)',\
-    osgi.identity;filter:='(osgi.identity=org.apache.logging.log4j.slf4j2.impl)',\
     osgi.identity;filter:='(osgi.identity=org.eclipse.equinox.cm)',\
     osgi.identity;filter:='(osgi.identity=org.eclipse.equinox.common)',\
     osgi.identity;filter:='(osgi.identity=org.eclipse.equinox.console)',\
@@ -104,12 +132,23 @@ Test-Cases: ${classes;CONCRETE;PUBLIC;NAMED;*Test}
     log4j.configurationFile=${kura.workdir.uri}/log4j/log4j.xml,\
     org.osgi.framework.bootdelegation='org.mockito.internal.creation.bytebuddy.inject'
 
-# Inject JaCoCo agent args produced by maven (prepare-agent), and point
+# Inject JaCoCo agent args produced by maven (prepare-agent), point
 # java.util.logging at the test config that silences the noisy Jersey JAX-RS
-# whiteboard provider-constraint and WADL WARNINGs (see log4j/jul-logging.properties).
+# whiteboard provider-constraint and WADL WARNINGs (see log4j/jul-logging.properties),
+# and set where Allure writes its results.
 -runvm: \
     ${argLine}, \
-    -Djava.util.logging.config.file=${kura.workdir}/log4j/jul-logging.properties
+    -Djava.util.logging.config.file=${kura.workdir}/log4j/jul-logging.properties, \
+    -Dallure.results.directory=${project.build.directory}/allure-results
 
-# Used by Objenesis/Mockito and not actually optional
--runsystempackages: sun.reflect, sun.security.pkcs11, sun.misc
+# sun.*: used by Objenesis/Mockito and not actually optional.
+# io.qameta.allure.*: the Allure jars on -runpath are not bundles, so their packages, for the tests that use
+# Allure's API
+-runsystempackages: \
+    sun.reflect,\
+    sun.security.pkcs11,\
+    sun.misc,\
+    io.qameta.allure;version=${allure.version},\
+    io.qameta.allure.listener;version=${allure.version},\
+    io.qameta.allure.model;version=${allure.version},\
+    io.qameta.allure.util;version=${allure.version}

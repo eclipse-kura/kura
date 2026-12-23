@@ -22,9 +22,11 @@ node {
 
     deleteDir()
 
+    def scmVars
+
     stage('Preparation') {
         dir("kura") {
-            checkout scm
+            scmVars = checkout scm
             sh "touch /tmp/isJenkins.txt"
         }
     }
@@ -50,6 +52,56 @@ node {
                 // In the finally block so a failing test still publishes its report: the reactor is
                 // fail-fast, so a test failure aborts the Build stage before this would otherwise run.
                 junit skipPublishingChecks: true, allowEmptyResults: true, testResults: '**/target/surefire-reports/**/TEST-*.xml, **/target/test-reports/**/TEST-*.xml'
+            }
+        }
+    }
+
+    stage('Generate Allure report') {
+        timeout(time: 30, unit: 'MINUTES') {
+            dir("kura") {
+                def kuraVersion = readMavenPom(file: 'pom.xml').version
+                def reportName = "Eclipse Kura ${kuraVersion} - Build #${env.BUILD_NUMBER}".toString()
+
+                // "Environment" box of the report: the rows without a value are skipped
+                def environment = [
+                    'Kura version': kuraVersion,
+                    'Pull request': env.CHANGE_URL,
+                    'Branch': env.CHANGE_BRANCH ?: env.BRANCH_NAME,
+                    'Target branch': env.CHANGE_TARGET,
+                    'Built commit': scmVars.GIT_COMMIT,
+                    'Jenkins node': env.NODE_NAME,
+                    'Jenkins node labels': env.NODE_LABELS,
+                    'Jenkins executor': env.EXECUTOR_NUMBER
+                ]
+                // in a .properties file the spaces in the keys must be escaped
+                def environmentRows = environment.findAll { it.value }.collect { "${it.key.replace(' ', '\\ ')}=${it.value}" }
+                writeFile file: 'target/allure/run-info/environment.properties', text: environmentRows.join('\n'), encoding: 'UTF-8'
+
+                // "Executors" box of the report
+                // toString(): writeJSON may not write a GString as a plain string
+                writeJSON file: 'target/allure/run-info/executor.json', json: [
+                    name: 'Jenkins',
+                    type: 'jenkins',
+                    buildOrder: currentBuild.number,
+                    buildName: currentBuild.fullDisplayName,
+                    buildUrl: env.BUILD_URL,
+                    reportName: reportName
+                ]
+
+                // Allure 3 configuration: a single-file report, to archive and open it as one file
+                writeJSON file: 'target/allure/allurerc.json', json: [
+                    name: reportName,
+                    plugins: [awesome: [options: [singleFile: true, reportName: reportName, groupBy: ["testClass"]]]]
+                ]
+
+                withMaven(jdk: 'temurin-jdk21-latest', maven: 'apache-maven-3.9.9', publisherStrategy: 'EXPLICIT') {
+                    // Maven is used only to install Node.js and the Allure 3 CLI, which generates the report from the
+                    // results of the unit tests (kura/**) and of the OSGi integration tests (test/*)
+                    sh "mvn -B -ntp -N io.qameta.allure:allure-maven:3.2.0:install -Dallure.install.directory=target/allure/cli -Dallure.node.version=24.24.0"
+                    sh 'target/allure/cli/bin/allure generate --clean --config target/allure/allurerc.json --output target/allure/allure-report target/allure/run-info $(find kura test -type d -path "*/target/allure-results")'
+                }
+
+                archiveArtifacts artifacts: 'target/allure/allure-report/index.html', allowEmptyArchive: false
             }
         }
     }

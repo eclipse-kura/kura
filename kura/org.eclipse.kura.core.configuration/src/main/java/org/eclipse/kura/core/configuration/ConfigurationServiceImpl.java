@@ -122,7 +122,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
             new SelfConfiguringComponentKind(this.context, () -> this.bundleContext);
     private final ComponentKinds kinds =
             new ComponentKinds(this.registry, this.configurableComponents, this.selfConfiguringComponents);
-    private final PropertiesBuilder propertiesBuilder = new PropertiesBuilder(this.context, () -> this.bundleContext);
+    private final PropertiesBuilder propertiesBuilder = new PropertiesBuilder(this.context);
     private final SnapshotStore snapshotStore = new SnapshotStore(
             new SnapshotCodec(
                     this::marshal,
@@ -999,7 +999,7 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         result.removeIf(config -> this.registry.isPendingDelete(config.getPid()));
 
         for (final ComponentConfiguration config : result) {
-            ConfigurationUpgrade.upgrade(config, this.bundleContext);
+            ConfigurationUpgrade.upgrade(config);
         }
 
         return result;

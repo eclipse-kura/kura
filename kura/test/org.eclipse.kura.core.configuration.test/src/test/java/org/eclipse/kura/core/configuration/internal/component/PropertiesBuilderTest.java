@@ -308,6 +308,6 @@ public class PropertiesBuilderTest {
                 .when(service)
                 .addMissingDefaults(any(), any());
 
-        return new PropertiesBuilder(service, () -> null);
+        return new PropertiesBuilder(service);
     }
 }

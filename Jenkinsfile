@@ -56,10 +56,10 @@ node {
             dir("kura") {
                 withMaven(jdk: 'adoptopenjdk-hotspot-jdk8-latest', maven: 'apache-maven-3.9.6', publisherStrategy: 'EXPLICIT') {
                     sh "mvn -B -f kura/pom.xml pmd:aggregate-pmd-check@en50716"
-                    sh "mvn -B -f kura/pom.xml pmd:aggregate-pmd-no-fork@test-annotations"
+                    sh "mvn -B -f kura/test/pom.xml pmd:pmd@test-annotations"
                 }
 
-                archiveArtifacts artifacts: 'kura/target/pmd.xml,kura/target/pmd-tests/pmd.xml', allowEmptyArchive: false
+                archiveArtifacts artifacts: 'kura/target/pmd.xml,kura/test/*/target/pmd-tests/pmd.xml', allowEmptyArchive: false
             }
         }
     }

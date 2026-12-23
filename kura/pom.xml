@@ -686,6 +686,35 @@
                         </goals>
                         <inherited>false</inherited>
                     </execution>
+                    <!-- on demand only: the test annotations report (target/pmd-tests/pmd.xml), on the tests only.
+                        No fork, as the forked aggregate-pmd would not see this configuration:
+                    mvn pmd:aggregate-pmd-no-fork@test-annotations -->
+                    <execution>
+                        <id>test-annotations</id>
+                        <phase>none</phase>
+                        <goals>
+                            <goal>aggregate-pmd-no-fork</goal>
+                        </goals>
+                        <inherited>false</inherited>
+                        <configuration>
+                            <rulesets combine.self="override">
+                                <ruleset>https://raw.githubusercontent.com/eclipse-kura/pmd-rulesets/refs/heads/feat/test-annotations-ruleset/src/main/resources/kura-test-annotations-ruleset.xml</ruleset>
+                            </rulesets>
+                            <includeTests>true</includeTests>
+                            <!-- the tests are in src/test/java and, in many modules, in src/main/java: the main
+                            sources of the other modules are read too, but they have no test methods -->
+                            <excludeRoots combine.self="override">
+                                <excludeRoot>${maven.multiModuleProjectDirectory}/org.eclipse.kura.ai.triton.server/target/generated-sources</excludeRoot>
+                                <excludeRoot>${maven.multiModuleProjectDirectory}/test-util</excludeRoot>
+                                <excludeRoot>${maven.multiModuleProjectDirectory}/emulator</excludeRoot>
+                                <excludeRoot>${maven.multiModuleProjectDirectory}/org.eclipse.kura.web2</excludeRoot>
+                            </excludeRoots>
+                            <!-- the rules match the annotations by name: no class path needed -->
+                            <typeResolution>false</typeResolution>
+                            <targetDirectory>${project.build.directory}/pmd-tests</targetDirectory>
+                            <outputDirectory>${project.build.directory}/pmd-tests/reports</outputDirectory>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
         </plugins>

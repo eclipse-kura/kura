@@ -56,9 +56,10 @@ node {
             dir("kura") {
                 withMaven(jdk: 'adoptopenjdk-hotspot-jdk8-latest', maven: 'apache-maven-3.9.6', publisherStrategy: 'EXPLICIT') {
                     sh "mvn -B -f kura/pom.xml pmd:aggregate-pmd-check@en50716"
+                    sh "mvn -B -f kura/pom.xml pmd:aggregate-pmd-no-fork@test-annotations"
                 }
 
-                archiveArtifacts artifacts: 'kura/target/pmd.xml', allowEmptyArchive: false
+                archiveArtifacts artifacts: 'kura/target/pmd.xml,kura/target/pmd-tests/pmd.xml', allowEmptyArchive: false
             }
         }
     }
@@ -154,10 +155,15 @@ node {
                                     -Dsonar.java.source=8 \
                                     -Dsonar.java.binaries='target/classes' \
                                     -Dsonar.core.codeCoveragePlugin=jacoco \
-                                    -Dsonar.java.pmd.reportPaths=target/pmd.xml \
+                                    -Dsonar.java.pmd.reportPaths=target/pmd.xml,target/pmd-tests/pmd.xml \
                                     -Dsonar.projectKey=org.eclipse.kura:kura \
-                                    -Dsonar.exclusions=test/**/*.java,test-util/**/*.java,emulator/**/*.java,org.eclipse.kura.web2/**/*.java,org.eclipse.kura.nm/src/main/java/org/freedesktop/**/*,org.eclipse.kura.nm/src/main/java/fi/w1/**/*,org.eclipse.kura.linux.gpio.libgpiod/src/main/java/org/eclipse/kura/linux/gpio/libgpiod1/LibGpiodV1Native.java,org.eclipse.kura.linux.gpio.libgpiod/src/main/java/org/eclipse/kura/linux/gpio/libgpiod2/LibGpiodV2Native.java \
-                                    -Dsonar.test.exclusions=**/*
+                                    -Dsonar.exclusions=test-util/**/*.java,emulator/**/*.java,org.eclipse.kura.web2/**/*.java,org.eclipse.kura.nm/src/main/java/org/freedesktop/**/*,org.eclipse.kura.nm/src/main/java/fi/w1/**/*,org.eclipse.kura.linux.gpio.libgpiod/src/main/java/org/eclipse/kura/linux/gpio/libgpiod1/LibGpiodV1Native.java,org.eclipse.kura.linux.gpio.libgpiod/src/main/java/org/eclipse/kura/linux/gpio/libgpiod2/LibGpiodV2Native.java \
+                                    -Dsonar.test.exclusions=test-util/**/*,emulator/**/*,examples/**/* \
+                                    -Dsonar.coverage.exclusions=test/**/* \
+                                    -Dsonar.cpd.exclusions=test/**/* \
+                                    -Dsonar.issue.ignore.multicriteria=tests \
+                                    -Dsonar.issue.ignore.multicriteria.tests.ruleKey=* \
+                                    -Dsonar.issue.ignore.multicriteria.tests.resourceKey=test/**/*
                             '''
                         }
                     }

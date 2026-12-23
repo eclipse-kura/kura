@@ -18,6 +18,7 @@ import static org.junit.Assert.assertNull;
 
 import java.lang.reflect.Field;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.kura.system.SystemService;
 import org.junit.Test;
@@ -70,10 +71,11 @@ public class MarketplaceCompatibilityVersionTest {
         this.kuraProperties.setProperty(key, value);
     }
 
+    @SuppressWarnings("unchecked")
     private void givenKuraProperties() throws Exception {
         final Field field = SystemServiceImpl.class.getDeclaredField("kuraProperties");
         field.setAccessible(true);
-        field.set(this.systemService, this.kuraProperties);
+        ((AtomicReference<Properties>) field.get(this.systemService)).set(this.kuraProperties);
     }
 
     private void whenMarketplaceCompatibilityVersionIsRequested() {

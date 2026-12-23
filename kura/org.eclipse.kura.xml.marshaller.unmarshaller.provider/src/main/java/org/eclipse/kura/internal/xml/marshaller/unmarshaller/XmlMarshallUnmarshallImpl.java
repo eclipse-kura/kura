@@ -254,7 +254,7 @@ public class XmlMarshallUnmarshallImpl implements Marshaller, Unmarshaller {
             doc = parser.parse(inputStream);
             doc.getDocumentElement().normalize();
         } catch (SAXException | IOException | IllegalArgumentException se) {
-            throw new KuraException(KuraErrorCode.DECODER_ERROR, VALUE_CONSTANT, se);
+            throw new KuraException(KuraErrorCode.DECODER_ERROR, "the XML document", se);
         }
 
         // identify the correct parser that has to execute
@@ -262,6 +262,8 @@ public class XmlMarshallUnmarshallImpl implements Marshaller, Unmarshaller {
             try {
                 // Snapshot parser
                 return new XmlJavaComponentConfigurationsMapper().unmarshal(doc);
+            } catch (KuraException e) {
+                throw e;
             } catch (Exception e) {
                 throw new KuraException(KuraErrorCode.DECODER_ERROR, VALUE_CONSTANT, e);
             }

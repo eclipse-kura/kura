@@ -14,15 +14,15 @@
 package org.eclipse.kura.core.cloud.factory;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,10 +37,10 @@ import java.util.Set;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.CloudConnectionManager;
+import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
 import org.junit.Test;
-import org.mockito.invocation.InvocationOnMock;
-import org.mockito.stubbing.Answer;
+import org.mockito.ArgumentCaptor;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.InvalidSyntaxException;
 import org.osgi.framework.ServiceReference;
@@ -67,44 +67,54 @@ public class DefaultCloudServiceFactoryTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     public void testCreateConfiguration() throws KuraException {
-        String pid = "org.eclipse.kura.cloud.CloudService-1";
-
         ConfigurationService csMock = mock(ConfigurationService.class);
 
         DefaultCloudServiceFactory factory = new DefaultCloudServiceFactory();
         factory.setConfigurationService(csMock);
 
-        doAnswer(new Answer<Void>() {
+        factory.createConfiguration("org.eclipse.kura.cloud.CloudService-1");
 
-                    @Override
-                    public Void answer(InvocationOnMock invocation) throws Throwable {
-                        Object[] args = invocation.getArguments();
+        ArgumentCaptor<List<ComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
+        verify(csMock, times(1)).updateConfigurations(captor.capture(), eq(true));
+        verify(csMock, never()).createFactoryConfiguration(anyString(), anyString(), any(), anyBoolean());
 
-                        assertTrue(args[0].equals("org.eclipse.kura.cloud.CloudService")
-                                || args[0].equals("org.eclipse.kura.data.DataService")
-                                || args[0].equals("org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport"));
+        List<ComponentConfiguration> created = captor.getValue();
 
-                        if (args[0].equals("org.eclipse.kura.cloud.CloudService")) {
-                            assertEquals(pid, args[1]);
-                            assertFalse((boolean) args[3]);
-                        } else if (args[0].equals("org.eclipse.kura.data.DataService")) {
-                            assertEquals("org.eclipse.kura.data.DataService-1", args[1]);
-                            assertFalse((boolean) args[3]);
-                        } else if (args[0].equals("org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport")) {
-                            assertEquals("org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport-1", args[1]);
-                            assertTrue((boolean) args[3]);
-                        }
+        assertEquals(3, created.size());
+        assertComponent(created.get(0), "org.eclipse.kura.cloud.CloudService", "org.eclipse.kura.cloud.CloudService-1");
+        assertEquals(
+                "(kura.service.pid=org.eclipse.kura.data.DataService-1)",
+                created.get(0).getConfigurationProperties().get("DataService.target"));
+        assertComponent(created.get(1), "org.eclipse.kura.data.DataService", "org.eclipse.kura.data.DataService-1");
+        assertEquals(
+                "(kura.service.pid=org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport-1)",
+                created.get(1).getConfigurationProperties().get("DataTransportService.target"));
+        assertComponent(
+                created.get(2),
+                "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport",
+                "org.eclipse.kura.core.data.transport.mqtt.MqttDataTransport-1");
+    }
 
-                        return null;
-                    }
-                })
-                .when(csMock)
-                .createFactoryConfiguration(anyString(), anyString(), any(), anyBoolean());
+    @Test
+    public void testCreateConfigurationExistingPid() throws KuraException {
+        ConfigurationService csMock = mock(ConfigurationService.class);
+        when(csMock.getConfigurableComponentPids())
+                .thenReturn(Collections.singleton("org.eclipse.kura.data.DataService-1"));
 
-        factory.createConfiguration(pid);
+        DefaultCloudServiceFactory factory = new DefaultCloudServiceFactory();
+        factory.setConfigurationService(csMock);
 
-        verify(csMock, times(3)).createFactoryConfiguration(anyString(), anyString(), any(), anyBoolean());
+        try {
+            factory.createConfiguration("org.eclipse.kura.cloud.CloudService-1");
+            fail("Exception was expected");
+        } catch (KuraException e) {
+            assertEquals(KuraErrorCode.INVALID_PARAMETER, e.getCode());
+            assertTrue(e.getMessage().contains("org.eclipse.kura.data.DataService-1"));
+        }
+
+        verify(csMock, never()).updateConfigurations(any(), anyBoolean());
     }
 
     @Test
@@ -176,6 +186,11 @@ public class DefaultCloudServiceFactoryTest {
 
         assertNotNull(pids);
         assertEquals(0, pids.size());
+    }
+
+    private static void assertComponent(ComponentConfiguration component, String factoryPid, String pid) {
+        assertEquals(pid, component.getPid());
+        assertEquals(factoryPid, component.getConfigurationProperties().get(ConfigurationAdmin.SERVICE_FACTORYPID));
     }
 
     private ComponentContext getMockComponentContext(Collection<ServiceReference<CloudConnectionManager>> refs) {

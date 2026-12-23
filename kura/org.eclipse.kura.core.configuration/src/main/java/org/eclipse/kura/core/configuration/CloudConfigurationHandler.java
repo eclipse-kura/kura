@@ -35,6 +35,7 @@ import org.eclipse.kura.cloudconnection.request.RequestHandlerContext;
 import org.eclipse.kura.cloudconnection.request.RequestHandlerRegistry;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.marshalling.Marshaller;
 import org.eclipse.kura.marshalling.Unmarshaller;
 import org.eclipse.kura.message.KuraPayload;
@@ -406,12 +407,31 @@ public class CloudConfigurationHandler implements RequestHandler {
             throw new KuraException(KuraErrorCode.BAD_REQUEST);
         }
 
+        try {
+            validateConfigurations(pid, xmlConfigs);
+        } catch (final KuraConfigurationUpdateException e) {
+            throw new KuraException(KuraErrorCode.BAD_REQUEST, e, e.getMessage());
+        }
+
         this.executor.schedule(
                 new UpdateConfigurationsCallable(pid, xmlConfigs, this.configurationService),
                 1000,
                 TimeUnit.MILLISECONDS);
 
         return new KuraResponsePayload(KuraResponsePayload.RESPONSE_CODE_OK);
+    }
+
+    private void validateConfigurations(final String pid, final XmlComponentConfigurations xmlConfigs)
+            throws KuraException {
+        final List<ComponentConfiguration> configs = xmlConfigs.getConfigurations();
+
+        if (configs == null || !(this.configurationService instanceof ConfigurationServiceImpl service)) {
+            return;
+        }
+
+        service.validateConfigurationsIfStrict(configs.stream()
+                .filter(config -> pid == null || config != null && pid.equals(config.getPid()))
+                .toList());
     }
 
     private KuraPayload doExecRollback(List<String> resources) throws KuraException {
@@ -430,9 +450,22 @@ public class CloudConfigurationHandler implements RequestHandler {
             throw new KuraException(KuraErrorCode.BAD_REQUEST);
         }
 
-        this.executor.schedule(new RollbackCallable(sid, this.configurationService), 1000, TimeUnit.MILLISECONDS);
+        this.executor.schedule(
+                new RollbackCallable(checkRollback(sid), this.configurationService), 1000, TimeUnit.MILLISECONDS);
 
         return new KuraResponsePayload(KuraResponsePayload.RESPONSE_CODE_OK);
+    }
+
+    private Long checkRollback(final Long snapshotId) throws KuraException {
+        if (!(this.configurationService instanceof ConfigurationServiceImpl service)) {
+            return snapshotId;
+        }
+
+        try {
+            return service.checkRollbackIfStrict(snapshotId);
+        } catch (final KuraConfigurationUpdateException e) {
+            throw new KuraException(KuraErrorCode.BAD_REQUEST, e, e.getMessage());
+        }
     }
 
     private KuraPayload doExecSnapshot(List<String> resources) throws KuraException {

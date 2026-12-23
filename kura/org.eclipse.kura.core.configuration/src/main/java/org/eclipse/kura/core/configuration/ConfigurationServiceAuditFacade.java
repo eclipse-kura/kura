@@ -16,6 +16,7 @@ package org.eclipse.kura.core.configuration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.audit.AuditContext;
@@ -57,17 +58,17 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
 
     @Override
     public List<ComponentConfiguration> getComponentConfigurations() throws KuraException {
-        return audit(() -> super.getComponentConfigurations(), "Get component configurations");
+        return auditAndGet(super::getComponentConfigurations, "Get component configurations");
     }
 
     @Override
     public List<ComponentConfiguration> getComponentConfigurations(Filter filter) throws KuraException {
-        return audit(() -> super.getComponentConfigurations(filter), "Get component configurations: " + filter);
+        return auditAndGet(() -> super.getComponentConfigurations(filter), "Get component configurations: " + filter);
     }
 
     @Override
     public ComponentConfiguration getComponentConfiguration(String pid) throws KuraException {
-        return audit(() -> super.getComponentConfiguration(pid), "Get component configuration: " + pid);
+        return auditAndGet(() -> super.getComponentConfiguration(pid), "Get component configuration: " + pid);
     }
 
     @Override
@@ -99,20 +100,20 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
     }
 
     @Override
-    public List<ComponentConfiguration> getSnapshot(long sid) throws KuraException {
-        return audit(() -> super.getSnapshot(sid), "Get snapshot: " + sid);
+    public synchronized List<ComponentConfiguration> getSnapshot(long sid) throws KuraException {
+        return auditAndGet(() -> super.getSnapshot(sid), "Get snapshot: " + sid);
     }
 
     @Override
-    public long snapshot() throws KuraException {
+    public synchronized long snapshot() throws KuraException {
         postConfigurationChangedEvent("");
-        return audit(super::snapshot, "Take snapshot");
+        return auditAndGet(super::snapshot, "Take snapshot");
     }
 
     @Override
-    public long rollback() throws KuraException {
+    public synchronized long rollback() throws KuraException {
         postConfigurationChangedEvent("");
-        return audit(() -> super.rollback(), "Rollback latest snapshot");
+        return auditAndGet(super::rollback, "Rollback latest snapshot");
     }
 
     @Override
@@ -121,7 +122,8 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
         postConfigurationChangedEvent("");
     }
 
-    private static <T, E extends Throwable> T audit(final FallibleSupplier<T, E> task, final String message) throws E {
+    private static <T, E extends Throwable> T auditAndGet(final FallibleSupplier<T, E> task, final String message)
+            throws E {
         try {
             final T result = task.get();
             auditLogger.info(CONFIGURATION_SERVICE_SUCCESS, AuditContext.currentOrInternal(), message);
@@ -143,7 +145,14 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
     }
 
     private String formatConfigurationPids(final List<ComponentConfiguration> configs) {
-        return configs.stream().map(ComponentConfiguration::getPid).reduce("", (a, b) -> a + " " + b);
+        if (configs == null) {
+            return "";
+        }
+
+        return configs.stream()
+                .filter(Objects::nonNull)
+                .map(ComponentConfiguration::getPid)
+                .reduce("", (a, b) -> a + " " + b);
     }
 
     private interface FallibleSupplier<T, E extends Throwable> {

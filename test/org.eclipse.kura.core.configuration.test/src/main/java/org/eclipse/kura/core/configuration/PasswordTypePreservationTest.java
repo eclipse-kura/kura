@@ -21,18 +21,27 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
 import java.util.Dictionary;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.Password;
+import org.eclipse.kura.configuration.metatype.OCD;
+import org.eclipse.kura.core.configuration.internal.ConfigurationServiceContext;
+import org.eclipse.kura.core.configuration.internal.component.ComponentKinds;
+import org.eclipse.kura.core.configuration.internal.component.ComponentRegistry;
+import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdminGateway;
+import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
+import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotRollback;
+import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotStore;
 import org.eclipse.kura.core.configuration.metatype.Tad;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
 import org.eclipse.kura.core.configuration.metatype.Tscalar;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.crypto.CryptoService;
+import org.eclipse.kura.system.SystemService;
 import org.junit.Test;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
@@ -208,6 +217,10 @@ public class PasswordTypePreservationTest {
         this.configurationService.setConfigurationAdmin(this.configurationAdmin);
         this.configurationService.setCryptoService(givenPassThroughCryptoService());
 
+        final SystemService systemService = mock(SystemService.class);
+        when(systemService.isConfigurationValidationEnabled()).thenReturn(true);
+        this.configurationService.setSystemService(systemService);
+
         Configuration factoryConfiguration = mock(Configuration.class);
         when(factoryConfiguration.getPid()).thenReturn(SERVICE_PID);
         when(this.configurationAdmin.createFactoryConfiguration(FACTORY_PID, null))
@@ -269,7 +282,8 @@ public class PasswordTypePreservationTest {
     }
 
     private void givenNoRegisteredMetatype() throws Throwable {
-        TestUtil.setFieldValue(this.configurationService, "ocds", new HashMap<String, Tocd>());
+        TestUtil.setFieldValue(
+                TestUtil.getFieldValue(this.configurationService, "catalog"), "ocds", new HashMap<String, Tocd>());
     }
 
     private void givenRegisteredMetatype(String propertyName, Tscalar type) throws Throwable {
@@ -286,13 +300,13 @@ public class PasswordTypePreservationTest {
 
         Map<String, Tocd> ocds = new HashMap<>();
         ocds.put(FACTORY_PID, ocd);
-        TestUtil.setFieldValue(this.configurationService, "ocds", ocds);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(this.configurationService, "catalog"), "ocds", ocds);
     }
 
     private void givenRegisteredMetatypeWithoutThePasswordAttributeDefinition() throws Throwable {
         Map<String, Tocd> ocds = new HashMap<>();
         ocds.put(FACTORY_PID, ocdWithoutThePasswordAttributeDefinition());
-        TestUtil.setFieldValue(this.configurationService, "ocds", ocds);
+        TestUtil.setFieldValue(TestUtil.getFieldValue(this.configurationService, "catalog"), "ocds", ocds);
     }
 
     private Tocd ocdWithoutThePasswordAttributeDefinition() {
@@ -318,43 +332,51 @@ public class PasswordTypePreservationTest {
         Map<String, Object> properties = new HashMap<>();
         properties.put(OTHER_PROPERTY, value);
 
-        TestUtil.invokePrivate(
-                this.configurationService,
-                "updateConfigurationInternal",
-                new Class<?>[] {String.class, Map.class, boolean.class},
-                PID,
-                properties,
-                false);
+        this.configurationService.updateConfiguration(PID, properties, false);
     }
 
     private void whenRolledBackToAConfigurationHolding(Object passwordValue) throws Throwable {
         Map<String, Object> properties = new HashMap<>();
         properties.put(PASSWORD_PROPERTY, passwordValue);
 
+        final OCD ocd = (OCD)
+                TestUtil.invokePrivate(this.configurationService, "getOCDForPid", new Class<?>[] {String.class}, PID);
+        final Map<String, Object> result = propertiesBuilder().forRollback(PID, ocd, properties);
+
         TestUtil.invokePrivate(
-                this.configurationService,
-                "rollbackConfigurationInternal",
-                new Class<?>[] {ComponentConfiguration.class, Optional.class},
-                new ComponentConfigurationImpl(PID, null, properties),
-                Optional.of(this.configuration));
+                newSnapshotRollback(),
+                "rollbackConfiguration",
+                new Class<?>[] {String.class, Map.class, Configuration.class},
+                PID,
+                result,
+                this.configuration);
+    }
+
+    private SnapshotRollback newSnapshotRollback() throws NoSuchFieldException {
+        return new SnapshotRollback(
+                (ConfigurationServiceContext) TestUtil.getFieldValue(this.configurationService, "context"),
+                propertiesBuilder(),
+                (ConfigurationAdminGateway) TestUtil.getFieldValue(this.configurationService, "configurations"),
+                (ComponentRegistry) TestUtil.getFieldValue(this.configurationService, "registry"),
+                (ComponentKinds) TestUtil.getFieldValue(this.configurationService, "kinds"),
+                (SnapshotStore) TestUtil.getFieldValue(this.configurationService, "snapshotStore"),
+                Collections.emptyList());
+    }
+
+    private PropertiesBuilder propertiesBuilder() throws NoSuchFieldException {
+        return (PropertiesBuilder) TestUtil.getFieldValue(this.configurationService, "propertiesBuilder");
     }
 
     private void whenPasswordIsUpdatedTo(String newSecret) throws Throwable {
         Map<String, Object> properties = new HashMap<>();
         properties.put(PASSWORD_PROPERTY, new Password(newSecret));
 
-        TestUtil.invokePrivate(
-                this.configurationService,
-                "updateConfigurationInternal",
-                new Class<?>[] {String.class, Map.class, boolean.class},
-                PID,
-                properties,
-                false);
+        this.configurationService.updateConfiguration(PID, properties, false);
     }
 
     private void whenConfigurationIsReadBack() throws Throwable {
-        this.readBackConfiguration = (ComponentConfiguration)
-                TestUtil.invokePrivate(this.configurationService, "getConfigurableComponentConfiguration", PID);
+        this.readBackConfiguration = (ComponentConfiguration) TestUtil.invokePrivate(
+                TestUtil.getFieldValue(this.configurationService, "configurableComponents"), "read", PID);
     }
 
     private void thenConfigurationAdminHoldsAPlainString() {

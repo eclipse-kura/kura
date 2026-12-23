@@ -102,6 +102,7 @@ public class MqttTransport implements Transport {
              * moquette, mosquitto)
              */
             cloudServiceProperties.put("topic.control-prefix", "EDC");
+            cloudServiceProperties.put("device.display-name", "device-name");
 
             ServiceUtil.updateComponentConfiguration(
                             configurationService, DEFAULT_CLOUD_SERVICE_PID, cloudServiceProperties)

@@ -23,8 +23,6 @@ import com.eclipsesource.json.Json;
 import com.eclipsesource.json.JsonObject;
 import com.eclipsesource.json.JsonValue;
 import java.util.Collections;
-import java.util.Dictionary;
-import java.util.Hashtable;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -37,12 +35,9 @@ import org.eclipse.kura.core.testutil.requesthandler.Transport.MethodSpec;
 import org.eclipse.kura.core.testutil.requesthandler.Transport.Response;
 import org.eclipse.kura.crypto.CryptoService;
 import org.eclipse.kura.util.wire.test.WireTestUtil;
-import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
-import org.osgi.service.cm.Configuration;
-import org.osgi.service.cm.ConfigurationAdmin;
 import org.osgi.service.useradmin.Group;
 import org.osgi.service.useradmin.Role;
 import org.osgi.service.useradmin.User;
@@ -59,17 +54,10 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
     // SHA-256 of "admin", without the trailing base64 padding that Gson escapes as a unicode sequence
     private static final String ADMIN_PASSWORD_HASH = "jGl25bVBBBW96Qi9Te4V37Fnqchz/Eu4qB9vKrRIqRg";
 
-    private static final String REST_SERVICE_PID =
-            "org.eclipse.kura.internal.rest.configuration.ConfigurationRestService";
-    private static final String CONFIGURATION_SERVICE_TARGET = "ConfigurationService.target";
-    private static final String REAL_CONFIGURATION_SERVICE_FILTER =
-            "(service.pid=org.eclipse.kura.configuration.ConfigurationService)";
     private static final long REST_SERVICE_REBIND_TIMEOUT_MS = 30000;
 
     private static final String CONFIG_ONLY_USER = "userStoreConfigOnly";
     private static final String CONFIG_ONLY_PASSWORD = "configOnlyPassword1!";
-
-    private static Dictionary<String, Object> previousRestServiceProperties;
 
     private Object userStoreConfigBeforeRequest;
 
@@ -79,23 +67,7 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
 
     @BeforeClass
     public static void bindRestServiceToRealConfigurationService() throws Exception {
-        final Configuration config = getRestServiceConfiguration();
-        previousRestServiceProperties = config.getProperties();
-
-        final Dictionary<String, Object> properties = new Hashtable<>();
-        properties.put(CONFIGURATION_SERVICE_TARGET, REAL_CONFIGURATION_SERVICE_FILTER);
-        config.update(properties);
-    }
-
-    @AfterClass
-    public static void restoreRestServiceConfiguration() throws Exception {
-        final Configuration config = getRestServiceConfiguration();
-
-        if (previousRestServiceProperties == null) {
-            config.delete();
-        } else {
-            config.update(previousRestServiceProperties);
-        }
+        ConfigurationRestServiceBinding.bindToRealConfigurationService();
     }
 
     @Before
@@ -362,14 +334,6 @@ public class UserStoreAccessTest extends AbstractRequestHandlerTest {
                         ConfigurationService.class,
                         Optional.of("(service.pid=org.eclipse.kura.configuration.ConfigurationService)"))
                 .get(30, TimeUnit.SECONDS);
-    }
-
-    private static Configuration getRestServiceConfiguration() throws Exception {
-        final ConfigurationAdmin configurationAdmin = WireTestUtil.trackService(
-                        ConfigurationAdmin.class, Optional.empty())
-                .get(30, TimeUnit.SECONDS);
-
-        return configurationAdmin.getConfiguration(REST_SERVICE_PID, "?");
     }
 
     @SuppressWarnings("unchecked")

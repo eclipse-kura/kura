@@ -155,7 +155,8 @@ public class SnapshotGarbageCollectionTest {
     }
 
     private void whenGarbageCollectionRuns() throws Throwable {
-        TestUtil.invokePrivate(this.configurationService, "garbageCollectionOldSnapshots");
+        TestUtil.invokePrivate(
+                TestUtil.getFieldValue(this.configurationService, "snapshotStore"), "deleteOldSnapshots");
     }
 
     private void thenRemainingSnapshotsAre(final long... expectedIds) {

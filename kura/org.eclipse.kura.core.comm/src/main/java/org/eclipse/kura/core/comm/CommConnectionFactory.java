@@ -17,7 +17,10 @@ package org.eclipse.kura.core.comm;
 import static org.eclipse.kura.comm.CommURI.parseString;
 
 import java.io.IOException;
+import javax.comm.NoSuchPortException;
+import javax.comm.PortInUseException;
 import javax.microedition.io.Connection;
+import org.eclipse.kura.comm.CommURI;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.io.ConnectionFactory;
 
@@ -31,11 +34,18 @@ public class CommConnectionFactory implements ConnectionFactory {
     @Override
     public Connection createConnection(String name, int mode, boolean timeouts) throws IOException {
         try {
-            return new CommConnectionImpl(parseString(name), mode, timeouts);
+            return newConnection(parseString(name), mode, timeouts);
         } catch (IOException e) {
             throw e; // re-throw
-        } catch (Throwable t) {
-            throw new IOException(t);
+        } catch (Exception | LinkageError e) {
+            // LinkageError covers the native serial library failing to load
+            throw new IOException(e);
         }
+    }
+
+    // package-private for testing purpose
+    Connection newConnection(CommURI commUri, int mode, boolean timeouts)
+            throws IOException, NoSuchPortException, PortInUseException {
+        return new CommConnectionImpl(commUri, mode, timeouts);
     }
 }

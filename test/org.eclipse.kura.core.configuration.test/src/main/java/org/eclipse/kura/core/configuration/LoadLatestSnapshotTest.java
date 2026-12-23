@@ -35,8 +35,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
@@ -110,11 +108,6 @@ public class LoadLatestSnapshotTest {
         Files.write(snapshotFile(), PLAIN_SNAPSHOT.getBytes(StandardCharsets.UTF_8));
 
         this.configurationService = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() throws KuraException {
-                return new TreeSet<>(Collections.singleton(SNAPSHOT_ID));
-            }
 
             @Override
             String getSnapshotsDirectory() {

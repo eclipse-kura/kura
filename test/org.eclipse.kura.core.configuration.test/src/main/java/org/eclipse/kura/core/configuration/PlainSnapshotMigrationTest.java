@@ -16,6 +16,7 @@ package org.eclipse.kura.core.configuration;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -24,19 +25,13 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-import org.eclipse.kura.KuraErrorCode;
-import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.core.testutil.TestUtil;
 import org.eclipse.kura.core.testutil.service.ServiceUtil;
@@ -63,10 +58,9 @@ public class PlainSnapshotMigrationTest {
     public TemporaryFolder snapshotsFolder = new TemporaryFolder();
 
     private ConfigurationServiceImpl configurationService;
+    private CryptoService cryptoService;
     private Object result;
     private Optional<Throwable> failure = Optional.empty();
-    private final List<Long> loadedSnapshotIds = new ArrayList<>();
-    private final Map<Long, Exception> loadingFailures = new HashMap<>();
 
     @Test
     public void plaintextFirstBootSnapshotIsEncryptedAndLoaded() throws Exception {
@@ -92,29 +86,56 @@ public class PlainSnapshotMigrationTest {
     }
 
     @Test
-    public void unreadableLatestSnapshotSkipsMigration() {
-        givenStoredSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
-        givenSnapshotIsUnreadable(OLDER_SNAPSHOT_ID);
-        givenSnapshotIsUnreadable(LATEST_SNAPSHOT_ID);
+    public void allPlaintextSnapshotsAreEncrypted() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenPlaintextSnapshot(OLDER_SNAPSHOT_ID, "older");
+        givenPlaintextSnapshot(LATEST_SNAPSHOT_ID, "latest");
 
         whenLatestSnapshotConfigurationsAreLoaded();
 
         thenNoFailureIsReported();
-        thenNoConfigurationsAreLoaded();
-        thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID);
+        thenLoadedPropertyValueIs("latest");
+        thenSnapshotIsNoLongerPlaintext(OLDER_SNAPSHOT_ID);
+        thenSnapshotIsNoLongerPlaintext(LATEST_SNAPSHOT_ID);
     }
 
     @Test
-    public void unreadableOlderSnapshotCountsAsEncrypted() {
-        givenStoredSnapshots(OLDER_SNAPSHOT_ID, LATEST_SNAPSHOT_ID);
-        givenSnapshotIsUnreadable(OLDER_SNAPSHOT_ID);
-        givenSnapshotCannotBeDecrypted(LATEST_SNAPSHOT_ID);
+    public void unreadableLatestSnapshotSkipsMigration() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenPlaintextSnapshot(OLDER_SNAPSHOT_ID);
+        givenUnreadableSnapshot(LATEST_SNAPSHOT_ID);
 
         whenLatestSnapshotConfigurationsAreLoaded();
 
         thenNoFailureIsReported();
         thenNoConfigurationsAreLoaded();
-        thenLoadedSnapshotsAre(LATEST_SNAPSHOT_ID, OLDER_SNAPSHOT_ID);
+        thenSnapshotIsStillPlaintext(OLDER_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void unreadableOlderSnapshotCountsAsEncrypted() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenUnreadableSnapshot(OLDER_SNAPSHOT_ID);
+        givenPlaintextSnapshot(LATEST_SNAPSHOT_ID);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenNoConfigurationsAreLoaded();
+        thenSnapshotIsStillPlaintext(LATEST_SNAPSHOT_ID);
+    }
+
+    @Test
+    public void encryptedOlderSnapshotSkipsMigration() throws Exception {
+        givenConfigurationServiceWithRealCryptoAndXml();
+        givenEncryptedSnapshot(OLDER_SNAPSHOT_ID);
+        givenPlaintextSnapshot(LATEST_SNAPSHOT_ID);
+
+        whenLatestSnapshotConfigurationsAreLoaded();
+
+        thenNoFailureIsReported();
+        thenNoConfigurationsAreLoaded();
+        thenSnapshotIsStillPlaintext(LATEST_SNAPSHOT_ID);
     }
 
     private void givenConfigurationServiceWithRealCryptoAndXml() throws Exception {
@@ -124,37 +145,19 @@ public class PlainSnapshotMigrationTest {
 
         this.configurationService = new ConfigurationServiceImpl();
         this.configurationService.setSystemService(systemService);
-        this.configurationService.setCryptoService(service(CryptoService.class, Optional.empty()));
+        this.cryptoService = service(CryptoService.class, Optional.empty());
+        this.configurationService.setCryptoService(this.cryptoService);
         this.configurationService.setXmlMarshaller(service(Marshaller.class, Optional.of(XML_PROVIDER_FILTER)));
         this.configurationService.setXmlUnmarshaller(service(Unmarshaller.class, Optional.of(XML_PROVIDER_FILTER)));
     }
 
-    private void givenStoredSnapshots(Long... snapshotIds) {
-        this.configurationService = new ConfigurationServiceImpl() {
-
-            @Override
-            public Set<Long> getSnapshots() {
-                return new TreeSet<>(Arrays.asList(snapshotIds));
-            }
-
-            @Override
-            XmlComponentConfigurations loadEncryptedSnapshotFileContent(long snapshotID) throws KuraException {
-                PlainSnapshotMigrationTest.this.loadedSnapshotIds.add(snapshotID);
-                Exception loadingFailure = PlainSnapshotMigrationTest.this.loadingFailures.get(snapshotID);
-                if (loadingFailure instanceof KuraException) {
-                    throw (KuraException) loadingFailure;
-                }
-                throw (RuntimeException) loadingFailure;
-            }
-        };
+    private void givenUnreadableSnapshot(long snapshotId) throws Exception {
+        writeEncrypted(snapshotId, "not a snapshot".getBytes(StandardCharsets.UTF_8));
     }
 
-    private void givenSnapshotIsUnreadable(long snapshotId) {
-        this.loadingFailures.put(snapshotId, new KuraException(KuraErrorCode.CONFIGURATION_SNAPSHOT_LOADING));
-    }
-
-    private void givenSnapshotCannotBeDecrypted(long snapshotId) {
-        this.loadingFailures.put(snapshotId, new IllegalArgumentException("Illegal base64 character 3c"));
+    private void givenEncryptedSnapshot(long snapshotId) throws Exception {
+        givenPlaintextSnapshot(snapshotId);
+        writeEncrypted(snapshotId, Files.readAllBytes(snapshotFile(snapshotId)));
     }
 
     private void givenPlaintextSnapshot(long snapshotId) throws Exception {
@@ -211,13 +214,24 @@ public class PlainSnapshotMigrationTest {
         assertEquals(Collections.emptyList(), this.result);
     }
 
-    private void thenLoadedSnapshotsAre(Long... expectedIds) {
-        assertEquals(Arrays.asList(expectedIds), this.loadedSnapshotIds);
+    private void thenSnapshotIsNoLongerPlaintext(long snapshotId) throws Exception {
+        assertFalse("snapshot is still plaintext XML", isPlaintext(snapshotId));
     }
 
-    private void thenSnapshotIsNoLongerPlaintext(long snapshotId) throws Exception {
-        String content = Files.readString(snapshotFile(snapshotId), StandardCharsets.UTF_8);
-        assertFalse("snapshot is still plaintext XML", content.startsWith("<"));
+    private void thenSnapshotIsStillPlaintext(long snapshotId) throws Exception {
+        assertTrue("snapshot is no longer plaintext XML", isPlaintext(snapshotId));
+    }
+
+    private boolean isPlaintext(long snapshotId) throws Exception {
+        return Files.readString(snapshotFile(snapshotId), StandardCharsets.UTF_8)
+                .startsWith("<");
+    }
+
+    private void writeEncrypted(long snapshotId, byte[] content) throws Exception {
+        try (OutputStream out =
+                this.cryptoService.aesEncryptingStream(Files.newOutputStream(snapshotFile(snapshotId)))) {
+            out.write(content);
+        }
     }
 
     private Path snapshotFile(long snapshotId) {

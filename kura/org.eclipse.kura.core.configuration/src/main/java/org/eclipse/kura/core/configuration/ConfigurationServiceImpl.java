@@ -55,6 +55,7 @@ import org.eclipse.kura.core.configuration.internal.component.ConfigurationAdmin
 import org.eclipse.kura.core.configuration.internal.component.ConfigurationTransaction;
 import org.eclipse.kura.core.configuration.internal.component.PropertiesBuilder;
 import org.eclipse.kura.core.configuration.internal.component.SelfConfiguringComponentKind;
+import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotCodec;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotRollback;
 import org.eclipse.kura.core.configuration.internal.snapshot.SnapshotStore;
 import org.eclipse.kura.core.configuration.internal.update.ConfigurationUpdate;
@@ -128,7 +129,13 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
     private final ComponentKinds kinds =
             new ComponentKinds(this.registry, this.configurableComponents, this.selfConfiguringComponents);
     private final PropertiesBuilder propertiesBuilder = new PropertiesBuilder(this.context, () -> this.bundleContext);
-    private final SnapshotStore snapshotStore = new SnapshotStore(new SnapshotHost(), () -> this.cryptoService);
+    private final SnapshotStore snapshotStore = new SnapshotStore(
+            new SnapshotCodec(
+                    this::marshal,
+                    input -> unmarshal(input, XmlComponentConfigurations.class),
+                    () -> this.cryptoService),
+            this::getSnapshotsDirectory,
+            () -> this.systemService.getKuraSnapshotsCount());
 
     // ----------------------------------------------------------------
     //
@@ -1119,39 +1126,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
                 this.configurations,
                 this.snapshotStore,
                 requestedConfigurations);
-    }
-
-    private final class SnapshotHost implements SnapshotStore.Host {
-
-        @Override
-        public String snapshotsDirectory() {
-            return getSnapshotsDirectory();
-        }
-
-        @Override
-        public int maxSnapshotCount() {
-            return ConfigurationServiceImpl.this.systemService.getKuraSnapshotsCount();
-        }
-
-        @Override
-        public Set<Long> snapshotIds() throws KuraException {
-            return getSnapshots();
-        }
-
-        @Override
-        public XmlComponentConfigurations readSnapshot(final long id) throws KuraException {
-            return loadEncryptedSnapshotFileContent(id);
-        }
-
-        @Override
-        public void encode(final OutputStream out, final Object object) throws KuraException {
-            ConfigurationServiceImpl.this.marshal(out, object);
-        }
-
-        @Override
-        public <T> T decode(final InputStream input, final Class<T> clazz) throws KuraException {
-            return ConfigurationServiceImpl.this.unmarshal(input, clazz);
-        }
     }
 
     private final class ServiceContext implements ConfigurationServiceContext {

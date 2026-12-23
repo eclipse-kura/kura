@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 
 public class CloudConnectionStatusURL {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(CloudConnectionStatusURL.class);
+    private static final Logger logger = LoggerFactory.getLogger(CloudConnectionStatusURL.class);
 
     public static final String NOTIFICATION_TYPE = "notification_type";
     public static final String CCS = "ccs:";
@@ -88,7 +88,7 @@ public class CloudConnectionStatusURL {
                 props.put(NOTIFICATION_TYPE, StatusNotificationTypeEnum.LED);
                 props.put("led", identifier);
             } catch (Exception ex) {
-                LOGGER.warn("Invalid LED identifier in status notification URL {}", urlImage, ex);
+                logger.warn("Invalid LED identifier in status notification URL {}", urlImage, ex);
             }
         } else if (urlLowerCase.startsWith(LINUX_LED)) {
             String ledPath = urlImage.substring(LINUX_LED.length());

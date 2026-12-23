@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory;
 
 public class ProcessMonitorThread extends Thread {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(ProcessMonitorThread.class);
+    private static final Logger logger = LoggerFactory.getLogger(ProcessMonitorThread.class);
 
     private final Process proc;
     private final String stdin;
@@ -149,28 +149,28 @@ public class ProcessMonitorThread extends Thread {
                 try {
                     is.close();
                 } catch (IOException e) {
-                    LOGGER.debug("Failed to close the process output stream", e);
+                    logger.debug("Failed to close the process output stream", e);
                 }
             }
             if (es != null) {
                 try {
                     es.close();
                 } catch (IOException e) {
-                    LOGGER.debug("Failed to close the process error stream", e);
+                    logger.debug("Failed to close the process error stream", e);
                 }
             }
             if (obw != null) {
                 try {
                     obw.close();
                 } catch (IOException e) {
-                    LOGGER.debug("Failed to close the process input writer", e);
+                    logger.debug("Failed to close the process input writer", e);
                 }
             }
             if (os != null) {
                 try {
                     os.close();
                 } catch (IOException e) {
-                    LOGGER.debug("Failed to close the process input stream", e);
+                    logger.debug("Failed to close the process input stream", e);
                 }
             }
             if (this.proc != null) {

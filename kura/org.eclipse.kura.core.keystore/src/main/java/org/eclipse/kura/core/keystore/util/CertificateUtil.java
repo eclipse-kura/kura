@@ -74,7 +74,7 @@ import org.slf4j.LoggerFactory;
 
 public class CertificateUtil {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(CertificateUtil.class);
+    private static final Logger logger = LoggerFactory.getLogger(CertificateUtil.class);
 
     private CertificateUtil() {
 
@@ -222,7 +222,7 @@ public class CertificateUtil {
             try {
                 return toJavaX509Certificate(t);
             } catch (Exception e) {
-                LOGGER.debug("Unable to convert certificate", e);
+                logger.debug("Unable to convert certificate", e);
             }
             return null;
         }).collect(Collectors.toList());

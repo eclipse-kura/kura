@@ -18,10 +18,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.audit.AuditContext;
 import org.eclipse.kura.configuration.ComponentConfiguration;
+import org.eclipse.kura.configuration.FactoryComponentConfiguration;
 import org.osgi.framework.Filter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +40,15 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
         audit(() -> super.createFactoryConfiguration(factoryPid, pid, properties, takeSnapshot),
                 "Create factory configuration " + factoryPid + " " + pid);
         postConfigurationChangedEvent(pid);
+    }
+
+    @Override
+    public synchronized void createFactoryConfigurations(
+            final List<FactoryComponentConfiguration> configs, final boolean takeSnapshot) throws KuraException {
+        final String pids = formatPids(configs, FactoryComponentConfiguration::getPid);
+
+        audit(() -> super.createFactoryConfigurations(configs, takeSnapshot), "Create factory configurations: " + pids);
+        postConfigurationChangedEvent(pids);
     }
 
     @Override
@@ -133,13 +144,16 @@ public class ConfigurationServiceAuditFacade extends ConfigurationServiceImpl {
         }
     }
 
-    private String formatConfigurationPids(final List<ComponentConfiguration> configs) {
+    private static String formatConfigurationPids(final List<ComponentConfiguration> configs) {
+        return formatPids(configs, ComponentConfiguration::getPid);
+    }
+
+    private static <T> String formatPids(final List<T> configs, final Function<T, String> pidOf) {
         if (configs == null) {
             return "";
         }
 
-        return configs.stream().filter(Objects::nonNull).map(ComponentConfiguration::getPid).reduce("",
-                (a, b) -> a + " " + b);
+        return configs.stream().filter(Objects::nonNull).map(pidOf).reduce("", (a, b) -> a + " " + b);
     }
 
     private interface FallibleSupplier<T, E extends Throwable> {

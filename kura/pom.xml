@@ -251,6 +251,60 @@
                     </execution>
                 </executions>
             </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>${maven-pmd-plugin.version}</version>
+                <configuration>
+                    <rulesets>
+                        <ruleset>https://raw.githubusercontent.com/eclipse-kura/pmd-rulesets/refs/heads/develop/src/main/resources/eurotech-java-ruleset-BI.xml</ruleset>
+                    </rulesets>
+                    <failOnViolation>false</failOnViolation>
+                    <printFailingErrors>true</printFailingErrors>
+                    <includeTests>false</includeTests>
+                    <!-- plugin level, not execution level: the forked aggregate-pmd does not see the
+                         configuration of the execution that forks it -->
+                    <excludeRoots>
+                        <!-- third-party sources -->
+                        <excludeRoot>${maven.multiModuleProjectDirectory}/com.codeminders.hidapi-parent</excludeRoot>
+                        <excludeRoot>${maven.multiModuleProjectDirectory}/org.eclipse.soda.dk.comm-parent</excludeRoot>
+                        <excludeRoot>${maven.multiModuleProjectDirectory}/org.moka7</excludeRoot>
+                        <excludeRoot>${maven.multiModuleProjectDirectory}/emulator</excludeRoot>
+                        <excludeRoot>${maven.multiModuleProjectDirectory}/test-util</excludeRoot>
+                    </excludeRoots>
+                    <excludes>
+                        <exclude>**/KuraPayloadProto.java</exclude>
+                        <exclude>org/eclipse/tahu/protobuf/**</exclude>
+                    </excludes>
+                    <analysisCache>false</analysisCache>
+                    <linkXRef>false</linkXRef>
+                    <targetJdk>${maven.compiler.release}</targetJdk>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>net.sourceforge.pmd</groupId>
+                        <artifactId>pmd-core</artifactId>
+                        <version>${pmd.version}</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>net.sourceforge.pmd</groupId>
+                        <artifactId>pmd-java</artifactId>
+                        <version>${pmd.version}</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <!-- on demand only: one consolidated report (kura/target/pmd.xml) for all the bundles:
+                         mvn -f kura/pom.xml pmd:aggregate-pmd-check@en50716 -->
+                    <execution>
+                        <id>en50716</id>
+                        <goals>
+                            <goal>aggregate-pmd-check</goal>
+                        </goals>
+                        <phase>none</phase>
+                        <inherited>false</inherited>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 

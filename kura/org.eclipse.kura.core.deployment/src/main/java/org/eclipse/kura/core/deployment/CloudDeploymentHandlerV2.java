@@ -21,7 +21,6 @@ import static org.eclipse.kura.cloudconnection.request.RequestHandlerMessageCons
 import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
-import java.io.UnsupportedEncodingException;
 import java.nio.file.Files;
 import java.util.Date;
 import java.util.HashMap;
@@ -77,6 +76,7 @@ import org.osgi.util.tracker.ServiceTracker;
 import org.osgi.util.tracker.ServiceTrackerCustomizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.nio.charset.StandardCharsets;
 
 public class CloudDeploymentHandlerV2 implements ConfigurableComponent, RequestHandler {
 
@@ -525,10 +525,7 @@ public class CloudDeploymentHandlerV2 implements ConfigurableComponent, RequestH
             response.setResponseCode(KuraResponsePayload.RESPONSE_CODE_ERROR);
             response.setTimestamp(new Date());
             response.addMetric(METRIC_DOWNLOAD_STATUS, DownloadStatus.IN_PROGRESS.getStatusString());
-            try {
-                response.setBody("Another resource is already in download".getBytes("UTF-8"));
-            } catch (UnsupportedEncodingException e) {
-            }
+            response.setBody("Another resource is already in download".getBytes(StandardCharsets.UTF_8));
             return response;
         }
 
@@ -542,10 +539,7 @@ public class CloudDeploymentHandlerV2 implements ConfigurableComponent, RequestH
             response.setResponseCode(KuraResponsePayload.RESPONSE_CODE_ERROR);
             response.setException(ex);
             response.setTimestamp(new Date());
-            try {
-                response.setBody("Error checking download status".getBytes("UTF-8"));
-            } catch (UnsupportedEncodingException e) {
-            }
+            response.setBody("Error checking download status".getBytes(StandardCharsets.UTF_8));
             return response;
         }
 
@@ -590,6 +584,7 @@ public class CloudDeploymentHandlerV2 implements ConfigurableComponent, RequestH
                             deleteDeploymentPackageFile(dpFile);
                         }
                     } catch (IOException e1) {
+                        logger.warn("Unable to delete the deployment package file", e1);
                     }
                 } finally {
                     pendingPackageUrl = null;

@@ -14,6 +14,7 @@
 package org.eclipse.kura.cloudconnection.sparkplug.mqtt.factory;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -25,8 +26,9 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.CloudEndpoint;
 import org.eclipse.kura.cloudconnection.factory.CloudConnectionFactory;
+import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.configuration.FactoryComponentConfiguration;
+import org.eclipse.kura.core.configuration.ComponentConfigurationImpl;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 import org.osgi.framework.InvalidSyntaxException;
@@ -51,6 +53,7 @@ public class SparkplugCloudConnectionFactory implements CloudConnectionFactory {
             + ComponentConstants.REFERENCE_TARGET_SUFFIX;
 
     private static final String REFERENCE_TARGET_VALUE_FORMAT = "(" + ConfigurationService.KURA_SERVICE_PID + "=%s)";
+    private static final String SERVICE_FACTORY_PID = "service.factoryPid";
 
     private ConfigurationService configurationService;
 
@@ -81,11 +84,31 @@ public class SparkplugCloudConnectionFactory implements CloudConnectionFactory {
         dataServiceProperties.put(DATA_TRANSPORT_SERVICE_REFERENCE_NAME,
                 String.format(REFERENCE_TARGET_VALUE_FORMAT, dataTransportServicePid));
 
-        this.configurationService.createFactoryConfigurations(Arrays.asList(
-                new FactoryComponentConfiguration(CLOUD_ENDPOINT_FACTORY_PID, pid, cloudEndpointProperties),
-                new FactoryComponentConfiguration(DATA_SERVICE_FACTORY_PID, dataServicePid, dataServiceProperties),
-                new FactoryComponentConfiguration(DATA_TRANSPORT_SERVICE_FACTORY_PID, dataTransportServicePid, null)),
-                true);
+        createComponents(Arrays.asList(
+                newComponent(CLOUD_ENDPOINT_FACTORY_PID, pid, cloudEndpointProperties),
+                newComponent(DATA_SERVICE_FACTORY_PID, dataServicePid, dataServiceProperties),
+                newComponent(DATA_TRANSPORT_SERVICE_FACTORY_PID, dataTransportServicePid, Collections.emptyMap())));
+    }
+
+    private void createComponents(final List<ComponentConfiguration> components) throws KuraException {
+        final Set<String> existingPids = this.configurationService.getConfigurableComponentPids();
+
+        for (final ComponentConfiguration component : components) {
+            if (existingPids.contains(component.getPid())) {
+                throw new KuraException(KuraErrorCode.INVALID_PARAMETER,
+                        "pid " + component.getPid() + " already exists");
+            }
+        }
+
+        this.configurationService.updateConfigurations(components, true);
+    }
+
+    private static ComponentConfiguration newComponent(final String factoryPid, final String pid,
+            final Map<String, Object> properties) {
+        final Map<String, Object> componentProperties = new HashMap<>(properties);
+        componentProperties.put(SERVICE_FACTORY_PID, factoryPid);
+
+        return new ComponentConfigurationImpl(pid, null, componentProperties);
     }
 
     @Override

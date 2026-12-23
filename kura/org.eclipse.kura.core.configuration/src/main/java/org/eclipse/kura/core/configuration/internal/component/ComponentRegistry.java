@@ -60,21 +60,8 @@ public final class ComponentRegistry {
 
         if (hasServicePid(pid)) {
             logger.error("Configuration of component {} rejected: an instance with the same pid already exists", pid);
-            throw newExistingPidFailure(pid);
+            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid " + pid + " already exists");
         }
-    }
-
-    public synchronized void requireUnusedPid(final String pid) throws KuraException {
-        requireNewPid(pid);
-
-        if (isTracked(pid)) {
-            logger.error("Configuration of component {} rejected: a component with the same pid already exists", pid);
-            throw newExistingPidFailure(pid);
-        }
-    }
-
-    private static KuraException newExistingPidFailure(final String pid) {
-        return new KuraException(KuraErrorCode.INVALID_PARAMETER, "pid " + pid + " already exists");
     }
 
     public synchronized String servicePidOf(final String pid) {

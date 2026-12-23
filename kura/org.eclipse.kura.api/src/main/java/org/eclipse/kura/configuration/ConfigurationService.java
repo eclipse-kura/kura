@@ -180,32 +180,6 @@ public interface ConfigurationService {
             String factoryPid, String pid, Map<String, Object> properties, boolean takeSnapshot) throws KuraException;
 
     /**
-     * Creates several ConfigurableComponent instances with a single update, for example the components of a cloud
-     * connection, which refer to each other.
-     * <br>
-     * No instance is created if the PID of any of them already exists. The instances are then created as described in
-     * {@link #updateConfigurations(List, boolean)}: when strict configuration validation is enabled, either all the
-     * instances are created or none of them; when it is disabled, the instances that can be stored are created and the
-     * others are reported with a {@link KuraPartialConfigurationUpdateException}.
-     *
-     * @param configs
-     *            the instances to create, in the order of creation.
-     * @param takeSnapshot
-     *            if set to true a snapshot will be taken after all the instances have been created.
-     * @throws KuraConfigurationUpdateException
-     *             if strict validation is enabled and one or more instances cannot be created or the requested snapshot
-     *             cannot be stored; no instance is created
-     * @throws KuraException
-     *             if {@code configs} or any entry is {@code null} or the PID of an instance already exists
-     *             ({@code INVALID_PARAMETER}), or, with strict validation disabled, if one or more instances cannot be
-     *             created ({@link KuraPartialConfigurationUpdateException})
-     *
-     * @since 3.0
-     */
-    public void createFactoryConfigurations(List<FactoryComponentConfiguration> configs, boolean takeSnapshot)
-            throws KuraException;
-
-    /**
      * Deletes the ConfigurableComponent instance having the specified PID.
      * Removes the component configuration and, if requested, takes a new snapshot.
      * <br>

@@ -22,7 +22,6 @@ import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.configuration.FactoryComponentConfiguration;
 import org.junit.Test;
 
 public class RegisteredServiceNullInputTest {
@@ -48,24 +47,6 @@ public class RegisteredServiceNullInputTest {
         thenTheUpdateFailsWith(KuraErrorCode.INVALID_PARAMETER);
     }
 
-    @Test
-    public void nullListOfNewInstancesIsRejectedWithInvalidParameter() throws Exception {
-        givenTheRegisteredConfigurationService();
-
-        whenInstancesAreCreated(null);
-
-        thenTheUpdateFailsWith(KuraErrorCode.INVALID_PARAMETER);
-    }
-
-    @Test
-    public void nullNewInstanceIsRejectedWithInvalidParameter() throws Exception {
-        givenTheRegisteredConfigurationService();
-
-        whenInstancesAreCreated(Collections.singletonList(null));
-
-        thenTheUpdateFailsWith(KuraErrorCode.INVALID_PARAMETER);
-    }
-
     private void givenTheRegisteredConfigurationService() throws Exception {
         this.configurationService = WaitUtil.waitForService(ConfigurationService.class);
     }
@@ -73,14 +54,6 @@ public class RegisteredServiceNullInputTest {
     private void whenConfigurationsAreUpdated(final List<ComponentConfiguration> configurations) {
         try {
             this.configurationService.updateConfigurations(configurations);
-        } catch (final Exception e) {
-            this.occurredException = e;
-        }
-    }
-
-    private void whenInstancesAreCreated(final List<FactoryComponentConfiguration> instances) {
-        try {
-            this.configurationService.createFactoryConfigurations(instances, false);
         } catch (final Exception e) {
             this.occurredException = e;
         }

@@ -39,7 +39,6 @@ import org.eclipse.kura.KuraIOException;
 import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurableComponent;
 import org.eclipse.kura.configuration.ConfigurationService;
-import org.eclipse.kura.configuration.FactoryComponentConfiguration;
 import org.eclipse.kura.configuration.KuraConfigurationUpdateException;
 import org.eclipse.kura.configuration.Password;
 import org.eclipse.kura.configuration.SelfConfiguringComponent;
@@ -509,35 +508,6 @@ public class ConfigurationServiceImpl implements ConfigurationService, OCDServic
         } else if (takeSnapshot) {
             snapshot();
         }
-    }
-
-    @Override
-    public synchronized void createFactoryConfigurations(
-            final List<FactoryComponentConfiguration> configs, final boolean takeSnapshot) throws KuraException {
-        if (configs == null) {
-            throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "configs cannot be null");
-        }
-
-        final List<ComponentConfiguration> newInstances = new ArrayList<>();
-
-        for (final FactoryComponentConfiguration config : configs) {
-            if (config == null) {
-                throw new KuraException(KuraErrorCode.INVALID_PARAMETER, "configuration cannot be null");
-            }
-
-            this.registry.requireUnusedPid(config.getPid());
-            newInstances.add(toComponentConfiguration(config));
-        }
-
-        encryptUpdateInputs(newInstances);
-        newUpdate(newInstances).applyAll(takeSnapshot);
-    }
-
-    private static ComponentConfiguration toComponentConfiguration(final FactoryComponentConfiguration config) {
-        final Map<String, Object> properties = new HashMap<>(config.getProperties());
-        properties.put(ConfigurationAdmin.SERVICE_FACTORYPID, config.getFactoryPid());
-
-        return new ComponentConfigurationImpl(config.getPid(), null, properties);
     }
 
     @Override

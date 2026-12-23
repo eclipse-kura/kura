@@ -127,27 +127,24 @@ public class SelfConfiguringComponentTypeCheckTest {
     }
 
     @Test
-    public void configurationWithAScalarOfTheWrongTypeIsKeptWithValidationDisabled() throws Throwable {
+    public void configurationWithAScalarOfTheWrongTypeIsNotReportedWithValidationDisabled() throws Throwable {
         givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
         givenValidationDisabled();
 
         whenTheComponentConfigurationIsRequested();
 
-        thenTheConfigurationIsReported();
-        thenTheReportedValueIs(INT_ATTR, "5");
-        thenTheReportedValueIs(STRING_ATTR, "value");
+        thenNoConfigurationIsReported();
     }
 
     @Test
-    public void configurationWithAnArrayOfTheWrongTypeIsKeptWithValidationDisabled() throws Throwable {
+    public void configurationWithAnArrayOfTheWrongTypeIsNotReportedWithValidationDisabled() throws Throwable {
         givenSelfConfiguringComponentReturning(
                 definition(), properties(INT_ATTR, 5, STRING_ATTR, new Integer[] {1, 2}));
         givenValidationDisabled();
 
         whenTheComponentConfigurationIsRequested();
 
-        thenTheConfigurationIsReported();
-        thenTheReportedValueIs(INT_ATTR, 5);
+        thenNoConfigurationIsReported();
     }
 
     @Test
@@ -162,14 +159,27 @@ public class SelfConfiguringComponentTypeCheckTest {
     }
 
     @Test
-    public void snapshotHoldsAValueOfTheWrongTypeWithValidationDisabled() throws Throwable {
+    public void snapshotKeepsThePreviousConfigurationWhenAValueHasTheWrongType() throws Throwable {
         givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
+        givenLatestSnapshotWith(properties(INT_ATTR, 3, STRING_ATTR, "previous"));
+
+        whenASnapshotIsTaken();
+
+        thenTheSnapshotValueIs(INT_ATTR, 3);
+        thenTheSnapshotValueIs(STRING_ATTR, "previous");
+    }
+
+    @Test
+    public void snapshotKeepsThePreviousConfigurationWhenAValueHasTheWrongTypeWithValidationDisabled()
+            throws Throwable {
+        givenSelfConfiguringComponentReturning(definition(), properties(INT_ATTR, "5", STRING_ATTR, "value"));
+        givenLatestSnapshotWith(properties(INT_ATTR, 3, STRING_ATTR, "previous"));
         givenValidationDisabled();
 
         whenASnapshotIsTaken();
 
-        thenTheSnapshotValueIs(INT_ATTR, "5");
-        thenTheSnapshotValueIs(STRING_ATTR, "value");
+        thenTheSnapshotValueIs(INT_ATTR, 3);
+        thenTheSnapshotValueIs(STRING_ATTR, "previous");
     }
 
     @Test
@@ -209,6 +219,11 @@ public class SelfConfiguringComponentTypeCheckTest {
         this.isolated.saveSnapshot(Collections.emptyList());
         this.isolated.activate();
         this.isolated.getService().registerSelfConfiguringComponent(PID, PID);
+    }
+
+    private void givenLatestSnapshotWith(final Map<String, Object> properties) throws Throwable {
+        this.isolated.saveSnapshot(
+                Collections.singletonList(new ComponentConfigurationImpl(PID, definition(), properties)));
     }
 
     private void givenValidationDisabled() {

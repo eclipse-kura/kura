@@ -56,6 +56,18 @@ node {
         }
     }
 
+    stage('Generate PMD report') {
+        timeout(time: 2, unit: 'HOURS') {
+            dir("kura") {
+                withMaven(jdk: 'temurin-jdk21-latest', maven: 'apache-maven-3.9.9', publisherStrategy: 'EXPLICIT') {
+                    sh "mvn -B -ntp -f kura/pom.xml pmd:aggregate-pmd-check@en50716"
+                }
+
+                archiveArtifacts artifacts: 'kura/target/pmd.xml', allowEmptyArchive: false
+            }
+        }
+    }
+
     stage('Generate Allure report') {
         timeout(time: 30, unit: 'MINUTES') {
             dir("kura") {
@@ -151,6 +163,7 @@ node {
                                 -Dsonar.organization=eclipse \
                                 -Dsonar.host.url=${SONAR_HOST_URL} \
                                 ${analysisParameters} \
+                                -Dsonar.java.pmd.reportPaths=\${PWD}/kura/target/pmd.xml \
                                 -Dsonar.projectKey=org.eclipse.kura:kura \
                                 -Dsonar.exclusions=**/*.xml,**/*.yml,test-util/**/*,emulator/**/*,com.codeminders.hidapi-parent/**/*,org.moka7/**/*,org.eclipse.soda.dk.comm-parent/**/*,org.eclipse.kura.sun.misc/**/*,log4j2-api-config/**/*,org.usb4java/**/*,usb4java-javax/**/* \
                                 -Dsonar.cpd.exclusions=**/*Metatype.java,**/*Options.java \

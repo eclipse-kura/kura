@@ -19,22 +19,23 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.cloudconnection.factory.CloudConnectionFactory;
 import org.eclipse.kura.cloudconnection.sparkplug.mqtt.factory.SparkplugCloudConnectionFactory;
-import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.FactoryComponentConfiguration;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -129,13 +130,12 @@ public class SparkplugCloudConnectionFactoryTest {
     }
 
     @Test
-    public void shouldNotCreateAnyComponentWhenOneAlreadyExists() throws KuraException {
-        givenExistingComponent("org.eclipse.kura.cloudconnection.sparkplug.mqtt.data.SparkplugDataService-test");
+    public void shouldReportTheRejectionOfTheConfigurationService() throws KuraException {
+        givenConfigurationServiceRejectsTheComponents();
 
         whenCreateConfiguration("org.eclipse.kura.cloudconnection.sparkplug.mqtt.endpoint.SparkplugCloudEndpoint-test");
 
         thenExceptionOccurred(KuraException.class);
-        thenNoComponentIsCreated();
     }
 
     @Test
@@ -183,8 +183,10 @@ public class SparkplugCloudConnectionFactoryTest {
      * Given
      */
 
-    private void givenExistingComponent(String pid) {
-        when(this.configuratioServiceMock.getConfigurableComponentPids()).thenReturn(Collections.singleton(pid));
+    private void givenConfigurationServiceRejectsTheComponents() throws KuraException {
+        doThrow(new KuraException(KuraErrorCode.INVALID_PARAMETER, "already exists"))
+                .when(this.configuratioServiceMock)
+                .createFactoryConfigurations(any(), anyBoolean());
     }
 
     /*
@@ -228,24 +230,20 @@ public class SparkplugCloudConnectionFactoryTest {
     private void thenFactoryComponentIsCreated(
             String expectedFactoryPid, String expectedPid, Map<String, Object> expectedProperties)
             throws KuraException {
-        Map<String, Object> properties = new HashMap<>(expectedProperties);
-        properties.put("service.factoryPid", expectedFactoryPid);
+        FactoryComponentConfiguration created = createdComponents().get(expectedPid);
 
-        assertEquals(properties, createdComponents().get(expectedPid));
-    }
-
-    private void thenNoComponentIsCreated() throws KuraException {
-        verify(this.configuratioServiceMock, never()).updateConfigurations(any(), anyBoolean());
+        assertNotNull(created);
+        assertEquals(expectedFactoryPid, created.getFactoryPid());
+        assertEquals(expectedProperties, created.getProperties());
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Map<String, Object>> createdComponents() throws KuraException {
-        ArgumentCaptor<List<ComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
-        verify(this.configuratioServiceMock, times(1)).updateConfigurations(captor.capture(), eq(true));
+    private Map<String, FactoryComponentConfiguration> createdComponents() throws KuraException {
+        ArgumentCaptor<List<FactoryComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
+        verify(this.configuratioServiceMock, times(1)).createFactoryConfigurations(captor.capture(), eq(true));
 
         return captor.getValue().stream()
-                .collect(Collectors.toMap(
-                        ComponentConfiguration::getPid, ComponentConfiguration::getConfigurationProperties));
+                .collect(Collectors.toMap(FactoryComponentConfiguration::getPid, Function.identity()));
     }
 
     private void thenReturnedStackComponentPidsContain(String expectedPid) {

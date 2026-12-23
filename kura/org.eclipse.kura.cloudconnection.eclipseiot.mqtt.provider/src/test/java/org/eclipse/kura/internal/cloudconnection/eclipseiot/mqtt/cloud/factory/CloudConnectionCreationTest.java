@@ -16,21 +16,19 @@ package org.eclipse.kura.internal.cloudconnection.eclipseiot.mqtt.cloud.factory;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import java.util.Collections;
 import java.util.List;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
-import org.eclipse.kura.configuration.ComponentConfiguration;
 import org.eclipse.kura.configuration.ConfigurationService;
+import org.eclipse.kura.configuration.FactoryComponentConfiguration;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -49,19 +47,17 @@ public class CloudConnectionCreationTest {
         whenAConnectionIsCreated(CONNECTION_PID);
 
         thenNoExceptionOccurred();
-        thenTheComponentsAreCreatedInOneUpdate(this.factory.getStackComponentsPids(CONNECTION_PID));
+        thenTheComponentsAreCreatedTogether(this.factory.getStackComponentsPids(CONNECTION_PID));
     }
 
     @Test
-    public void noComponentIsCreatedWhenOneAlreadyExists() throws KuraException {
+    public void rejectionOfTheConfigurationServiceIsReported() throws KuraException {
         givenFactory();
-        givenExistingComponent(
-                this.factory.getStackComponentsPids(CONNECTION_PID).get(1));
+        givenConfigurationServiceRejectsTheComponents();
 
         whenAConnectionIsCreated(CONNECTION_PID);
 
         thenTheCreationFailsWith(KuraErrorCode.INVALID_PARAMETER);
-        thenNoComponentIsCreated();
     }
 
     @Test
@@ -78,8 +74,10 @@ public class CloudConnectionCreationTest {
         this.factory.setConfigurationService(this.configurationService);
     }
 
-    private void givenExistingComponent(final String pid) {
-        when(this.configurationService.getConfigurableComponentPids()).thenReturn(Collections.singleton(pid));
+    private void givenConfigurationServiceRejectsTheComponents() throws KuraException {
+        doThrow(new KuraException(KuraErrorCode.INVALID_PARAMETER, "already exists"))
+                .when(this.configurationService)
+                .createFactoryConfigurations(any(), anyBoolean());
     }
 
     private void whenAConnectionIsCreated(final String pid) {
@@ -100,22 +98,20 @@ public class CloudConnectionCreationTest {
     }
 
     @SuppressWarnings("unchecked")
-    private void thenTheComponentsAreCreatedInOneUpdate(final List<String> expectedPids) throws KuraException {
-        final ArgumentCaptor<List<ComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
-        verify(this.configurationService).updateConfigurations(captor.capture(), eq(true));
+    private void thenTheComponentsAreCreatedTogether(final List<String> expectedPids) throws KuraException {
+        final ArgumentCaptor<List<FactoryComponentConfiguration>> captor = ArgumentCaptor.forClass(List.class);
+        verify(this.configurationService).createFactoryConfigurations(captor.capture(), eq(true));
         verify(this.configurationService, never()).createFactoryConfiguration(any(), any(), any(), anyBoolean());
 
-        final List<ComponentConfiguration> created = captor.getValue();
+        final List<FactoryComponentConfiguration> created = captor.getValue();
 
         assertEquals(
                 expectedPids,
-                created.stream().map(ComponentConfiguration::getPid).toList());
-        assertTrue(created.stream()
-                .allMatch(component -> component.getConfigurationProperties().containsKey("service.factoryPid")));
+                created.stream().map(FactoryComponentConfiguration::getPid).toList());
     }
 
     private void thenNoComponentIsCreated() throws KuraException {
-        verify(this.configurationService, never()).updateConfigurations(any(), anyBoolean());
+        verify(this.configurationService, never()).createFactoryConfigurations(any(), anyBoolean());
         verify(this.configurationService, never()).createFactoryConfiguration(any(), any(), any(), anyBoolean());
     }
 }

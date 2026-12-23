@@ -59,7 +59,7 @@ node {
                     sh "mvn -B -f kura/test/pom.xml pmd:pmd@test-annotations"
                 }
 
-                archiveArtifacts artifacts: 'kura/target/pmd.xml,kura/test/*/target/pmd-tests/pmd.xml', allowEmptyArchive: false
+                archiveArtifacts artifacts: 'kura/target/pmd.xml', allowEmptyArchive: false
             }
         }
     }

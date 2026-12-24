@@ -36,12 +36,13 @@ public class SupervisionFailureRebootTest {
     private static final String EXPECTED_REBOOT_CAUSE = "watchdog-poll-failure: java.lang.IllegalStateException";
     private static final String EXPECTED_ERROR_REBOOT_CAUSE = "watchdog-poll-failure: java.lang.NoClassDefFoundError";
     private static final int PING_INTERVAL_MS = 20;
-    private static final long SHORT_GRACE_PERIOD_MS = 200;
+    private static final int SHORT_GRACE_PERIOD_MS = 200;
     private static final long REBOOT_WAIT_TIMEOUT_MS = 10000;
     private static final long OBSERVATION_TIME_MS = 300;
 
     private final SupervisionTestWatchdogServiceImpl svc = new SupervisionTestWatchdogServiceImpl();
     private int keepAlivesBeforeObservation;
+    private int rebootGracePeriodMs = WatchdogServiceOptions.DEFAULT_REBOOT_GRACE_PERIOD_MS;
 
     @Test
     public void supervisionFailureRequestsReboot() throws Exception {
@@ -174,8 +175,8 @@ public class SupervisionFailureRebootTest {
         this.svc.setSupervisionError(new NoClassDefFoundError("injected supervision error"));
     }
 
-    private void givenGracePeriod(final long gracePeriodMs) {
-        this.svc.setGracePeriodMs(gracePeriodMs);
+    private void givenGracePeriod(final int gracePeriodMs) {
+        this.rebootGracePeriodMs = gracePeriodMs;
     }
 
     private void givenRebootFails() {
@@ -188,6 +189,7 @@ public class SupervisionFailureRebootTest {
         properties.put("watchdogDevice", WATCHDOG_DEVICE);
         properties.put("pingInterval", PING_INTERVAL_MS);
         properties.put("rebootCauseFilePath", REBOOT_CAUSE_FILE);
+        properties.put("rebootGracePeriod", this.rebootGracePeriodMs);
         this.svc.activate(properties);
     }
 
@@ -196,7 +198,7 @@ public class SupervisionFailureRebootTest {
     }
 
     private void whenGracePeriodElapses() throws InterruptedException {
-        Thread.sleep(SHORT_GRACE_PERIOD_MS * 2);
+        Thread.sleep(SHORT_GRACE_PERIOD_MS * 2L);
     }
 
     private void whenWatchdogIsObserved() throws InterruptedException {

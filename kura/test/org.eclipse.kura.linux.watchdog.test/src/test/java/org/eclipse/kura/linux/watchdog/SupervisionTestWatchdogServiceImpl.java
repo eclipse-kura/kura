@@ -23,15 +23,12 @@ import org.eclipse.kura.watchdog.CriticalComponent;
 
 class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
-    private static final long DEFAULT_GRACE_PERIOD_MS = 300000;
-
     private final AtomicInteger unregisteredCheckinWarnings = new AtomicInteger();
     private final List<String> shortTimeoutWarnings = new CopyOnWriteArrayList<>();
     private final CountingWatchdogDevice device = new CountingWatchdogDevice();
     private volatile boolean supervisionFailing;
     private volatile Error supervisionError;
     private volatile boolean rebootFailing;
-    private volatile long gracePeriodMs = DEFAULT_GRACE_PERIOD_MS;
     private volatile long unregisteredCheckinWarningIntervalNs = -1;
     private int rebootRequests;
 
@@ -48,11 +45,6 @@ class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
     @Override
     protected void stopWatchdogd() {
         // do not run system commands in tests
-    }
-
-    @Override
-    protected long getGracePeriod() {
-        return this.gracePeriodMs;
     }
 
     @Override
@@ -107,10 +99,6 @@ class SupervisionTestWatchdogServiceImpl extends HookedWatchdogServiceImpl {
 
     void setRebootFailing(final boolean rebootFailing) {
         this.rebootFailing = rebootFailing;
-    }
-
-    void setGracePeriodMs(final long gracePeriodMs) {
-        this.gracePeriodMs = gracePeriodMs;
     }
 
     void setUnregisteredCheckinWarningIntervalNs(final long intervalNs) {

@@ -31,9 +31,11 @@ The WatchdogService provides the following configuration parameters:
 
 * **Watchdog device path** - sets the watchdog device path. Only used in direct mode.
 
-* **Reboot Cause File Path** - sets the path to the file that will contain the reboot cause information.
+* **Reboot Cause File Path** - sets the path to the file that will contain the reboot cause information. An existing file is overwritten.
 
-* **Fail on unavailable device** - only used in direct mode. If enabled and the watchdog device does not exist or cannot be opened, the service requests a system reboot after a grace period of 5 minutes instead of running without hardware supervision.
+* **Fail on unavailable device** - only used in direct mode. If enabled and the watchdog device does not exist or cannot be opened, the service requests a system reboot after 5 minutes instead of running without hardware supervision.
+
+* **Reboot grace period** - the time, in milliseconds and counted from the reboot request, during which the service keeps notifying the watchdog so that the system can shut down cleanly. The value can be set between 0 and 600 seconds; the default is 300 seconds (5 minutes). If it is set to 0, the service stops notifying the watchdog as soon as the reboot is requested.
 
 Refer to the [Watchdog Service](../core-services/watchdog-service.md) page for further details on the configuration parameters.
 
@@ -43,7 +45,7 @@ The WatchdogService references a list of Critical Components that correspond to 
 
 **CriticalComponent** is an interface that can be used to denote a component that is crucial to system operations. If a component implements CriticalComponent, then it must state its name as well as its **criticalComponentTimeout**. The name is a unique identifier in the system. The timeout is the length of time in milliseconds that the CriticalComponent must "check in" with the WatchdogService. If the CriticalComponent extends beyond the period of time specified in this timeout, a system reboot will be performed based on the WatchdogService configuration.
 
-The WatchdogService checks the registered CriticalComponents at every pingInterval. If at least one of them has not "checked in" within its criticalComponentTimeout, the WatchdogService writes the name of the component to the reboot cause file and requests a system reboot. It keeps notifying the watchdog for a grace period of 5 minutes to allow a clean shutdown, then it stops: if the shutdown hangs, the system is reset when the watchdog timeout expires, by the hardware watchdog in direct mode or by systemd in systemd mode. If the reboot request fails, the WatchdogService stops notifying the watchdog immediately. When the WatchdogService is enabled and no application is using it, the service runs silently in the background.
+The WatchdogService checks the registered CriticalComponents at every pingInterval. If at least one of them has not "checked in" within its criticalComponentTimeout, the WatchdogService writes the name of the component to the reboot cause file and requests a system reboot. It keeps notifying the watchdog for the configured reboot grace period (5 minutes by default) to allow a clean shutdown, then it stops: if the shutdown hangs, the system is reset when the watchdog timeout expires, by the hardware watchdog in direct mode or by systemd in systemd mode. If the reboot request fails, the WatchdogService stops notifying the watchdog immediately. When the WatchdogService is enabled and no application is using it, the service runs silently in the background.
 
 An example of the WatchdogService can be found [here](https://github.com/eurotech/edc-examples/blob/master/com.eurotech.framework.edcdevkit).
 
@@ -88,8 +90,8 @@ The `WatchdogState` can assume the following values:
 | - | - |
 | `DISABLED` | The WatchdogService is disabled by configuration and does not supervise the system. |
 | `SUPERVISING` | The watchdog is periodically refreshed: in direct mode the watchdog device is open, in systemd mode Kura is sending keep-alive notifications to systemd. |
-| `DEVICE_UNAVAILABLE` | The WatchdogService is enabled but the selected watchdog cannot be used: in direct mode the watchdog device does not exist or cannot be opened, in systemd mode the notification socket or the `systemd-notify` command is not available. If the service is configured to fail on unavailable device, this is also the state during the grace period that precedes the reboot request. |
-| `REBOOT_REQUESTED` | A system reboot has been requested, either because a CriticalComponent timed out or because the watchdog device is still unavailable at the end of the grace period. The state is kept while a failed reboot is being retried. |
+| `DEVICE_UNAVAILABLE` | The WatchdogService is enabled but the selected watchdog cannot be used: in direct mode the watchdog device does not exist or cannot be opened, in systemd mode the notification socket or the `systemd-notify` command is not available. If the service is configured to fail on unavailable device, this is also the state during the 5 minutes that precede the reboot request. |
+| `REBOOT_REQUESTED` | A system reboot has been requested, either because a CriticalComponent timed out or because the watchdog device is still unavailable after 5 minutes. The state is kept while a failed reboot is being retried. |
 
 The following code snippet demonstrates how to check the supervision state:
 

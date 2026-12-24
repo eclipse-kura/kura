@@ -53,7 +53,7 @@ public class UnprivilegedShellCommandTest {
 
         whenExecutedUnprivileged();
 
-        thenSuRuns("timeout -s SIGTERM 5 /bin/sh -c 'exit 3'");
+        thenSuRuns("timeout -k 5 -s SIGTERM 5 /bin/sh -c 'exit 3'");
     }
 
     @Test
@@ -89,7 +89,7 @@ public class UnprivilegedShellCommandTest {
 
         whenExecutedUnprivileged();
 
-        thenSuRuns("timeout -s SIGTERM 5 /bin/sh -c 'sleep 1 ; sleep 30'");
+        thenSuRuns("timeout -k 5 -s SIGTERM 5 /bin/sh -c 'sleep 1 ; sleep 30'");
     }
 
     @Test
@@ -98,7 +98,7 @@ public class UnprivilegedShellCommandTest {
 
         whenExecutedUnprivileged();
 
-        thenSuRuns("timeout -s SIGTERM 5 /bin/sh -c 'echo '\\''a b'\\'''");
+        thenSuRuns("timeout -k 5 -s SIGTERM 5 /bin/sh -c 'echo '\\''a b'\\'''");
     }
 
     @Test
@@ -108,7 +108,7 @@ public class UnprivilegedShellCommandTest {
 
         whenExecutedUnprivileged();
 
-        thenSuRuns("ENV1=VALUE1 timeout -s SIGTERM 5 /bin/sh -c 'exit 3'");
+        thenSuRuns("ENV1=VALUE1 timeout -k 5 -s SIGTERM 5 /bin/sh -c 'exit 3'");
     }
 
     @Test
@@ -117,7 +117,7 @@ public class UnprivilegedShellCommandTest {
 
         whenExecutedUnprivileged();
 
-        thenSuRuns("timeout -s SIGTERM 5 ls -l");
+        thenSuRuns("timeout -k 5 -s SIGTERM 5 ls -l");
     }
 
     private void givenCommand(String commandLine, boolean executeInAShell, int timeout) {

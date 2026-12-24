@@ -43,6 +43,7 @@ import org.junit.Test;
 public class ExecutorUtilFailureReportingTest {
 
     private static final int START_FAILURE_EXIT_VALUE = 1;
+    private static final int COMMAND_NOT_FOUND_EXIT_VALUE = 127;
     private static final String START_FAILURE = "Failed to start command: ";
     private static final String MISSING_EXECUTABLE = "/nonexistent/kura-missing-command";
     private static final String CALL_SITE_FAILURE_MESSAGE = "Working directory does not exist";
@@ -82,6 +83,20 @@ public class ExecutorUtilFailureReportingTest {
         thenCallbackIsCalledOnce();
         thenExitCodeIs(START_FAILURE_EXIT_VALUE);
         thenErrorStreamContains(START_FAILURE);
+        thenErrorStreamContains(MISSING_EXECUTABLE);
+    }
+
+    @Test
+    public void commandNotFoundWithTimeoutReportsCommandNotFound() {
+        givenRealExecutor();
+        givenCommand(MISSING_EXECUTABLE);
+        givenTimeout(COMMAND_TIMEOUT_SECONDS);
+        givenCallerErrorStream("");
+
+        whenExecutedSync();
+
+        thenExitCodeIs(COMMAND_NOT_FOUND_EXIT_VALUE);
+        thenTimedOutIs(false);
         thenErrorStreamContains(MISSING_EXECUTABLE);
     }
 

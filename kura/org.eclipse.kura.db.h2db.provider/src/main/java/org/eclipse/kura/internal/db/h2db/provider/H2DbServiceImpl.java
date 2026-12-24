@@ -186,7 +186,9 @@ public class H2DbServiceImpl
         logger.info("deactivate...");
         this.executor.shutdown();
         try {
-            this.executor.awaitTermination(1, TimeUnit.MINUTES);
+            if (!this.executor.awaitTermination(1, TimeUnit.MINUTES)) {
+                logger.warn("The database executor did not terminate within {} {}", 1, TimeUnit.MINUTES);
+            }
         } catch (InterruptedException e1) {
             logger.warn("Interrupted while waiting for db shutdown");
             Thread.currentThread().interrupt();
@@ -408,7 +410,9 @@ public class H2DbServiceImpl
 
     private void awaitExecutorServiceTermination() {
         try {
-            this.executorService.awaitTermination(1, TimeUnit.MINUTES);
+            if (!this.executorService.awaitTermination(1, TimeUnit.MINUTES)) {
+                logger.warn("The database executor service did not terminate within {} {}", 1, TimeUnit.MINUTES);
+            }
         } catch (InterruptedException e1) {
             logger.warn("Interrupted while waiting for db shutdown");
             Thread.currentThread().interrupt();

@@ -95,7 +95,9 @@ public class JettyServerHolder {
                 FrameworkUtil.getBundle(JettyServerHolder.class).getBundleContext();
         this.workDir = new File(context.getDataFile(""), "jettyWorkDir_" + System.nanoTime());
 
-        this.workDir.mkdir();
+        if (!this.workDir.mkdir()) {
+            logger.warn("Unable to create the Jetty work directory {}", this.workDir);
+        }
 
         for (int port : this.options.getHttpPorts()) {
             ServerConnector httpConnector = createHttpConnector(port);

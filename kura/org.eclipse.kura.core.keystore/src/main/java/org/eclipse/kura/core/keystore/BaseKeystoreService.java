@@ -97,6 +97,15 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
 
     protected EventAdmin eventAdmin;
 
+    /**
+     * Guards the keystore content and the options used to access it. It must be held for the whole load-modify-save
+     * sequence of every change.
+     *
+     * CRL management must not be called while holding this lock: it reads the keystore while holding its own locks, so
+     * doing that can cause a deadlock.
+     */
+    protected final Object keystoreLock = new Object();
+
     private final Object crlLock = new Object();
 
     private Optional<CRLManager> crlManager = Optional.empty();
@@ -183,18 +192,20 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
         if (isNull(alias) || alias.trim().isEmpty() || isNull(entry)) {
             throw new IllegalArgumentException("Input cannot be null or empty!");
         }
-        KeystoreInstance ks = loadKeystore();
-
-        final ProtectionParameter protectionParameter;
-
-        if (entry instanceof TrustedCertificateEntry) {
-            protectionParameter = null;
-        } else {
-            protectionParameter = new PasswordProtection(ks.getPassword());
-        }
         try {
-            ks.getKeystore().setEntry(alias, entry, protectionParameter);
-            saveKeystore(ks);
+            synchronized (this.keystoreLock) {
+                final KeystoreInstance ks = loadKeystore();
+                final ProtectionParameter protectionParameter;
+
+                if (entry instanceof TrustedCertificateEntry) {
+                    protectionParameter = null;
+                } else {
+                    protectionParameter = new PasswordProtection(ks.getPassword());
+                }
+
+                ks.getKeystore().setEntry(alias, entry, protectionParameter);
+                saveKeystore(ks);
+            }
             tryAddToCrlManagement(entry);
             postChangedEvent();
         } catch (GeneralSecurityException | IOException e) {
@@ -226,17 +237,21 @@ public abstract class BaseKeystoreService implements KeystoreService, Configurab
         if (isNull(alias)) {
             throw new IllegalArgumentException("Alias cannot be null!");
         }
-        final Optional<Entry> currentEntry = Optional.ofNullable(getEntry(alias));
-
-        if (!currentEntry.isPresent()) {
-            return;
-        }
-
-        KeystoreInstance ks = loadKeystore();
         try {
-            ks.getKeystore().deleteEntry(alias);
-            saveKeystore(ks);
-            tryRemoveFromCrlManagement(currentEntry.get());
+            final Entry currentEntry;
+
+            synchronized (this.keystoreLock) {
+                currentEntry = getEntry(alias);
+
+                if (isNull(currentEntry)) {
+                    return;
+                }
+
+                final KeystoreInstance ks = loadKeystore();
+                ks.getKeystore().deleteEntry(alias);
+                saveKeystore(ks);
+            }
+            tryRemoveFromCrlManagement(currentEntry);
             postChangedEvent();
         } catch (GeneralSecurityException | IOException e) {
             throw new KuraException(KuraErrorCode.BAD_REQUEST, e, "Failed to delete entry " + alias);

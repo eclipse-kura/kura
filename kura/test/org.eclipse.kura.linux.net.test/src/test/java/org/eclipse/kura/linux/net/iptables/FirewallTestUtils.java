@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2020, 2025 Eurotech and/or its affiliates and others
+ * Copyright (c) 2020, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -72,219 +72,219 @@ public class FirewallTestUtils {
                 new String[] { "iptables-save", ">", iptablesConfig.getFirewallConfigTmpFileName() });
         commandSaveTmp.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandSaveTmp)).thenReturn(successStatus);
-        commandFlushInputFilter = new Command(new String[] { "iptables", "-F", "input-kura", "-t", "filter" });
+        commandFlushInputFilter = new Command(new String[] { "iptables", "-w", "-F", "input-kura", "-t", "filter" });
         commandFlushInputFilter.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushInputFilter)).thenReturn(successStatus);
-        commandFlushOutputFilter = new Command(new String[] { "iptables", "-F", "output-kura", "-t", "filter" });
+        commandFlushOutputFilter = new Command(new String[] { "iptables", "-w", "-F", "output-kura", "-t", "filter" });
         commandFlushOutputFilter.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushOutputFilter)).thenReturn(successStatus);
-        commandFlushForwardFilter = new Command(new String[] { "iptables", "-F", "forward-kura", "-t", "filter" });
+        commandFlushForwardFilter = new Command(new String[] { "iptables", "-w", "-F", "forward-kura", "-t", "filter" });
         commandFlushForwardFilter.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushForwardFilter)).thenReturn(successStatus);
-        commandFlushForwardPfFilter = new Command(new String[] { "iptables", "-F", "forward-kura-pf", "-t", "filter" });
+        commandFlushForwardPfFilter = new Command(new String[] { "iptables", "-w", "-F", "forward-kura-pf", "-t", "filter" });
         commandFlushForwardPfFilter.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushForwardPfFilter)).thenReturn(successStatus);
         commandFlushForwardIpfFilter = new Command(
-                new String[] { "iptables", "-F", "forward-kura-ipf", "-t", "filter" });
+                new String[] { "iptables", "-w", "-F", "forward-kura-ipf", "-t", "filter" });
         commandFlushForwardIpfFilter.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushForwardIpfFilter)).thenReturn(successStatus);
-        commandFlushInputNat = new Command(new String[] { "iptables", "-F", "input-kura", "-t", "nat" });
+        commandFlushInputNat = new Command(new String[] { "iptables", "-w", "-F", "input-kura", "-t", "nat" });
         commandFlushInputNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushInputNat)).thenReturn(successStatus);
-        commandFlushOutputNat = new Command(new String[] { "iptables", "-F", "output-kura", "-t", "nat" });
+        commandFlushOutputNat = new Command(new String[] { "iptables", "-w", "-F", "output-kura", "-t", "nat" });
         commandFlushOutputNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushOutputNat)).thenReturn(successStatus);
-        commandFlushPreroutingNat = new Command(new String[] { "iptables", "-F", "prerouting-kura", "-t", "nat" });
+        commandFlushPreroutingNat = new Command(new String[] { "iptables", "-w", "-F", "prerouting-kura", "-t", "nat" });
         commandFlushPreroutingNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPreroutingNat)).thenReturn(successStatus);
-        commandFlushPreroutingPfNat = new Command(new String[] { "iptables", "-F", "prerouting-kura-pf", "-t", "nat" });
+        commandFlushPreroutingPfNat = new Command(new String[] { "iptables", "-w", "-F", "prerouting-kura-pf", "-t", "nat" });
         commandFlushPreroutingPfNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPreroutingPfNat)).thenReturn(successStatus);
-        commandFlushPostroutingNat = new Command(new String[] { "iptables", "-F", "postrouting-kura", "-t", "nat" });
+        commandFlushPostroutingNat = new Command(new String[] { "iptables", "-w", "-F", "postrouting-kura", "-t", "nat" });
         commandFlushPostroutingNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPostroutingNat)).thenReturn(successStatus);
         commandFlushPostroutingPfNat = new Command(
-                new String[] { "iptables", "-F", "postrouting-kura-pf", "-t", "nat" });
+                new String[] { "iptables", "-w", "-F", "postrouting-kura-pf", "-t", "nat" });
         commandFlushPostroutingPfNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPostroutingPfNat)).thenReturn(successStatus);
         commandFlushPostroutingIpfNat = new Command(
-                new String[] { "iptables", "-F", "postrouting-kura-ipf", "-t", "nat" });
+                new String[] { "iptables", "-w", "-F", "postrouting-kura-ipf", "-t", "nat" });
         commandFlushPostroutingIpfNat.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPostroutingIpfNat)).thenReturn(successStatus);
         commandFlushPreroutingMangle = new Command(
-                new String[] { "iptables", "-F", "prerouting-kura", "-t", "mangle" });
+                new String[] { "iptables", "-w", "-F", "prerouting-kura", "-t", "mangle" });
         commandFlushPreroutingMangle.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPreroutingMangle)).thenReturn(successStatus);
         commandFlushPostroutingMangle = new Command(
-                new String[] { "iptables", "-F", "postrouting-kura", "-t", "mangle" });
+                new String[] { "iptables", "-w", "-F", "postrouting-kura", "-t", "mangle" });
         commandFlushPostroutingMangle.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushPostroutingMangle)).thenReturn(successStatus);
-        commandFlushInputMangle = new Command(new String[] { "iptables", "-F", "input-kura", "-t", "mangle" });
+        commandFlushInputMangle = new Command(new String[] { "iptables", "-w", "-F", "input-kura", "-t", "mangle" });
         commandFlushInputMangle.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushInputMangle)).thenReturn(successStatus);
-        commandFlushOutputMangle = new Command(new String[] { "iptables", "-F", "output-kura", "-t", "mangle" });
+        commandFlushOutputMangle = new Command(new String[] { "iptables", "-w", "-F", "output-kura", "-t", "mangle" });
         commandFlushOutputMangle.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushOutputMangle)).thenReturn(successStatus);
-        commandFlushForwardMangle = new Command(new String[] { "iptables", "-F", "forward-kura", "-t", "mangle" });
+        commandFlushForwardMangle = new Command(new String[] { "iptables", "-w", "-F", "forward-kura", "-t", "mangle" });
         commandFlushForwardMangle.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushForwardMangle)).thenReturn(successStatus);
         commandIcmpAccept1 = new Command(
-                "iptables -A input-kura -p icmp -m icmp --icmp-type 8 -m state --state NEW,RELATED,ESTABLISHED -j ACCEPT -t filter"
+                "iptables -w -A input-kura -p icmp -m icmp --icmp-type 8 -m state --state NEW,RELATED,ESTABLISHED -j ACCEPT -t filter"
                         .split(" "));
         commandIcmpAccept1.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandIcmpAccept1)).thenReturn(successStatus);
         commandIcmpAccept2 = new Command(
-                "iptables -A output-kura -p icmp -m icmp --icmp-type 0 -m state --state RELATED,ESTABLISHED -j ACCEPT -t filter"
+                "iptables -w -A output-kura -p icmp -m icmp --icmp-type 0 -m state --state RELATED,ESTABLISHED -j ACCEPT -t filter"
                         .split(" "));
         commandIcmpAccept2.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandIcmpAccept2)).thenReturn(successStatus);
         commandApplyList = new ArrayList<>();
-        commandApplyList.add(new Command("iptables -P INPUT DROP".split(" ")));
-        commandApplyList.add(new Command("iptables -P FORWARD DROP".split(" ")));
-        commandApplyList.add(new Command("iptables -N input-kura -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -N output-kura -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -N forward-kura -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -N forward-kura-pf -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -N forward-kura-ipf -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -N input-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N output-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N prerouting-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N prerouting-kura-pf -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N postrouting-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N postrouting-kura-pf -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N postrouting-kura-ipf -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -N input-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -N output-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -N prerouting-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -N postrouting-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -C INPUT -j input-kura -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -C OUTPUT -j output-kura -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -C FORWARD -j forward-kura -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -C forward-kura -j forward-kura-pf -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -C forward-kura -j forward-kura-ipf -t filter".split(" ")));
-        commandApplyList.add(new Command("iptables -C INPUT -j input-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C OUTPUT -j output-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C PREROUTING -j prerouting-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C prerouting-kura -j prerouting-kura-pf -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C POSTROUTING -j postrouting-kura -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C postrouting-kura -j postrouting-kura-pf -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C postrouting-kura -j postrouting-kura-ipf -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -C INPUT -j input-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -C OUTPUT -j output-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -C FORWARD -j forward-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -C PREROUTING -j prerouting-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -C POSTROUTING -j postrouting-kura -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -A input-kura -j RETURN".split(" ")));
-        commandApplyList.add(new Command("iptables -A output-kura -j RETURN".split(" ")));
-        commandApplyList.add(new Command("iptables -A forward-kura -j RETURN".split(" ")));
-        commandApplyList.add(new Command("iptables -A forward-kura-pf -j RETURN".split(" ")));
-        commandApplyList.add(new Command("iptables -A forward-kura-ipf -j RETURN".split(" ")));
-        commandApplyList.add(new Command("iptables -A input-kura -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A output-kura -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A prerouting-kura -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A prerouting-kura-pf -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A postrouting-kura -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A postrouting-kura-pf -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A postrouting-kura-ipf -j RETURN -t nat".split(" ")));
-        commandApplyList.add(new Command("iptables -A input-kura -j RETURN -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -A output-kura -j RETURN -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -A forward-kura -j RETURN -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -A prerouting-kura -j RETURN -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -A postrouting-kura -j RETURN -t mangle".split(" ")));
-        commandApplyList.add(new Command("iptables -A input-kura -i lo -j ACCEPT -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -P INPUT DROP".split(" ")));
+        commandApplyList.add(new Command("iptables -w -P FORWARD DROP".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N input-kura -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N output-kura -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N forward-kura -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N forward-kura-pf -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N forward-kura-ipf -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N input-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N output-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N prerouting-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N prerouting-kura-pf -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N postrouting-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N postrouting-kura-pf -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N postrouting-kura-ipf -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N input-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N output-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N prerouting-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -N postrouting-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C INPUT -j input-kura -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C OUTPUT -j output-kura -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C FORWARD -j forward-kura -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C forward-kura -j forward-kura-pf -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C forward-kura -j forward-kura-ipf -t filter".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C INPUT -j input-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C OUTPUT -j output-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C PREROUTING -j prerouting-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C prerouting-kura -j prerouting-kura-pf -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C POSTROUTING -j postrouting-kura -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C postrouting-kura -j postrouting-kura-pf -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C postrouting-kura -j postrouting-kura-ipf -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C INPUT -j input-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C OUTPUT -j output-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C FORWARD -j forward-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C PREROUTING -j prerouting-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -C POSTROUTING -j postrouting-kura -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A input-kura -j RETURN".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A output-kura -j RETURN".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A forward-kura -j RETURN".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A forward-kura-pf -j RETURN".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A forward-kura-ipf -j RETURN".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A input-kura -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A output-kura -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A prerouting-kura -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A prerouting-kura-pf -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A postrouting-kura -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A postrouting-kura-pf -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A postrouting-kura-ipf -j RETURN -t nat".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A input-kura -j RETURN -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A output-kura -j RETURN -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A forward-kura -j RETURN -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A prerouting-kura -j RETURN -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A postrouting-kura -j RETURN -t mangle".split(" ")));
+        commandApplyList.add(new Command("iptables -w -A input-kura -i lo -j ACCEPT -t filter".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -A input-kura -m state --state RELATED,ESTABLISHED -j ACCEPT -t filter".split(" ")));
+                "iptables -w -A input-kura -m state --state RELATED,ESTABLISHED -j ACCEPT -t filter".split(" ")));
         // DO_NOT_ALLOW_ICMP rules are no longer added explicitly - the default DROP policy handles ICMP blocking
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -m conntrack --ctstate INVALID -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -m conntrack --ctstate INVALID -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp ! --syn -m conntrack --ctstate NEW -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp ! --syn -m conntrack --ctstate NEW -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp -m conntrack --ctstate NEW -m tcpmss ! --mss 536:65535 -j DROP"
+                "iptables -w -t mangle -A prerouting-kura -p tcp -m conntrack --ctstate NEW -m tcpmss ! --mss 536:65535 -j DROP"
                         .split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp --tcp-flags FIN,SYN FIN,SYN -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags FIN,SYN FIN,SYN -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp --tcp-flags SYN,RST SYN,RST -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags SYN,RST SYN,RST -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp --tcp-flags FIN,RST FIN,RST -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags FIN,RST FIN,RST -j DROP".split(" ")));
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -p tcp --tcp-flags FIN,ACK FIN -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags FIN,ACK FIN -j DROP".split(" ")));
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ACK,URG URG -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ACK,URG URG -j DROP".split(" ")));
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ACK,FIN FIN -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ACK,FIN FIN -j DROP".split(" ")));
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ACK,PSH PSH -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ACK,PSH PSH -j DROP".split(" ")));
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ALL ALL -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ALL ALL -j DROP".split(" ")));
         commandApplyList.add(
-                new Command("iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ALL NONE -j DROP".split(" ")));
+                new Command("iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ALL NONE -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ALL FIN,PSH,URG -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ALL FIN,PSH,URG -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ALL SYN,FIN,PSH,URG -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ALL SYN,FIN,PSH,URG -j DROP".split(" ")));
         commandApplyList.add(new Command(
-                "iptables -t mangle -A prerouting-kura -p tcp --tcp-flags ALL SYN,RST,ACK,FIN,URG -j DROP".split(" ")));
+                "iptables -w -t mangle -A prerouting-kura -p tcp --tcp-flags ALL SYN,RST,ACK,FIN,URG -j DROP".split(" ")));
         // ICMP DROP rule in mangle table removed - ICMP blocking is now handled by default DROP policy
-        commandApplyList.add(new Command("iptables -t mangle -A prerouting-kura -f -j DROP".split(" ")));
-        commandApplyList.add(new Command("iptables -t filter -A input-kura -p tcp -f -j DROP".split(" ")));
-        commandApplyList.add(new Command("iptables -t nat -A prerouting-kura -p tcp -f -j DROP".split(" ")));
+        commandApplyList.add(new Command("iptables -w -t mangle -A prerouting-kura -f -j DROP".split(" ")));
+        commandApplyList.add(new Command("iptables -w -t filter -A input-kura -p tcp -f -j DROP".split(" ")));
+        commandApplyList.add(new Command("iptables -w -t nat -A prerouting-kura -p tcp -f -j DROP".split(" ")));
         commandApplyList.stream().forEach(c -> c.setExecuteInAShell(true));
         commandApplyList.stream().forEach(c -> when(executorServiceMock.execute(c)).thenReturn(successStatus));
 
         testCommandList = new ArrayList<>();
-        testCommandList.add(new Command("iptables -t nat -A postrouting-kura -o eth1 -j MASQUERADE".split(" ")));
+        testCommandList.add(new Command("iptables -w -t nat -A postrouting-kura -o eth1 -j MASQUERADE".split(" ")));
         testCommandList.add(new Command(
-                "iptables -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 --dport 5400 -j ACCEPT"
+                "iptables -w -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 --dport 5400 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100 --dport 5400 -j ACCEPT"
+                "iptables -w -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100 --dport 5400 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura -i eth1 -o eth0 -m state --state RELATED,ESTABLISHED -j ACCEPT".split(" ")));
-        testCommandList.add(new Command("iptables -A forward-kura -i eth0 -o eth1 -j ACCEPT".split(" ")));
+                "iptables -w -A forward-kura -i eth1 -o eth0 -m state --state RELATED,ESTABLISHED -j ACCEPT".split(" ")));
+        testCommandList.add(new Command("iptables -w -A forward-kura -i eth0 -o eth1 -j ACCEPT".split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-ipf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 -j ACCEPT"
+                "iptables -w -A forward-kura-ipf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-ipf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10100 -j ACCEPT"
+                "iptables -w -A forward-kura-ipf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10100 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-pf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 -j ACCEPT"
+                "iptables -w -A forward-kura-pf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-pf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10100 -j ACCEPT"
+                "iptables -w -A forward-kura-pf -s 172.16.0.100/32 -d 172.16.0.1/32 -i eth0 -o eth1 -p tcp -m tcp -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10100 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-pf -s 172.16.0.1/32 -i eth1 -o eth0 -p tcp -m state --state RELATED,ESTABLISHED -j ACCEPT"
+                "iptables -w -A forward-kura-pf -s 172.16.0.1/32 -i eth1 -o eth0 -p tcp -m state --state RELATED,ESTABLISHED -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-ipf -s 172.16.0.1/32 -i eth1 -o eth0 -p tcp -m state --state RELATED,ESTABLISHED -j ACCEPT"
+                "iptables -w -A forward-kura-ipf -s 172.16.0.1/32 -i eth1 -o eth0 -p tcp -m state --state RELATED,ESTABLISHED -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -t nat -A prerouting-kura-pf -s 172.16.0.100/32 -i eth0 -p tcp -m mac --mac-source 00:11:22:33:44:55:66 -m tcp --sport 10100:10200 --dport 3040 -j DNAT --to-destination 172.16.0.1:4050"
+                "iptables -w -t nat -A prerouting-kura-pf -s 172.16.0.100/32 -i eth0 -p tcp -m mac --mac-source 00:11:22:33:44:55:66 -m tcp --sport 10100:10200 --dport 3040 -j DNAT --to-destination 172.16.0.1:4050"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -t nat -A prerouting-kura-pf -s 172.16.0.100/32 -i eth0 -p tcp -m mac --mac-source 00:11:22:33:44:55:66 -m tcp --sport 10100:10100 --dport 3040 -j DNAT --to-destination 172.16.0.1:4050"
+                "iptables -w -t nat -A prerouting-kura-pf -s 172.16.0.100/32 -i eth0 -p tcp -m mac --mac-source 00:11:22:33:44:55:66 -m tcp --sport 10100:10100 --dport 3040 -j DNAT --to-destination 172.16.0.1:4050"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -t nat -A postrouting-kura-pf -s 172.16.0.100/32 -d 172.16.0.1/32 -o eth1 -p tcp -j MASQUERADE"
+                "iptables -w -t nat -A postrouting-kura-pf -s 172.16.0.100/32 -d 172.16.0.1/32 -o eth1 -p tcp -j MASQUERADE"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-ipf -s 172.16.0.1/32 -d 172.16.0.2/32 -i eth0 -o eth1 -p tcp -m tcp -j ACCEPT"
+                "iptables -w -A forward-kura-ipf -s 172.16.0.1/32 -d 172.16.0.2/32 -i eth0 -o eth1 -p tcp -m tcp -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A forward-kura-ipf -s 172.16.0.2/32 -i eth1 -o eth0 -p tcp -m state --state RELATED,ESTABLISHED -j ACCEPT"
+                "iptables -w -A forward-kura-ipf -s 172.16.0.2/32 -i eth1 -o eth0 -p tcp -m state --state RELATED,ESTABLISHED -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -t nat -A postrouting-kura-ipf -s 172.16.0.1/32 -d 172.16.0.2/32 -o eth1 -p tcp -j MASQUERADE"
+                "iptables -w -t nat -A postrouting-kura-ipf -s 172.16.0.1/32 -d 172.16.0.2/32 -o eth1 -p tcp -j MASQUERADE"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 --dport 5400 -j ACCEPT"
+                "iptables -w -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100:10200 --dport 5400 -j ACCEPT"
                         .split(" ")));
         testCommandList.add(new Command(
-                "iptables -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100 --dport 5400 -j ACCEPT"
+                "iptables -w -A input-kura -p tcp -s 0.0.0.0/0 -i eth0 -m mac --mac-source 00:11:22:33:44:55:66 --sport 10100 --dport 5400 -j ACCEPT"
                         .split(" ")));
         testCommandList.stream().forEach(c -> c.setExecuteInAShell(true));
         testCommandList.stream().forEach(c -> when(executorServiceMock.execute(c)).thenReturn(successStatus));

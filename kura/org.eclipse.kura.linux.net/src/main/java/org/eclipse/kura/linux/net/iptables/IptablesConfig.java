@@ -20,6 +20,7 @@ import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -28,6 +29,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.KuraIOException;
@@ -52,6 +54,7 @@ public class IptablesConfig extends IptablesConfigConstants {
     protected Set<String> additionalNatRules;
     protected Set<String> additionalMangleRules;
     protected CommandExecutorService executorService;
+    private final Set<String> rejectedRules = new LinkedHashSet<>();
 
     public IptablesConfig() {
         this.localRules = new LinkedHashSet<>();
@@ -274,7 +277,7 @@ public class IptablesConfig extends IptablesConfigConstants {
             writer.println(IptablesConfigConstants.ADD_FORWARD_KURA_CHAIN);
             writer.println(IptablesConfigConstants.ADD_FORWARD_KURA_PF_CHAIN);
             writer.println(IptablesConfigConstants.ADD_FORWARD_KURA_IPF_CHAIN);
-            saveFilterTable(writer);
+            saveAcceptedRules(writer, FILTER, this::saveFilterTable);
             writer.println(COMMIT);
             writer.println(STAR_NAT);
             writer.println(IptablesConfigConstants.INPUT_ACCEPT_POLICY);
@@ -295,7 +298,7 @@ public class IptablesConfig extends IptablesConfigConstants {
             writer.println(IptablesConfigConstants.ADD_POSTROUTING_KURA_IPF_CHAIN);
             writer.println(IptablesConfigConstants.ADD_INPUT_KURA_CHAIN);
             writer.println(IptablesConfigConstants.ADD_OUTPUT_KURA_CHAIN);
-            saveNatTable(writer);
+            saveAcceptedRules(writer, NAT, this::saveNatTable);
             writer.println(COMMIT);
             writer.println(STAR_MANGLE);
             writer.println(IptablesConfigConstants.INPUT_ACCEPT_POLICY);
@@ -313,7 +316,7 @@ public class IptablesConfig extends IptablesConfigConstants {
             writer.println(IptablesConfigConstants.ADD_INPUT_KURA_CHAIN);
             writer.println(IptablesConfigConstants.ADD_OUTPUT_KURA_CHAIN);
             writer.println(IptablesConfigConstants.ADD_FORWARD_KURA_CHAIN);
-            saveMangleTable(writer);
+            saveAcceptedRules(writer, MANGLE, this::saveMangleTable);
             writer.println(COMMIT);
         } catch (IOException e) {
             throw new KuraIOException(e, "save() :: failed to create rules file");
@@ -437,10 +440,7 @@ public class IptablesConfig extends IptablesConfigConstants {
 
     private void writeNatRulesInternal(PrintWriter writer, String filterForwardChainRule) {
         if (writer == null) {
-            CommandStatus status = execute((getIptablesCommand() + " " + filterForwardChainRule));
-            if (!status.getExitStatus().isSuccessful()) {
-                logger.error("Failed to apply forward rules to filter table");
-            }
+            applyFilterRule(filterForwardChainRule);
         } else {
             writer.println(filterForwardChainRule);
         }
@@ -450,10 +450,7 @@ public class IptablesConfig extends IptablesConfigConstants {
         if (this.localRules != null && !this.localRules.isEmpty()) {
             for (LocalRule lr : this.localRules) {
                 if (writer == null) {
-                    CommandStatus status = execute((getIptablesCommand() + " " + lr));
-                    if (!status.getExitStatus().isSuccessful()) {
-                        logger.error("Failed to apply local rules to filter table");
-                    }
+                    applyFilterRule(lr.toString());
                 } else {
                     writer.println(lr);
                 }
@@ -475,10 +472,7 @@ public class IptablesConfig extends IptablesConfigConstants {
 
     private void writeAutoNatRulesInternal(PrintWriter writer, String filterForwardChainRule) {
         if (writer == null) {
-            CommandStatus status = execute((getIptablesCommand() + " " + filterForwardChainRule));
-            if (!status.getExitStatus().isSuccessful()) {
-                logger.error("Failed to apply auto nat rules");
-            }
+            applyFilterRule(filterForwardChainRule);
         } else {
             writer.println(filterForwardChainRule);
         }
@@ -498,10 +492,7 @@ public class IptablesConfig extends IptablesConfigConstants {
 
     private void writeForwardRulesInternal(PrintWriter writer, String filterForwardChainRule) {
         if (writer == null) {
-            CommandStatus status = execute((getIptablesCommand() + " " + filterForwardChainRule));
-            if (!status.getExitStatus().isSuccessful()) {
-                logger.error("Failed to apply forward rules");
-            }
+            applyFilterRule(filterForwardChainRule);
         } else {
             writer.println(filterForwardChainRule);
         }
@@ -510,10 +501,7 @@ public class IptablesConfig extends IptablesConfigConstants {
     private void writeAdditionalRulesToFilterTable(PrintWriter writer) {
         for (String filterRule : this.additionalFilterRules) {
             if (writer == null) {
-                CommandStatus status = execute((getIptablesCommand() + " -t " + FILTER + " " + filterRule));
-                if (!status.getExitStatus().isSuccessful()) {
-                    logger.error("Failed to apply additional rules to filter table");
-                }
+                applyRule(FILTER, filterRule);
             } else {
                 writer.println(filterRule);
             }
@@ -561,11 +549,7 @@ public class IptablesConfig extends IptablesConfigConstants {
 
     private void writePostroutingNatRulesInternal(PrintWriter writer, NATRule autoNatRule) {
         if (writer == null) {
-            CommandStatus status = execute(
-                    (getIptablesCommand() + " -t " + NAT + " " + autoNatRule.getNatPostroutingChainRule()));
-            if (!status.getExitStatus().isSuccessful()) {
-                logger.error("Failed to apply postrouting rules to nat table");
-            }
+            applyRule(NAT, autoNatRule.getNatPostroutingChainRule().toString());
         } else {
             writer.println(autoNatRule.getNatPostroutingChainRule());
         }
@@ -575,13 +559,8 @@ public class IptablesConfig extends IptablesConfigConstants {
         if (this.portForwardRules != null && !this.portForwardRules.isEmpty()) {
             this.portForwardRules.stream().forEach(portForwardRule -> {
                 if (writer == null) {
-                    CommandStatus statusPre = execute(
-                            (getIptablesCommand() + " -t " + NAT + " " + portForwardRule.getNatPreroutingChainRule()));
-                    CommandStatus statusPost = execute(
-                            (getIptablesCommand() + " -t " + NAT + " " + portForwardRule.getNatPostroutingChainRule()));
-                    if (!statusPre.getExitStatus().isSuccessful() || !statusPost.getExitStatus().isSuccessful()) {
-                        logger.error("Failed to apply pre/postrouting rules to nat table");
-                    }
+                    applyRule(NAT, portForwardRule.getNatPreroutingChainRule().toString());
+                    applyRule(NAT, portForwardRule.getNatPostroutingChainRule().toString());
                 } else {
                     writer.println(portForwardRule.getNatPreroutingChainRule());
                     writer.println(portForwardRule.getNatPostroutingChainRule());
@@ -593,10 +572,7 @@ public class IptablesConfig extends IptablesConfigConstants {
     private void writeAdditionalRulesToNatTable(PrintWriter writer) {
         for (String natRule : this.additionalNatRules) {
             if (writer == null) {
-                CommandStatus status = execute((getIptablesCommand() + " -t " + NAT + " " + natRule));
-                if (!status.getExitStatus().isSuccessful()) {
-                    logger.error("Failed to apply additional rules to nat table");
-                }
+                applyRule(NAT, natRule);
             } else {
                 writer.println(natRule);
             }
@@ -615,10 +591,7 @@ public class IptablesConfig extends IptablesConfigConstants {
     private void writeAdditionalRulesToMangleTable(PrintWriter writer) {
         for (String mangleRule : this.additionalMangleRules) {
             if (writer == null) {
-                CommandStatus status = execute((getIptablesCommand() + " -t " + MANGLE + " " + mangleRule));
-                if (!status.getExitStatus().isSuccessful()) {
-                    logger.error("Failed to apply prerouting rules to mangle table");
-                }
+                applyRule(MANGLE, mangleRule);
             } else {
                 writer.println(mangleRule);
             }
@@ -876,6 +849,7 @@ public class IptablesConfig extends IptablesConfigConstants {
      * flooding protection rules if needed.
      */
     public void applyRules() {
+        this.rejectedRules.clear();
         applyPolicies();
         createKuraChains();
         applyLoopbackRules();
@@ -892,6 +866,40 @@ public class IptablesConfig extends IptablesConfigConstants {
         writeAdditionalRulesToNatTable(null);
         writeAdditionalRulesToMangleTable(null);
         createKuraChainsReturnRules();
+    }
+
+    private void applyFilterRule(String rule) {
+        applyRule(getIptablesCommand() + " " + rule, FILTER, rule);
+    }
+
+    private void applyRule(String table, String rule) {
+        applyRule(getIptablesCommand() + " -t " + table + " " + rule, table, rule);
+    }
+
+    private void applyRule(String commandLine, String table, String rule) {
+        if (!execute(commandLine).getExitStatus().isSuccessful()) {
+            logger.error("The firewall rule \"{}\" of the {} table is rejected and it is not applied", rule, table);
+            this.rejectedRules.add(getRejectedRuleKey(table, rule));
+        }
+    }
+
+    private static String getRejectedRuleKey(String table, String rule) {
+        return table + " " + rule;
+    }
+
+    /*
+     * Writes the rules of a table without the rejected ones. The saved file is applied at boot with iptables-restore,
+     * that discards a whole table if a single rule is rejected. This happens for example when the kernel doesn't
+     * provide a match used by the rule.
+     */
+    private void saveAcceptedRules(PrintWriter writer, String table, Consumer<PrintWriter> tableWriter) {
+        StringWriter tableRules = new StringWriter();
+        tableWriter.accept(new PrintWriter(tableRules, true));
+        for (String rule : tableRules.toString().split(System.lineSeparator())) {
+            if (!this.rejectedRules.contains(getRejectedRuleKey(table, rule))) {
+                writer.println(rule);
+            }
+        }
     }
 
     private void applyPolicies() {
@@ -1103,17 +1111,12 @@ public class IptablesConfig extends IptablesConfigConstants {
     private void applyIcmpRules() {
         if (this.allowIcmp) {
             for (String allowIcmpRule : getAllowIcmp()) {
-                if (!execute((getIptablesCommand() + " " + allowIcmpRule + " -t " + FILTER)).getExitStatus()
-                        .isSuccessful()) {
-                    logger.error("Failed to apply {} rule", allowIcmpRule);
-                }
+                applyRule(getIptablesCommand() + " " + allowIcmpRule + " -t " + FILTER, FILTER, allowIcmpRule);
             }
         } else {
             for (String doNotAllowIcmpRule : getNotAllowIcmp()) {
-                if (!execute((getIptablesCommand() + " " + doNotAllowIcmpRule + " -t " + FILTER)).getExitStatus()
-                        .isSuccessful()) {
-                    logger.error("Failed to apply {} rule", doNotAllowIcmpRule);
-                }
+                applyRule(getIptablesCommand() + " " + doNotAllowIcmpRule + " -t " + FILTER, FILTER,
+                        doNotAllowIcmpRule);
             }
         }
     }

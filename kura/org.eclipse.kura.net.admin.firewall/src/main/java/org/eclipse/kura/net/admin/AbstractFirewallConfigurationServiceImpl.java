@@ -15,6 +15,7 @@ package org.eclipse.kura.net.admin;
 
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.Set;
 import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.core.configuration.metatype.Tocd;
+import org.eclipse.kura.core.net.ExternalFirewallRule;
 import org.eclipse.kura.core.net.FirewallConfiguration;
 import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.linux.net.iptables.AbstractLinuxFirewall;
@@ -132,6 +134,25 @@ public abstract class AbstractFirewallConfigurationServiceImpl<U extends IPAddre
     protected abstract AbstractLinuxFirewall getLinuxFirewall();
 
     protected abstract Tocd getDefinition();
+
+    /**
+     * Returns the rules present on the device that are not managed by this service.
+     *
+     * @return the external firewall rules, never null
+     */
+    public List<ExternalFirewallRule> getExternalRules() {
+        try {
+            AbstractLinuxFirewall linuxFirewall = getLinuxFirewall();
+            if (linuxFirewall == null) {
+                return Collections.emptyList();
+            }
+            List<ExternalFirewallRule> rules = linuxFirewall.getExternalRules();
+            return rules != null ? rules : Collections.emptyList();
+        } catch (RuntimeException e) {
+            logger.warn("Failed to read external firewall rules", e);
+            return Collections.emptyList();
+        }
+    }
 
     public FirewallConfiguration getFirewallConfiguration() throws KuraException {
         logger.debug("getting the firewall configuration");

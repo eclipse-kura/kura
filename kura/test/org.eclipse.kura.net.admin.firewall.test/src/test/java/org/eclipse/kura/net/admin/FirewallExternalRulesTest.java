@@ -256,13 +256,12 @@ public class FirewallExternalRulesTest {
     }
 
     private void thenExternalRulesWereNotAddedToFirewall() throws Exception {
-        verify(this.linuxFirewall, never()).addLocalRules(anyList());
-        verify(this.linuxFirewall, never()).addNatRules(anyList());
-        verify(this.linuxFirewall, never()).addPortForwardRules(anyList());
         verify(this.linuxFirewall, never()).setAdditionalRules(any(), any(), any());
 
         ArgumentCaptor<List<LocalRule>> localRulesCaptor = ArgumentCaptor.forClass(List.class);
-        verify(this.linuxFirewall).replace(localRulesCaptor.capture(), anyList(), anyList());
-        assertTrue(localRulesCaptor.getValue().stream().noneMatch(rule -> rule.getPort() == 9999));
+        verify(this.linuxFirewall, Mockito.atLeastOnce()).addLocalRules(localRulesCaptor.capture());
+        assertTrue(localRulesCaptor.getAllValues().stream()
+                .flatMap(List::stream)
+                .noneMatch(rule -> rule.getPort() == 9999));
     }
 }

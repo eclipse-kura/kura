@@ -86,7 +86,7 @@ public final class ExternalRuleClassifier {
     }
 
     private boolean namesDockerBridge(String line) {
-        List<String> tokens = tokens(line);
+        List<String> tokens = IptablesRuleTokenizer.tokens(line);
         for (int i = 0; i < tokens.size() - 1; i++) {
             String token = tokens.get(i);
             if (("-i".equals(token) || "-o".equals(token))
@@ -98,36 +98,13 @@ public final class ExternalRuleClassifier {
     }
 
     private String targetOf(String line) {
-        List<String> tokens = tokens(line);
+        List<String> tokens = IptablesRuleTokenizer.tokens(line);
         for (int i = 0; i < tokens.size() - 1; i++) {
             if ("-j".equals(tokens.get(i))) {
                 return tokens.get(i + 1);
             }
         }
         return null;
-    }
-
-    private List<String> tokens(String line) {
-        List<String> tokens = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean quoted = false;
-        for (int i = 0; i < line.length(); i++) {
-            char c = line.charAt(i);
-            if (c == '"') {
-                quoted = !quoted;
-            } else if (Character.isWhitespace(c) && !quoted) {
-                if (current.length() > 0) {
-                    tokens.add(current.toString());
-                    current.setLength(0);
-                }
-            } else {
-                current.append(c);
-            }
-        }
-        if (current.length() > 0) {
-            tokens.add(current.toString());
-        }
-        return tokens;
     }
 
     private ExternalFirewallRule external(

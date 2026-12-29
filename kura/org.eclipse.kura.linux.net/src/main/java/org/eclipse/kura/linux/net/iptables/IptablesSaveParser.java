@@ -21,7 +21,8 @@ public final class IptablesSaveParser {
     private static final String TABLE_PREFIX = "*";
     private static final String RULE_PREFIX = "-A ";
 
-    private IptablesSaveParser() {}
+    private IptablesSaveParser() {
+    }
 
     public static List<IptablesSaveRule> parse(String text) {
         List<IptablesSaveRule> rules = new ArrayList<>();

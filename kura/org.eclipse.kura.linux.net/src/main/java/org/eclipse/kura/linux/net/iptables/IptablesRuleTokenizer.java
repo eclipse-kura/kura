@@ -18,7 +18,8 @@ import java.util.List;
 
 final class IptablesRuleTokenizer {
 
-    private IptablesRuleTokenizer() {}
+    private IptablesRuleTokenizer() {
+    }
 
     static List<String> tokens(String line) {
         List<String> tokens = new ArrayList<>();

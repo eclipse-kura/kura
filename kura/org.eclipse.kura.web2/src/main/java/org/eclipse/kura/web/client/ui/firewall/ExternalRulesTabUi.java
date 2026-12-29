@@ -154,7 +154,8 @@ public class ExternalRulesTabUi extends Composite implements Tab {
     }
 
     @Override
-    public void setDirty(boolean flag) {}
+    public void setDirty(boolean flag) {
+    }
 
     @Override
     public boolean isValid() {

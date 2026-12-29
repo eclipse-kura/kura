@@ -19,7 +19,8 @@ public class GwtFirewallExternalRule extends KuraBaseModel implements Serializab
 
     private static final long serialVersionUID = 4462295317150238738L;
 
-    public GwtFirewallExternalRule() {}
+    public GwtFirewallExternalRule() {
+    }
 
     public String getOrigin() {
         return get("origin");

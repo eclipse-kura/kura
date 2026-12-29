@@ -15,12 +15,12 @@ package org.eclipse.kura.web.client.ui.firewall;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import org.eclipse.kura.web.client.messages.Messages;
 import org.eclipse.kura.web.client.ui.EntryClassUi;
 import org.eclipse.kura.web.client.ui.Tab;
 import org.eclipse.kura.web.client.util.FailureHandler;
+import org.eclipse.kura.web.shared.ExternalRulesView;
 import org.eclipse.kura.web.shared.model.GwtFirewallExternalRule;
 import org.eclipse.kura.web.shared.model.GwtXSRFToken;
 import org.eclipse.kura.web.shared.service.GwtNetworkService;
@@ -87,7 +87,6 @@ public class ExternalRulesTabUi extends Composite implements Tab {
         this.refresh.setText(MSGS.firewallExternalRefresh());
         this.refresh.addClickHandler(event -> refresh());
 
-        this.emptyNotification.setText(MSGS.firewallExternalEmpty());
         this.emptyNotification.setVisible(false);
 
         this.externalRulesGrid.setPageSize(50);
@@ -176,7 +175,10 @@ public class ExternalRulesTabUi extends Composite implements Tab {
         this.sourceFilter.addItem("Docker");
         this.sourceFilter.addItem("Custom");
         this.sourceFilter.addItem("Other");
-        this.sourceFilter.addChangeHandler(event -> applyFilter());
+        this.sourceFilter.addChangeHandler(event -> {
+            applyFilter();
+            updateVisibility();
+        });
     }
 
     private void initTable() {
@@ -244,23 +246,29 @@ public class ExternalRulesTabUi extends Composite implements Tab {
     }
 
     private void applyFilter() {
-        String selectedOrigin =
-                this.sourceFilter.getSelectedIndex() == 0 ? null : this.sourceFilter.getSelectedItemText();
+        String selectedOrigin = getSelectedOrigin();
         List<GwtFirewallExternalRule> visibleRules = this.externalRulesDataProvider.getList();
         visibleRules.clear();
-        for (GwtFirewallExternalRule rule : this.rules) {
-            if (selectedOrigin == null || Objects.equals(selectedOrigin, rule.getOrigin())) {
-                visibleRules.add(rule);
-            }
-        }
+        visibleRules.addAll(ExternalRulesView.filterByOrigin(this.rules, selectedOrigin));
         this.externalRulesDataProvider.flush();
         this.externalRulesGrid.redraw();
     }
 
+    private String getSelectedOrigin() {
+        return this.sourceFilter.getSelectedIndex() == 0 ? null : this.sourceFilter.getSelectedItemText();
+    }
+
     private void updateVisibility() {
-        boolean empty = this.rules.isEmpty();
+        ExternalRulesView.EmptyState state = ExternalRulesView.emptyState(this.rules.size(),
+                this.externalRulesDataProvider.getList().size());
+        boolean empty = state != ExternalRulesView.EmptyState.NOT_EMPTY;
         this.externalRulesGrid.setVisible(!empty);
         this.emptyNotification.setVisible(empty);
+        if (state == ExternalRulesView.EmptyState.NO_RULES) {
+            this.emptyNotification.setText(MSGS.firewallExternalEmpty());
+        } else if (state == ExternalRulesView.EmptyState.NO_MATCHING_RULES) {
+            this.emptyNotification.setText(MSGS.firewallExternalEmptyFiltered(getSelectedOrigin()));
+        }
     }
 
     private void notifyRulesLoaded() {

@@ -41,7 +41,7 @@
         
         <b:Row>
             <b:Well size="SMALL">
-                <b:Alert type="WARNING" ui:field="externalRulesBanner" visible="false" />
+                <b:Alert type="INFO" ui:field="externalRulesBanner" visible="false" />
                 <b:NavTabs>
                     <b:TabListItem dataTarget="#openPortsPanel" text="{msgs.firewallOpenPorts}"
                         ui:field="openPorts" active="true"/>

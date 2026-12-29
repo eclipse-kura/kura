@@ -29,7 +29,7 @@
                 <b:ListBox ui:field="sourceFilter" />
             </b:Row>
             <b:Row>
-                <b:Alert type="INFO" ui:field="emptyNotification" visible="false" />
+                <b:Alert type="WARNING" ui:field="emptyNotification" visible="false" />
                 <gwt:CellTable bordered="true" condensed="true"
                     striped="true" hover="true" height="100%" width="100%"
                     ui:field="externalRulesGrid" />

@@ -14,6 +14,9 @@
 package org.eclipse.kura.linux.net.iptables;
 
 import java.net.UnknownHostException;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -37,7 +40,8 @@ public final class ExternalRuleTranslator {
 
     private static final Logger logger = LoggerFactory.getLogger(ExternalRuleTranslator.class);
 
-    private static final Set<String> SUPPORTED_MODULES = Set.of("tcp", "udp", "multiport", "mac", "comment");
+    private static final Set<String> SUPPORTED_MODULES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("tcp", "udp", "multiport", "mac", "comment")));
     private static final String TABLE_FILTER = "filter";
     private static final String TABLE_NAT = "nat";
     private static final String CHAIN_INPUT = "INPUT";

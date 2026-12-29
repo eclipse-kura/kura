@@ -1,0 +1,5 @@
+*filter
+-A INPUT -p tcp -m tcp --dport 5000 -j ACCEPT
+-A DOCKER-USER -s 10.0.0.0/8 -j DROP
+-A input-kura -p tcp -m tcp --dport 6000 -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 7000 -j ACCEPT

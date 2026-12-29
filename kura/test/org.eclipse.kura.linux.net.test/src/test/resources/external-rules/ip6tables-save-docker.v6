@@ -1,0 +1,17 @@
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+:input-kura - [0:0]
+-A INPUT -j input-kura
+-A INPUT -p tcp -m tcp --dport 8443 -j ACCEPT
+-A input-kura -p ipv6-icmp -m icmp6 --icmpv6-type 128 -j ACCEPT
+-A input-kura -j RETURN
+COMMIT
+*nat
+:PREROUTING ACCEPT [0:0]
+:POSTROUTING ACCEPT [0:0]
+:DOCKER - [0:0]
+-A PREROUTING -m addrtype --dst-type LOCAL -j DOCKER
+-A DOCKER ! -i docker0 -p tcp -m tcp --dport 8080 -j DNAT --to-destination [fd00::2]:80
+COMMIT

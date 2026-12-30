@@ -4,6 +4,41 @@ iptables_config_file=/etc/sysconfig/iptables
 ipforward_file=/proc/sys/net/ipv4/ip_forward
 enable_ipforwarding=false;
 
+build_capture() {
+    awk '
+        FNR == NR {
+            if (/^\*/) {
+                table = substr($0, 2)
+            } else if (/^-A /) {
+                before[table SUBSEP $0]++
+            }
+            next
+        }
+        /^\*/ {
+            table = substr($0, 2)
+            next
+        }
+        /^-A / {
+            key = table SUBSEP $0
+            if (before[key] > 0) {
+                before[key]--
+            } else {
+                if (!printed[table]) {
+                    print "*" table
+                    printed[table] = 1
+                }
+                print
+            }
+        }
+    ' "$1" "$2"
+}
+
+# shellcheck disable=SC2317
+if [ "${FIREWALL_INIT_LIB_ONLY:-}" = "1" ]; then
+    return 0 2> /dev/null || exit 0
+fi
+
+
 create_filter_chains() {
 	# create custom chains if needed
 	custom_filter_chains=(input-kura output-kura forward-kura)
@@ -105,7 +140,25 @@ create_mangle_chains
 configure_policies
 configure_ip_forwarding
 
-# source a custom firewall script
+# source a custom firewall script, recording the rules it adds
+capture_dir=/var/run/kura-firewall
+rm -f "$capture_dir/firewall_cust.v4" "$capture_dir/firewall_cust.v6"
 if [ -f /etc/init.d/firewall_cust ]; then
+    mkdir -p "$capture_dir"
+    iptables-save > "$capture_dir/before.v4" 2> /dev/null
+    if command -v ip6tables-save > /dev/null 2>&1; then
+        ip6tables-save > "$capture_dir/before.v6" 2> /dev/null
+    fi
     source /etc/init.d/firewall_cust 2> /dev/null
+    iptables-save > "$capture_dir/after.v4" 2> /dev/null
+    if [ -f "$capture_dir/before.v6" ]; then
+        ip6tables-save > "$capture_dir/after.v6" 2> /dev/null
+    fi
+    build_capture "$capture_dir/before.v4" "$capture_dir/after.v4" > "$capture_dir/firewall_cust.v4"
+    chmod 0644 "$capture_dir/firewall_cust.v4"
+    if [ -f "$capture_dir/after.v6" ]; then
+        build_capture "$capture_dir/before.v6" "$capture_dir/after.v6" > "$capture_dir/firewall_cust.v6"
+        chmod 0644 "$capture_dir/firewall_cust.v6"
+    fi
+    rm -f "$capture_dir"/before.* "$capture_dir"/after.*
 fi

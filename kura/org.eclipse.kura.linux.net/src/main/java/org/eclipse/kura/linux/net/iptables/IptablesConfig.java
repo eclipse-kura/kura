@@ -216,6 +216,7 @@ public class IptablesConfig extends IptablesConfigConstants {
      * Clears all Kura chains
      */
     public void clearAllKuraChains() {
+        keepConnectionTracking();
         internalFlush(INPUT_KURA_CHAIN, FILTER);
         internalFlush(OUTPUT_KURA_CHAIN, FILTER);
         internalFlush(FORWARD_KURA_CHAIN, FILTER);
@@ -233,6 +234,22 @@ public class IptablesConfig extends IptablesConfigConstants {
         internalFlush(FORWARD_KURA_CHAIN, MANGLE);
         internalFlush(PREROUTING_KURA_CHAIN, MANGLE);
         internalFlush(POSTROUTING_KURA_CHAIN, MANGLE);
+    }
+
+    /*
+     * The kernel tracks the connections only while a rule needs it. Without this rule, the tracking stops from when the
+     * last Kura chain is cleared until the new rules are applied. The data sent in the meantime is unknown to the kernel,
+     * so the replies to it are INVALID. A rule that drops the INVALID packets then blocks the open connections.
+     */
+    private void keepConnectionTracking() {
+        if (this.executorService == null) {
+            return;
+        }
+        String command = getIptablesCommand() + " -t " + MANGLE;
+        if (!execute(command + " -C " + KEEP_CONNECTION_TRACKING_RULE).getExitStatus().isSuccessful()
+                && !execute(command + " -A " + KEEP_CONNECTION_TRACKING_RULE).getExitStatus().isSuccessful()) {
+            logger.warn("Failed to keep the connection tracking active while the firewall rules are replaced");
+        }
     }
 
     private void internalFlush(String chain, String table) {

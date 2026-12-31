@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2020, 2025 Eurotech and/or its affiliates and others
+ * Copyright (c) 2020, 2026 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -72,6 +72,10 @@ public class FirewallTestUtils {
                 new String[] { "iptables-save", ">", iptablesConfig.getFirewallConfigTmpFileName() });
         commandSaveTmp.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandSaveTmp)).thenReturn(successStatus);
+        Command commandCheckConnectionTracking = new Command(
+                "iptables -t mangle -C OUTPUT -m conntrack --ctstate INVALID".split(" "));
+        commandCheckConnectionTracking.setExecuteInAShell(true);
+        when(executorServiceMock.execute(commandCheckConnectionTracking)).thenReturn(successStatus);
         commandFlushInputFilter = new Command(new String[] { "iptables", "-F", "input-kura", "-t", "filter" });
         commandFlushInputFilter.setExecuteInAShell(true);
         when(executorServiceMock.execute(commandFlushInputFilter)).thenReturn(successStatus);

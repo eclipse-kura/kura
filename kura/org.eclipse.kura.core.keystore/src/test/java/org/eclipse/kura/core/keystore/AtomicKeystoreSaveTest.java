@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2026 Eurotech and/or its affiliates and others
+ * Copyright (c) 2026, 2027 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -70,7 +70,7 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
     }
 
     @Test
-    public void leavesNoCopyWithOldPasswordWhenNewPasswordIsNotPersisted() throws Exception {
+    public void leavesKeystoreUnchangedWhenNewPasswordIsNotPersisted() throws Exception {
         givenKeystoreWithCertificate("existing");
         givenNewPasswordCannotBePersisted();
         givenActivatedKeystoreService();
@@ -78,8 +78,8 @@ public class AtomicKeystoreSaveTest extends AbstractFilesystemKeystoreServiceTes
         whenKeystorePasswordIsChangedTo(NEW_PASSWORD);
 
         thenNoExceptionIsThrown();
-        thenKeystoreFileContainsOnly(KEYSTORE_NAME, NEW_PASSWORD, "existing");
-        thenNoFileOpensWith(PASSWORD);
+        thenKeystoreFileContainsOnly(KEYSTORE_NAME, PASSWORD, "existing");
+        thenDirectoryContainsOnly(KEYSTORE_NAME);
     }
 
     @Test

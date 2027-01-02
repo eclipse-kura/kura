@@ -32,9 +32,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.eclipse.kura.KuraErrorCode;
 import org.eclipse.kura.KuraException;
 import org.eclipse.kura.configuration.ConfigurableComponent;
+import org.eclipse.kura.executor.CommandExecutorService;
 import org.eclipse.kura.watchdog.CriticalComponent;
 import org.eclipse.kura.watchdog.WatchdogService;
 import org.eclipse.kura.watchdog.WatchdogState;
@@ -50,7 +50,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
 
     private static final Logger logger = LoggerFactory.getLogger(WatchdogServiceImpl.class);
 
-    private static final long GRACE_PERIOD = Duration.ofMinutes(5).toMillis();
+    private static final long DEVICE_GRACE_PERIOD = Duration.ofMinutes(5).toMillis();
     private static final long REBOOT_RETRY_INTERVAL = Duration.ofMinutes(1).toMillis();
     private static final long UNREGISTERED_CHECKIN_WARNING_INTERVAL_NS = TimeUnit.MINUTES.toNanos(1);
     private static final String SUPERVISION_FAILURE_CAUSE_PREFIX = "watchdog-poll-failure: ";
@@ -75,6 +75,18 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     private long refreshIntervalMs;
     private String failureReason;
 
+    private CommandExecutorService executorService;
+
+    public void setExecutorService(final CommandExecutorService executorService) {
+        this.executorService = executorService;
+    }
+
+    public void unsetExecutorService(final CommandExecutorService executorService) {
+        if (this.executorService != null && this.executorService.equals(executorService)) {
+            this.executorService = null;
+        }
+    }
+
     protected void activate(Map<String, Object> properties) {
         this.criticalComponentRegistrations = new CopyOnWriteArrayList<>();
         this.pollExecutor = Executors.newSingleThreadScheduledExecutor();
@@ -86,13 +98,15 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         cancelPollTask();
         shutdownPollExecutor();
         if (this.device.get() != null) {
-            refreshWatchdog();
+            if (isRefreshAllowed()) {
+                refreshWatchdog();
+            }
             closeWatchdogDevice();
         }
     }
 
     public void updated(Map<String, Object> properties) {
-        final Optional<WatchdogServiceOptions> acceptedOptions = checkPingInterval(
+        final Optional<WatchdogServiceOptions> acceptedOptions = getAcceptedOptions(
                 new WatchdogServiceOptions(properties));
         if (!acceptedOptions.isPresent()) {
             return;
@@ -167,19 +181,38 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         }
     }
 
-    private Optional<WatchdogServiceOptions> checkPingInterval(final WatchdogServiceOptions newOptions) {
+    private Optional<WatchdogServiceOptions> getAcceptedOptions(final WatchdogServiceOptions newOptions) {
         final int pingInterval = newOptions.getPingInterval();
-        if (pingInterval >= getMinPingInterval() && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS) {
+        final int rebootGracePeriod = newOptions.getRebootGracePeriod();
+        final boolean pingIntervalValid = pingInterval >= getMinPingInterval()
+                && pingInterval <= WatchdogServiceOptions.MAX_PING_INTERVAL_MS;
+        final boolean rebootGracePeriodValid = rebootGracePeriod >= WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS
+                && rebootGracePeriod <= WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS;
+
+        if (pingIntervalValid && rebootGracePeriodValid) {
             return Optional.of(newOptions);
         }
 
         if (this.options != null) {
-            logRejectedPingInterval(pingInterval);
+            if (!pingIntervalValid) {
+                logRejectedPingInterval(pingInterval);
+            }
+            if (!rebootGracePeriodValid) {
+                logRejectedRebootGracePeriod(rebootGracePeriod);
+            }
             return Optional.empty();
         }
 
-        logDefaultPingIntervalUsed(pingInterval);
-        return Optional.of(newOptions.withDefaultPingInterval());
+        WatchdogServiceOptions acceptedOptions = newOptions;
+        if (!pingIntervalValid) {
+            logDefaultPingIntervalUsed(pingInterval);
+            acceptedOptions = acceptedOptions.withDefaultPingInterval();
+        }
+        if (!rebootGracePeriodValid) {
+            logDefaultRebootGracePeriodUsed(rebootGracePeriod);
+            acceptedOptions = acceptedOptions.withDefaultRebootGracePeriod();
+        }
+        return Optional.of(acceptedOptions);
     }
 
     protected int getMinPingInterval() {
@@ -201,6 +234,23 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
                 WatchdogServiceOptions.DEFAULT_PING_INTERVAL_MS);
     }
 
+    protected void logRejectedRebootGracePeriod(final int rebootGracePeriod) {
+        logger.error(
+                "Watchdog configuration rejected: the reboot grace period of {} ms is outside the allowed range of {} to"
+                        + " {} ms. Keeping the previous configuration",
+                rebootGracePeriod, WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS);
+    }
+
+    protected void logDefaultRebootGracePeriodUsed(final int rebootGracePeriod) {
+        logger.error(
+                "The watchdog reboot grace period of {} ms is outside the allowed range of {} to {} ms and there is no"
+                        + " previous configuration. Using the default reboot grace period of {} ms",
+                rebootGracePeriod, WatchdogServiceOptions.MIN_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.MAX_REBOOT_GRACE_PERIOD_MS,
+                WatchdogServiceOptions.DEFAULT_REBOOT_GRACE_PERIOD_MS);
+    }
+
     private boolean isWatchdogToggleRequired(final WatchdogServiceOptions newOptions) {
         return this.options == null || this.options.isEnabled() != newOptions.isEnabled()
                 || !this.options.getWatchdogDevice().equals(newOptions.getWatchdogDevice());
@@ -213,7 +263,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     protected void stopWatchdogd() {
         for (final String stopCommand : STOP_WATCHDOGD_COMMANDS) {
             try {
-                runCommand(stopCommand);
+                SystemUtils.runCommand(this.executorService, stopCommand);
                 Thread.sleep(5000);
                 return;
             } catch (KuraException e) {
@@ -358,7 +408,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
             return;
         }
 
-        final long gracePeriod = getGracePeriod();
+        final long gracePeriod = getDeviceGracePeriod();
         final long checkInterval = Math.min(newOptions.getPingInterval(), gracePeriod);
         final long rebootDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(gracePeriod);
 
@@ -410,8 +460,8 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
         return REBOOT_RETRY_INTERVAL;
     }
 
-    protected long getGracePeriod() {
-        return GRACE_PERIOD;
+    protected long getDeviceGracePeriod() {
+        return DEVICE_GRACE_PERIOD;
     }
 
     protected WatchdogDevice createWatchdogDevice(String watchdogDevice) throws IOException, KuraException {
@@ -643,24 +693,29 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     private void refreshWatchdogUntilRebootDeadline() {
-        if (this.refreshDeadlineAfterRebootRequest == null
-                || System.nanoTime() - this.refreshDeadlineAfterRebootRequest < 0) {
+        if (isRefreshAllowed()) {
             logger.debug("Refreshing watchdog.");
             refreshWatchdog();
         }
     }
 
+    private boolean isRefreshAllowed() {
+        final Long refreshDeadline = this.refreshDeadlineAfterRebootRequest;
+        return refreshDeadline == null || System.nanoTime() - refreshDeadline < 0;
+    }
+
     private void requestReboot(final WatchdogServiceOptions currentOptions, final String failureReason,
             final String rebootCause) {
+        final long requestTime = System.nanoTime();
         setState(WatchdogState.REBOOT_REQUESTED, failureReason);
-        new RebootCauseFileWriter(currentOptions.getRebootCauseFilePath()).writeRebootCause(rebootCause);
+        RebootCauseFileWriter.writeRebootCause(currentOptions.getRebootCauseFilePath(), rebootCause, Instant.now());
 
         if (tryReboot()) {
-            // Reboot command accepted: keep refreshing the watchdog for the grace period to
-            // allow a clean shutdown,
-            // then stop so the hardware watchdog resets the system if the reboot hangs
-            this.refreshDeadlineAfterRebootRequest = System.nanoTime()
-                    + TimeUnit.MILLISECONDS.toNanos(getGracePeriod());
+            // Reboot command accepted: keep refreshing the watchdog for the reboot grace period, counted from the
+            // reboot request, to allow a clean shutdown, then stop so the hardware watchdog resets the system if the
+            // reboot hangs
+            this.refreshDeadlineAfterRebootRequest = requestTime
+                    + TimeUnit.MILLISECONDS.toNanos(currentOptions.getRebootGracePeriod());
         } else if (this.device.get() != null) {
             // Reboot command failed but the watchdog device is open: stop refreshing
             // immediately
@@ -690,29 +745,7 @@ public class WatchdogServiceImpl implements WatchdogService, ConfigurableCompone
     }
 
     protected synchronized void rebootSystem() throws KuraException {
-        try {
-            runCommand("sync");
-        } catch (KuraException e) {
-            logger.error("Filesystem sync failed. Continuing", e);
-        }
-
-        runCommand("reboot");
-    }
-
-    private void runCommand(String command) throws KuraException {
-        try {
-            int exitCode = 0;
-            Process proc = Runtime.getRuntime().exec(command);
-            exitCode = proc.waitFor();
-            if (exitCode != 0) {
-                throw new KuraException(KuraErrorCode.OS_COMMAND_ERROR, command, exitCode);
-            }
-        } catch (IOException e) {
-            throw new KuraException(KuraErrorCode.PROCESS_EXECUTION_ERROR, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new KuraException(KuraErrorCode.PROCESS_EXECUTION_ERROR, e);
-        }
+        SystemUtils.rebootSystem(this.executorService);
     }
 
     @SuppressWarnings("java:S1181")

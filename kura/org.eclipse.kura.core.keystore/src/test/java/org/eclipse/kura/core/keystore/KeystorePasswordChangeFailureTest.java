@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2026 Eurotech and/or its affiliates and others
+ * Copyright (c) 2026, 2027 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -110,11 +110,25 @@ public class KeystorePasswordChangeFailureTest extends AbstractKeystorePasswordC
     }
 
     @Test
-    public void shouldChangePasswordWhenOnlyCurrentPasswordCopyCannotBeUpdated() throws Exception {
+    public void shouldKeepPreviousPasswordWhenCurrentPasswordCannotBeStored() throws Exception {
         givenKeystoreWithEntries();
         givenCurrentPasswordCannotBeStored();
+        givenLogIsCaptured();
 
         whenPasswordIsChangedTo(NEW_PASSWORD);
+
+        thenErrorIsLoggedWithCause("simulated password store failure");
+        thenKeystoreFileIsUnchanged();
+        thenAllEntriesAreReadable();
+    }
+
+    @Test
+    public void shouldChangePasswordWhenPasswordCannotBeStoredAfterKeystoreIsWritten() throws Exception {
+        givenKeystoreWithEntries();
+        givenPasswordStoreFailsAfterKeystoreIsWritten();
+
+        whenPasswordIsChangedTo(NEW_PASSWORD);
+        whenServiceIsRestartedWithoutFailures();
 
         thenKeystoreFileOpensOnlyWith(NEW_PASSWORD);
         thenAllEntriesAreReadable();

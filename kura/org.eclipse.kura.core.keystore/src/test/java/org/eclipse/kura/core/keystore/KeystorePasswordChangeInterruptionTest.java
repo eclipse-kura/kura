@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2026 Eurotech and/or its affiliates and others
+ * Copyright (c) 2026, 2027 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -25,7 +25,7 @@ public class KeystorePasswordChangeInterruptionTest extends AbstractKeystorePass
 
     @Parameters(name = "process stops after write {0}")
     public static Collection<Integer> completedWrites() {
-        return Arrays.asList(1, 2, 3, 4);
+        return Arrays.asList(1, 2, 3, 4, 5);
     }
 
     @Test
@@ -77,11 +77,12 @@ public class KeystorePasswordChangeInterruptionTest extends AbstractKeystorePass
     }
 
     @Test
-    public void shouldKeepEntriesReadableWhenCurrentPasswordWasNeverStored() throws Exception {
+    public void shouldKeepEntriesReadableWhenCurrentPasswordIsStoredOnlyAsPending() throws Exception {
         givenKeystoreWithEntries();
         givenRandomPasswordEnabled();
-        givenCurrentPasswordCannotBeStored();
+        givenPasswordStoreFailsAfterKeystoreIsWritten();
         givenPasswordRandomizedButNotSavedInConfiguration();
+        givenPasswordStoreWorks();
         givenProcessStopsAfterWrite(this.writes);
 
         whenServiceIsRestarted();
@@ -98,10 +99,6 @@ public class KeystorePasswordChangeInterruptionTest extends AbstractKeystorePass
 
     private void givenPasswordRandomizedButNotSavedInConfiguration() throws Exception {
         whenServiceIsRestarted();
-    }
-
-    private void givenCurrentPasswordCannotBeStored() {
-        this.currentPasswordStoreFails = true;
     }
 
     private void whenPreviousConfigurationIsRestored() {

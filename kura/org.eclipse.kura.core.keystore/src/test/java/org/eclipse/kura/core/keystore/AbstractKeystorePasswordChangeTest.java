@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright (c) 2026 Eurotech and/or its affiliates and others
+ * Copyright (c) 2026, 2027 Eurotech and/or its affiliates and others
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -62,6 +62,8 @@ public abstract class AbstractKeystorePasswordChangeTest {
     protected boolean keystoreWriteFails;
     protected boolean passwordStoreFails;
     protected boolean currentPasswordStoreFails;
+    private boolean passwordStoreFailsAfterKeystoreIsWritten;
+    private boolean keystoreWritten;
     private int stopAfterWrite;
     private int completedWrites;
 
@@ -71,7 +73,11 @@ public abstract class AbstractKeystorePasswordChangeTest {
     }
 
     protected void givenKeystoreWithEntries() throws Exception {
-        this.configuration = configuration(OLD_PASSWORD, false);
+        givenKeystoreWithEntries(OLD_PASSWORD);
+    }
+
+    protected void givenKeystoreWithEntries(final String password) throws Exception {
+        this.configuration = configuration(password, false);
         startKeystoreService();
         this.keystoreService.createKeyPair(KEY_ALIAS, "RSA", 2048, "SHA256WithRSA", "CN=Kura");
         this.keystoreService.setEntry(
@@ -84,6 +90,15 @@ public abstract class AbstractKeystorePasswordChangeTest {
     }
 
     /** Simulates a process stop right after the given number of completed writes to persistent storage. */
+    protected void givenPasswordStoreFailsAfterKeystoreIsWritten() {
+        this.passwordStoreFailsAfterKeystoreIsWritten = true;
+        this.keystoreWritten = false;
+    }
+
+    protected void givenPasswordStoreWorks() {
+        this.passwordStoreFailsAfterKeystoreIsWritten = false;
+    }
+
     protected void givenProcessStopsAfterWrite(final int writes) {
         this.completedWrites = 0;
         this.stopAfterWrite = writes;
@@ -111,6 +126,7 @@ public abstract class AbstractKeystorePasswordChangeTest {
         this.keystoreWriteFails = false;
         this.passwordStoreFails = false;
         this.currentPasswordStoreFails = false;
+        this.passwordStoreFailsAfterKeystoreIsWritten = false;
         this.stopAfterWrite = 0;
         whenServiceIsRestarted();
     }
@@ -127,6 +143,14 @@ public abstract class AbstractKeystorePasswordChangeTest {
         assertEquals(
                 AbstractFilesystemKeystoreServiceTest.readCertificate(),
                 ((TrustedCertificateEntry) this.keystoreService.getEntry(CERTIFICATE_ALIAS)).getTrustedCertificate());
+    }
+
+    protected File passwordFile() {
+        return new File(this.folder.getRoot(), "store.save");
+    }
+
+    protected char[] storedPassword(final String key) {
+        return new TestCryptoService().getKeyStorePassword(key);
     }
 
     protected File keystoreFile() {
@@ -175,6 +199,7 @@ public abstract class AbstractKeystorePasswordChangeTest {
                 throw new IOException("simulated keystore write failure");
             }
             super.atomicMove(source, destination);
+            keystoreWritten = true;
             writeCompleted();
         }
     }
@@ -192,7 +217,8 @@ public abstract class AbstractKeystorePasswordChangeTest {
         @Override
         public void setKeyStorePassword(final String key, final char[] password) throws KuraException {
             if (passwordStoreFails
-                    || currentPasswordStoreFails && key.equals(keystoreFile().getPath())) {
+                    || currentPasswordStoreFails && key.equals(keystoreFile().getPath())
+                    || passwordStoreFailsAfterKeystoreIsWritten && keystoreWritten) {
                 throw new KuraException(KuraErrorCode.INTERNAL_ERROR, "simulated password store failure");
             }
             super.setKeyStorePassword(key, password);
